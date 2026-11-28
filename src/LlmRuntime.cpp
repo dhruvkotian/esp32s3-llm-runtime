@@ -43,6 +43,7 @@ static const char *rtErrorString(int rc) {
     case RT_ERR_UNSUPPORTED: return "unsupported in this build";
     case RT_ERR_NO_MODEL: return "no model loaded";
     case RT_ERR_NO_PSRAM: return "PSRAM not detected";
+    case RT_ERR_NO_MEMORY: return "out of memory";
     default: return "unknown error";
   }
 }
@@ -271,7 +272,8 @@ bool LlmRuntime::bindMoe(const char *path) {
 
   int rc = rt_core_bind_moe(&impl_->core, p);
   if (rc != RT_OK) {
-    // The model remains usable; state stays MODEL.
+    // A failed bind leaves no sidecar; the model stays usable.
+    impl_->state = impl_->core.moe_bound ? MOE : MODEL;
     setError(impl_, rc, "moe");
     return false;
   }

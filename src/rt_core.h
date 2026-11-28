@@ -34,6 +34,7 @@ enum {
     RT_ERR_UNSUPPORTED = -102,
     RT_ERR_NO_PSRAM = -103,
     RT_ERR_NO_MODEL = -104,
+    RT_ERR_NO_MEMORY = -105,
 };
 
 // One generation context. The engine has no per-model globals, so two cores do

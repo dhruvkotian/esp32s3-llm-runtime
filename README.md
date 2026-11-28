@@ -101,34 +101,45 @@ python3 ../esp32s3-inference/tools/capture_until.py \
 
 ## Hardware regression (2026-11-28)
 
-Raw capture `logs/runtime_probe_1.log` (1,538 B, SHA-256
-`aca9f042d0b098130fa00f1330fbca18d4e4fa38edc3ed91a69905a58b44776b`), unedited:
+Two raw captures, both unedited:
+
+| Run | Capture | Bytes | SHA-256 |
+|---|---|---:|---|
+| first build | `logs/runtime_probe_1.log` | 1,538 | `aca9f042d0b098130fa00f1330fbca18d4e4fa38edc3ed91a69905a58b44776b` |
+| final source | `logs/runtime_probe_2.log` | 1,538 | `65e8408f56f540d1c2a43f8cd7eabfdb2ca44d76e14cb227f9c40d30770643bb` |
+
+`runtime_probe_2.log` is the committed source. `runtime_probe_1.log` is the
+first build, before three small error-path edits; both reproduce the frozen
+ids. Results from the final capture:
 
 | Step | Result |
 |---|---|
-| SD mount | 49,003 µs, `SK32G`, 40 MHz, 30,436 MB |
-| `loadModel` | 243,402 µs; dim 64, hidden 172, layers 5, heads 8, kv 4, vocab 512, ctx 512 |
+| SD mount | 60,316 µs, `SK32G`, 40 MHz, 30,436 MB |
+| `loadModel` | 243,284 µs; dim 64, hidden 172, layers 5, heads 8, kv 4, vocab 512, ctx 512 |
 | top-1 ids | `378,432,383,286,…` — `t1A_vs_frozen=MATCH` |
 | top-2 ids | `432,383,261,378,…` — `t2A_vs_frozen=MATCH` |
-| top-2 timing | TTFT 38,476 µs, generation 203,670 µs, 117.84 tok/s |
+| top-2 timing | TTFT 38,543 µs, generation 203,853 µs, 117.73 tok/s |
 | after `end()` | PSRAM free 8,384,788, internal free 344,244 (no leak) |
 
 The ESP-IDF reference values are 243,246 µs load and 38,604 / 203,688 µs with
 117.83 tok/s. The ids are exact, and the timing difference is noise.
 
-Build artifacts for that capture:
+Build artifacts for the final capture:
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| `companion_probe.ino.bin` | 398,880 | `03781414ff2fc1018e239dccbccd8ac8a75918a1d29e7eb74fd54150316ae06f` |
-| `companion_probe.ino.elf` | 7,479,192 | `ffe7876b6a66dbeacca4d65a097ad1f5d5af56c6db1f4faedea75259b2ba4c47` |
+| `companion_probe.ino.bin` | 398,944 | `6f40885d9809e64f75e312bab5506388f5ef984b6eda6dddad05e74ec716084c` |
+| `companion_probe.ino.elf` | 7,479,392 | `1eaef29faa82f93948ff4208f9cdbda49a4d595bf83bebd9021820408e941289` |
 
-Arduino/ESP-IDF builds embed time and path, so a rebuild is not byte-identical.
+The first-build artifacts were `03781414…` (398,880 B) and `ffe7876b…`
+(7,479,192 B). Arduino/ESP-IDF builds embed time and path, so a rebuild is not
+byte-identical.
+
 The boot log also contains `esp_core_dump_flash: Incorrect size of core dump
 image`, the same benign partition-scheme warning as the feasibility probe; it
 does not affect the run.
 
-After the test the board was restored from a full 16 MB read-back taken before
+After each test the board was restored from a full 16 MB read-back taken before
 the upload, which contains the final published app (`e6f1e4fd…`, ELF
 `3c86335b…`). The backup stays outside this repository.
 
