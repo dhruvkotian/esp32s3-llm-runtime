@@ -72,7 +72,7 @@ void rt_log(int level, const char *tag, const char *fmt, ...) {
     case RT_LOG_DEBUG: esp_level = ESP_LOG_DEBUG; break;
     default: esp_level = ESP_LOG_INFO; break;
   }
-  esp_log_write(esp_level, tag, "%s", buf);
+  esp_log_write(esp_level, tag, "%s\n", buf);
 }
 
 uint32_t rt_crc32(uint32_t seed, const void *data, size_t bytes) {
@@ -121,6 +121,8 @@ int rt_task_start(void (*fn)(void *), void *arg, const char *name, int core,
 }
 
 void *rt_task_current(void) { return (void *)xTaskGetCurrentTaskHandle(); }
+
+int rt_task_core(void) { return (int)xPortGetCoreID(); }
 
 void rt_task_notify(void *handle) {
   xTaskNotifyGive((TaskHandle_t)handle);

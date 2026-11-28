@@ -5,10 +5,10 @@ Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
 Status: **Layer 1/2 runtime with the platform boundary, hardware regression
-passing.** The library compiles with Arduino CLI 1.5.1 and ESP32 core 3.3.12,
-and the example reproduces the frozen ESP-IDF ids for top-1 and top-2 after the
-Phase 1 platform extraction. It is not a release and it does not change the
-published firmware or the research baseline.
+passing, and a host port of the same core.** The library compiles with Arduino
+CLI 1.5.1 and ESP32 core 3.3.12, and the example reproduces the frozen ESP-IDF
+ids for top-1 and top-2 on the board and on x86-64 Linux. It is not a release
+and it does not change the published firmware or the research baseline.
 
 ## Layering
 
@@ -40,6 +40,7 @@ Rules:
 | `src/rt_core.h`, `src/rt_core.c` | Layer 1 facade and lifecycle |
 | `src/LlmRuntime.h`, `src/LlmRuntime.cpp` | Layer 2 Arduino adapter |
 | `examples/companion_probe/` | hardware regression: load, top-1, top-2, ids |
+| `host/` | x86-64 build of the same core with a POSIX platform backend |
 | `SOURCES.base.sha256` | hashes of the original `798a075` copies |
 | `SOURCES.sha256` | hashes of the current core files |
 | `provenance/` | the core diff and provenance notes |
@@ -106,6 +107,20 @@ python3 ../esp32s3-inference/tools/capture_until.py \
   /dev/ttyACM0 180 logs/runtime_probe.log RUNTIME_DONE
 ```
 
+### Host build
+
+`host/` compiles the same `src/core` files for x86-64 with
+`rt_platform_posix.c`. It is the portability proof: no ESP-IDF header is
+reachable from the core, and the same two arms pass.
+
+```bash
+cd host
+make run     # regenerate models, build, run the two arms
+```
+
+See `host/README.md` for the model hashes, the result and why the loader's
+bit-exact logit CRC is skipped on the host.
+
 ## Hardware regression (2026-11-28)
 
 Three raw captures, all unedited:
@@ -149,6 +164,61 @@ After each test the board was restored from a full 16 MB read-back taken before
 the upload, which contains the final published app (`e6f1e4fd…`, ELF
 `3c86335b…`). The backup stays outside this repository.
 
+## Hardware regression (2026-11-29): host port
+
+The host port forced two small portability edits into the core. Both were
+inert on paper, but one was not, and the board caught it.
+
+| Build | Worker core | `dot_s8_i` | tok/s |
+|---|---|---:|---:|
+| Phase 1 (`logs/runtime_phase1.log`) | 1 | PIE asm | 117.27 |
+| after the host edits (`logs/runtime_phase1e.log`) | 0 | scalar fallback | 64.77 |
+| same, `DUAL_CORE=0` (`logs/runtime_single.log`) | — | scalar fallback | 63.67 |
+| old core `a8f5125`, new sketch (worktree, capture not kept) | 1 | PIE asm | 117.38 |
+| **fixed** (`logs/runtime_phase1f.log`) | 0 | PIE asm | **123.01** |
+
+The guard around the inline `dot_s8_i` assembly was written as
+`#if defined(__riscv)`. The ESP32-S3 is Xtensa, so the condition was false on
+the device and every build silently took the portable scalar sum: the ids stay
+correct because the integer sum is exact, but the 16-lane PIE MAC was lost,
+which is the 2x. `dot_s8.S` is Xtensa assembly, which is the clue that should
+have been checked first. The guard is now `__XTENSA__`.
+
+With the asm restored, pinning the attention worker to the core opposite the
+caller also pays off: the Arduino `loopTask` runs on core 1, so the worker on
+core 0 is genuinely parallel (123 tok/s vs 63.67 single-core). Under ESP-IDF
+`app_main` is on core 0 and the worker still lands on core 1, so the same rule
+keeps the published behaviour.
+
+Final captures, both unedited:
+
+| Run | Capture | Bytes | SHA-256 |
+|---|---|---:|---|
+| 1 | `logs/runtime_phase1f.log` | 2,477 | `0a10e23deaabd5c7f9b8c25378c2db0ea5b77687c2f73dd1d41574945eb32a0c` |
+| 2 | `logs/runtime_phase1f_2.log` | 2,478 | `03874bbd77b803503902b80b84af127ef830b2cb3748e1feb23cb62a8ae34df4` |
+
+| Step | Result |
+|---|---|
+| SD mount | 48–60 ms, `SK32G` |
+| `loadModel` | 259,421 / 259,246 µs |
+| weights | 227,840 B internal, 32,768 B PSRAM (`slab no`) |
+| attention worker | core 0 (caller core 1) |
+| top-1 / top-2 ids | `MATCH` / `MATCH` |
+| top-2 timing | TTFT 38,071 / 38,070 µs, generation 195,099 / 195,093 µs |
+| after `end()` | PSRAM free 8,384,788, internal free 344,160 (no leak) |
+
+The 227,840 / 32,768 split is the one the research firmware documents as
+deliberate (`llm_int8_alloc`): the whole 260,608 B fits internal only if the
+4 KB attention-worker stack is starved. It is unchanged from the published
+build, not a side effect of the port.
+
+Artifacts for these captures:
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| `companion_probe.ino.bin` | 399,200 | `c9cf7652ccf8550c536ef8e1a14d437bd7434f80ee988fb19d05a28a3cb1778a` |
+| `companion_probe.ino.elf` | 7,482,632 | `51ba2794f1886cdfda6cf3474929d5e4d631786f3e9625ab400a1338841afdc8` |
+
 ## Scope and limitations
 
 - **Greedy only.** Non-greedy sampling returns `RT_ERR_UNSUPPORTED`; the
@@ -156,8 +226,9 @@ the upload, which contains the final published app (`e6f1e4fd…`, ELF
   bit-exact with the frozen captures.
 - **No model cache yet.** `MODEL_CACHE_SLOTS` and multi-model switching are a
   later phase. The model blob is freed on `end()`.
-- **Blocking generation.** The engine's attention worker still runs on core 1;
-  `generate()` is serialised by the caller. No async API yet.
+- **Blocking generation.** The attention worker runs on the core opposite the
+  caller (core 0 under Arduino, core 1 under ESP-IDF); `generate()` is
+  serialised by the caller. No async API yet.
 - **One board profile.** The SD pins default to the validated S3-CAM wiring
   (CMD 38, CLK 39, D0 40) and are configurable.
 - **No tool calling.** The 260K model is for companion text. Hardware tool

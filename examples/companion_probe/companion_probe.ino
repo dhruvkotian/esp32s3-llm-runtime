@@ -6,6 +6,9 @@
 // only LlmRuntime.h.
 
 #include <LlmRuntime.h>
+#include <esp_log.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 static LlmRuntime rt;
 
@@ -73,9 +76,14 @@ static void run_arm(const char *label, int topK, const int *expect) {
 void setup() {
   Serial.begin(115200);
   delay(800);
+  // The core logs through esp_log_write; Arduino leaves those tags at none.
+  esp_log_level_set("llm", ESP_LOG_INFO);
+  esp_log_level_set("model", ESP_LOG_INFO);
+  esp_log_level_set("moe", ESP_LOG_INFO);
   Serial.println("\nLLM_RUNTIME_PROBE begin");
-  Serial.printf("arduino_core=%d.%d.%d\n", ESP_ARDUINO_VERSION_MAJOR,
-                ESP_ARDUINO_VERSION_MINOR, ESP_ARDUINO_VERSION_PATCH);
+  Serial.printf("arduino_core=%d.%d.%d loop_core=%d\n",
+                ESP_ARDUINO_VERSION_MAJOR, ESP_ARDUINO_VERSION_MINOR,
+                ESP_ARDUINO_VERSION_PATCH, (int)xPortGetCoreID());
 
   LlmRuntime::Config cfg;
   cfg.modelPath = nullptr;  // default search under /sdcard/models

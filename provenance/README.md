@@ -18,7 +18,8 @@ unchanged.
 
 ## What changed
 
-Only `llm.c`, `model_lib.c` and `moe.c` differ. The changes are mechanical:
+Only `bench_cfg.h`, `llm.c`, `model_lib.c` and `moe.c` differ. Most changes are
+mechanical:
 
 - `ESP_LOG{E,W,I}` → `RT_LOG{E,W,I}` (the macro still takes `TAG` and a format).
 - `esp_timer_get_time()` → `rt_now_us()`.
@@ -33,8 +34,28 @@ Only `llm.c`, `model_lib.c` and `moe.c` differ. The changes are mechanical:
   `rt_partition_read`.
 - FreeRTOS task/notification calls → `rt_task_*`.
 
-Unchanged: `dot_s8.S`, `llm.h`, `model_lib.h`, `moe.h`, `bench_cfg.h`,
-`tokenizer.c`, `tokenizer.h`, and every arithmetic expression.
+Host-portability changes, all inert on the target:
+
+- `bench_cfg.h`: `DUAL_CORE` and `DMA_PREFETCH` defaults are wrapped in
+  `#ifndef`, so a host build can override them. The published defaults are
+  still 1 and 0.
+- `llm.c`: adds `<stdlib.h>`; the inline `dot_s8_i` assembly is guarded by
+  `__XTENSA__` with an exact scalar fallback. The S3 path is unchanged; the
+  guard only exists so the host build can compile the same file.
+- `model_lib.c`: `RT_SKIP_SANITY` (default 0) lets a host build skip the
+  loader's bit-exact logit fingerprint. The target keeps the check.
+
+Unchanged: `dot_s8.S`, `llm.h`, `model_lib.h`, `moe.h`, `tokenizer.c`,
+`tokenizer.h`, and every arithmetic expression.
+
+## Host portability
+
+`host/` compiles the same core for x86-64 with `rt_platform_posix.c` and
+`dot_s8_host.c`. It runs the published config, including `DUAL_CORE 1` through
+pthreads, and reproduces both frozen 24-token sequences. The dense logits match
+the golden device dump to `max|d|=3.8e-6` with the same top-8 order; the
+bit-exact CRC differs only because glibc and newlib `expf` differ in the last
+ulp. See `host/README.md` and `host/logs/`.
 
 ## What did not move
 

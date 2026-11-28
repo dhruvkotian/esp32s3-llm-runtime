@@ -66,10 +66,12 @@ int rt_partition_read(const char *label, uint32_t off, void *dst,
 int rt_partition_size(const char *label, size_t *out);
 
 // Attention-worker primitives. rt_task_wait() waits on the calling task's own
-// notification; rt_task_notify() targets another task.
+// notification; rt_task_notify() targets another task. rt_task_core() reports
+// the calling task's core so the engine can put the worker on the other one.
 int rt_task_start(void (*fn)(void *), void *arg, const char *name, int core,
                   uint32_t stack, int prio, void **handle);
 void *rt_task_current(void);
+int rt_task_core(void);
 void rt_task_notify(void *handle);
 void rt_task_wait(void);
 void rt_task_stop(void *handle);

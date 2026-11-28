@@ -31,11 +31,15 @@
 // Experiment: split the attention heads across both cores. The worker core
 // handles the upper half of the heads with its own softmax scratch, one
 // notification pair per layer.
+#ifndef DUAL_CORE
 #define DUAL_CORE 1
+#endif
 
 // Experiment: prefetch the int8 V cache into internal SRAM with AHB-GDMA.
 // V is stored in position tiles so one DMA transaction covers a whole tile for
 // all 8 dimensions. Build with DUAL_CORE 0 to isolate the DMA effect.
+#ifndef DMA_PREFETCH
 #define DMA_PREFETCH 0
+#endif
 #define DMA_ACTIVE 1
 #define V_TILE 64

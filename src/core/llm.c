@@ -12,6 +12,7 @@
 #include "bench_cfg.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "platform/rt_platform.h"
@@ -117,9 +118,12 @@ static inline float rsqrt_fast(float x)
 // Same 16-lane MAC loop as dot_s8.S, but inlined so the compiler keeps the
 // ACCX clear outside the row loop. Calling the out-of-line kernel once per row
 // cost ~25 cycles per row, which is more than the dot itself at dim 64.
-// Requires a 16-byte aligned pair and n a multiple of 16.
+// Requires a 16-byte aligned pair and n a multiple of 16. The S3 is Xtensa;
+// any other target (the host build) takes the portable scalar sum, which is
+// exact, so only the speed differs.
 static inline int32_t dot_s8_i(const int8_t *a, const int8_t *b, int n)
 {
+#if defined(__XTENSA__)
     int32_t acc;
     int32_t cnt = n >> 4;
     __asm__ volatile(
@@ -137,6 +141,14 @@ static inline int32_t dot_s8_i(const int8_t *a, const int8_t *b, int n)
         :
         : "a14", "memory");
     return acc;
+#else
+    // Host/reference path: the integer sum is exact and independent of order.
+    int32_t acc = 0;
+    for (int i = 0; i < n; i++) {
+        acc += (int32_t)a[i] * (int32_t)b[i];
+    }
+    return acc;
+#endif
 }
 
 static bool take(size_t *off, size_t n, size_t size, size_t *out)
@@ -1113,16 +1125,19 @@ static int dc_start(llm_t *m)
         return 0;
     }
     m->attn_main = rt_task_current();
-    // app_main is already pinned to CPU0 by Kconfig, so the worker on CPU1 is
-    // enough to get real parallelism. The legacy dual-core port has no
-    // vTaskCoreAffinitySet.
-    if (rt_task_start(attn_worker, m, "attn1", 1, 4096, 1,
+    // Put the worker on the core the caller is not on. The ESP-IDF firmware
+    // runs app_main on core 0, so this is still core 1 there; the Arduino
+    // loop task runs on core 1, so the worker moves to core 0. Creating it on
+    // the caller's core would only time-slice the two halves.
+    int core = (rt_task_core() == 0) ? 1 : 0;
+    if (rt_task_start(attn_worker, m, "attn1", core, 4096, 1,
                       &m->attn_task) != 0) {
         RT_LOGE(TAG, "attn worker create failed");
         return -1;
     }
     m->dc_ready = true;
-    RT_LOGI(TAG, "attn worker ready on core 1");
+    RT_LOGI(TAG, "attn worker ready on core %d (caller %d)", core,
+            rt_task_core());
     return 0;
 }
 #endif

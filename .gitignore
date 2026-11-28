@@ -4,6 +4,9 @@ build/
 *.elf
 *.map
 
+# Host build models (derived; regenerate with `make -C host models`)
+host/models/
+
 # Editor and OS noise
 .vscode/
 .idea/

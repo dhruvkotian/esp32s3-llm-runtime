@@ -1,0 +1,23 @@
+I (model) blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+I (model)   cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+I (model)   payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+I (model)   sanity prompt=5 top32 crc=0xb2f5d2bd
+I (llm) exp/silu tables built in 21 us
+I (llm) rotary table 512 x 32 built in 382 us
+I (llm) int8 weights placed: 260608 B internal SRAM, 0 B PSRAM (slab yes)
+I (model) tokenizer: vocab=512 max_token_len=7
+I (llm) attn worker ready on core 1 (caller 0)
+E (model) sanity CRC 0x33813406 != 0xb2f5d2bd (top1=432)
+W (model) sanity fingerprint skipped (host build)
+I (moe) sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+I (moe)   cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+I (moe)   router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+I (moe) bound 4 experts to 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+loaded models/default.m8: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+moe bound: top_k=1 access=1
+t1A generated=24 ids=378,432,383,286,261,376,298,315,421,395,317,263,377,267,337,426,338,394,261,370,268,315,418,322
+t1A_vs_frozen=MATCH
+t1A text= time, there was a little girl named Lily went to play. She saw a big bird in
+t2A generated=24 ids=432,383,261,378,432,383,261,376,298,315,421,395,317,263,377,267,265,282,295,433,335,311,357,426
+t2A_vs_frozen=MATCH
+t2A text=, there a time, there a little girl named Lily went to the park with her mom.
