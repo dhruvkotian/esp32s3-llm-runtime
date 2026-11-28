@@ -1,0 +1,12 @@
+# Arduino build output
+build/
+*.bin
+*.elf
+*.map
+
+# Editor and OS noise
+.vscode/
+.idea/
+.DS_Store
+__pycache__/
+*.pyc

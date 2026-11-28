@@ -1,0 +1,216 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "bench_cfg.h"
+#include "llm.h"
+
+// Synthetic MoE prototype: FFN-only experts layered onto a loaded int8 model.
+//
+// A sidecar file supplies N alternative FFN parameter sets. The backbone
+// (embedding, attention, norms) stays the one in the active .m8 model. At each
+// layer the router picks an expert, and the matching w1/w2/w3 row range is
+// copied from a PSRAM-resident sidecar into the existing internal-SRAM int8
+// arena. Arena shapes never change.
+//
+// This is a mechanism and cost experiment, not a trained MoE. Experts are
+// extracted from packed .m8 models and the router is deterministic synthetic
+// data, so quality and routing claims are explicitly out of scope.
+//
+// Wire format (little-endian, 4 KiB header, mirrors the .m8 conventions):
+//
+//   0    magic "MOE1"          136  name[32]
+//   4    u16 version           168  build[32]
+//   6    u16 header_bytes
+//   8    u32 file_bytes
+//   12   u32 payload_bytes
+//   16   u32 flags (bit0 router is f32, bit1 synthetic)
+//   20   u32 header_crc32 (over the header with this field zero)
+//   24   u8  payload_sha256[32]
+//   56   u16 dim
+//   58   u16 hidden
+//   60   u16 layers
+//   62   u16 experts
+//   64   u8  row_align
+//   65   u8[3] reserved
+//   68   u32 model_sanity_crc  (sanity fingerprint of expert 0's source model)
+//   72   u32 router_off        (payload-relative)
+//   76   u32 router_bytes
+//   80   u32 expert_bytes      (size of one expert block)
+//   84   u32 expert_off        (payload-relative, expert e at off + e*bytes)
+//   88   u32 w1_q_off;  92 w1_q_bytes
+//   96   u32 w1_s_off; 100 w1_s_bytes
+//   104  u32 w2_q_off; 108 w2_q_bytes
+//   112  u32 w2_s_off; 116 w2_s_bytes
+//   120  u32 w3_q_off; 124 w3_q_bytes
+//   128  u32 w3_s_off; 132 w3_s_bytes
+//
+// Router weights are float32 [layer][expert][dim]. Expert blocks contain whole
+// tensors in the same row-major, 16-byte-strided int8 form as the .m8 arena, so
+// a per-layer update is a memcpy of each tensor's row range.
+
+#define MOE_MAGIC        "MOE1"
+#define MOE_VERSION      1
+#define MOE_HEADER_BYTES 4096
+#define MOE_MAX_EXPERTS  4
+#define MOE_MAX_LAYERS   16
+#define MOE_MAX_BYTES    (4 * 1024 * 1024)
+
+// How the selected expert's weights reach the matrix kernels.
+//
+//   1  Mode A (control): copy this layer's w1/w2/w3 rows from the PSRAM
+//      sidecar into the internal-SRAM arena, then compute from the arena.
+//      A repeated selection of the same expert in the same layer skips the
+//      copy because the rows are still resident.
+//   2  Mode B: leave the expert weights in PSRAM and retarget the arena
+//      qmat_t q/scale pointers at the expert block for the duration of this
+//      layer's FFN. The block layout is byte-identical to the arena row
+//      layout, so the validated kernels run unchanged. No copy occurs; the
+//      pointers are restored in moe_unbind().
+//
+// Both modes keep the same sidecar format, router and kernels. The switch is
+// compile-time so an A/B comparison never mixes implementations in one image.
+#ifndef MOE_ACCESS_MODE
+#define MOE_ACCESS_MODE 1
+#endif
+#if MOE_ACCESS_MODE != 1 && MOE_ACCESS_MODE != 2
+#error "MOE_ACCESS_MODE must be 1 (arena copy) or 2 (direct PSRAM)"
+#endif
+
+typedef enum {
+    MOE_OK = 0,
+    MOE_ERR_IO = -1,
+    MOE_ERR_SIZE = -2,
+    MOE_ERR_MAGIC = -3,
+    MOE_ERR_VERSION = -4,
+    MOE_ERR_HEADER_CRC = -5,
+    MOE_ERR_SHA = -6,
+    MOE_ERR_SHAPE = -7,
+    MOE_ERR_NOMEM = -8,
+    MOE_ERR_UNBOUND = -9,
+} moe_err_t;
+
+typedef struct {
+    uint8_t *blob;          // whole file, PSRAM, owned
+    size_t file_bytes;
+    char path[64];
+    char name[32];
+    char build[32];
+    uint16_t dim, hidden, layers, experts;
+    uint32_t model_sanity_crc;
+    uint32_t router_off, router_bytes;
+    uint32_t expert_off, expert_bytes;
+    uint32_t w1q_off, w1q_bytes, w1s_off, w1s_bytes;
+    uint32_t w2q_off, w2q_bytes, w2s_off, w2s_bytes;
+    uint32_t w3q_off, w3q_bytes, w3s_off, w3s_bytes;
+} moe_stage_t;
+
+typedef struct {
+    uint32_t route_calls;       // hook invocations (layers x forwards)
+    uint32_t copies;            // per-layer arena refills (mode A only)
+    uint32_t copy_bytes;        // bytes moved by those refills
+    uint64_t copy_us;           // wall time inside the refills
+    uint32_t route_count[MOE_MAX_EXPERTS];
+    uint32_t layer_count[MOE_MAX_LAYERS][MOE_MAX_EXPERTS];
+    uint32_t switches;          // consecutive route calls that changed expert
+    uint32_t repeats;           // consecutive route calls that kept the expert
+    uint32_t direct_calls;      // mode B: pointer retargets to an expert block
+    uint64_t direct_bytes;      // mode B: expert FFN weight bytes addressed
+    uint64_t ffn_us[MOE_MAX_LAYERS];   // hook -> FFN completion, per layer
+    uint32_t ffn_calls[MOE_MAX_LAYERS];
+    int last_expert[MOE_MAX_LAYERS];
+    int experts;
+    int layers;
+    int mode;
+    // Top-2 additions. A "hit" is a layer where the resident expert was one of
+    // the two selected experts and could be computed without a copy.
+    int top_k;
+    uint32_t hits;              // resident match (mode A)
+    uint32_t misses;            // full miss (mode A)
+    uint32_t pairs;             // top-2 layer calls
+    uint32_t retargets;         // mode B pointer retargets
+    int last_pair[MOE_MAX_LAYERS][2];
+    float last_gates[MOE_MAX_LAYERS][2];
+    int last_resident[MOE_MAX_LAYERS];  // resident before execution
+    int last_order[MOE_MAX_LAYERS];     // 0 = e1 first, 1 = e2 first
+    uint32_t last_refills[MOE_MAX_LAYERS];
+    uint32_t last_retargets[MOE_MAX_LAYERS];
+} moe_stats_t;
+
+// One record per layer per forward token. Written during the timed pass and
+// dumped afterwards, so printing never sits inside a measured window.
+#define MOE_TRACE_MAX 4096
+typedef struct {
+    uint16_t prompt;
+    uint16_t token;
+    uint8_t layer;
+    int8_t e1;
+    int8_t e2;                  // -1 for top-1
+    float g1;
+    float g2;                   // 0 for top-1
+    int8_t resident_before;     // arena slot (A) or pointer target (B)
+    int8_t resident_after;
+    uint8_t order;              // 0 = e1 first, 1 = e2 first, 2 = top-1
+    uint8_t refills;            // 0/1/2 (mode A)
+    uint8_t retargets;          // 0/1/2 (mode B)
+    uint8_t top_k;
+    uint8_t access;             // 1 = A, 2 = B
+    uint32_t bytes_copied;
+    uint32_t psram_bytes;
+    uint32_t copy_us;
+    uint32_t compute_us;
+    uint32_t ffn_us;
+    float router[MOE_MAX_EXPERTS];
+} moe_trace_rec_t;
+
+// Load and validate a sidecar from FATFS into PSRAM.
+int moe_stage_file(const char *path, moe_stage_t *st);
+
+// Load a length-prefixed sidecar image from a flash data partition.
+int moe_stage_partition(const char *label, moe_stage_t *st);
+
+// Write a staged sidecar to FATFS. Used by the test provisioning path.
+int moe_stage_save(const moe_stage_t *st, const char *path);
+
+void moe_stage_free(moe_stage_t *st);
+
+// Attach a validated sidecar to a live int8 model and install the per-layer
+// hook. Consumes *st on success and on failure. Returns MOE_ERR_SHAPE if the
+// sidecar geometry or arena layout does not match the model.
+int moe_bind(llm_t *m, moe_stage_t *st);
+
+// Remove the hook and free the sidecar and its state.
+void moe_unbind(llm_t *m);
+
+// expert = -1 uses the router dot product; 0..E-1 pins one expert and disables
+// round-robin. moe_set_round_robin() alternates per layer on every call, which
+// is the worst case for copy traffic.
+void moe_force_expert(llm_t *m, int expert);
+void moe_set_round_robin(llm_t *m, bool on);
+
+// Runtime experiment controls. The compile-time MOE_ACCESS_MODE remains the
+// published default; these only change the current bound context, so one image
+// can run top-1/A, top-1/B, top-2/A and top-2/B.
+//   moe_set_top_k: 1 (control) or 2 (selected-logit softmax combination)
+//   moe_set_access: 1 (arena copy) or 2 (direct PSRAM)
+void moe_set_top_k(llm_t *m, int k);
+void moe_set_access(llm_t *m, int mode);
+int moe_get_top_k(const llm_t *m);
+int moe_get_access(const llm_t *m);
+
+// Trace tagging and retrieval. moe_set_token() labels every layer record
+// produced by the next forward pass; the four-way harness calls it before each
+// token. Records beyond MOE_TRACE_MAX are dropped (the count saturates).
+void moe_set_token(llm_t *m, int prompt, int token);
+void moe_trace_reset(llm_t *m);
+uint32_t moe_trace_count(const llm_t *m);
+int moe_trace_get(const llm_t *m, uint32_t i, moe_trace_rec_t *out);
+
+// Drop the resident expert state so the next forward starts cold.
+void moe_cache_reset(llm_t *m);
+
+void moe_get_stats(const llm_t *m, moe_stats_t *out);
+void moe_reset_stats(llm_t *m);
+const char *moe_strerror(int rc);

@@ -1,0 +1,466 @@
+// Layer 2 Arduino runtime adapter. See LlmRuntime.h.
+
+#include "LlmRuntime.h"
+
+#include <math.h>
+#include <new>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include "driver/sdmmc_host.h"
+#include "esp_heap_caps.h"
+#include "esp_psram.h"
+#include "esp_timer.h"
+#include "esp_vfs_fat.h"
+#include "sdmmc_cmd.h"
+
+#include "rt_core.h"
+
+struct LlmRuntimeImpl {
+  rt_core_t core;
+  LlmRuntime::Config cfg;
+  LlmRuntime::Stats stats;
+  LlmRuntime::State state = LlmRuntime::UNINIT;
+  int lastError = RT_OK;
+  char errBuf[160] = {0};
+  bool sdMounted = false;
+  sdmmc_card_t *card = nullptr;
+  char modelPath[96] = {0};
+};
+
+static const char *kModelCandidates[] = {
+    "/sdcard/models/default.m8",
+    "/sdcard/models/stories260k-q8.m8",
+    "/sdcard/stories260k-q8.m8",
+};
+
+static const char *rtErrorString(int rc) {
+  switch (rc) {
+    case RT_ERR_NOT_READY: return "not ready";
+    case RT_ERR_ARG: return "invalid argument";
+    case RT_ERR_UNSUPPORTED: return "unsupported in this build";
+    case RT_ERR_NO_MODEL: return "no model loaded";
+    case RT_ERR_NO_PSRAM: return "PSRAM not detected";
+    default: return "unknown error";
+  }
+}
+
+static void setError(LlmRuntimeImpl *impl, int rc, const char *stage) {
+  if (!impl) {
+    return;
+  }
+  impl->lastError = rc;
+  if (rc == RT_OK) {
+    impl->errBuf[0] = '\0';
+    return;
+  }
+  const char *msg;
+  if (rc <= -100) {
+    msg = rtErrorString(rc);
+  } else if (stage && strcmp(stage, "moe") == 0) {
+    msg = moe_strerror(rc);
+  } else {
+    msg = model_strerror(rc);
+  }
+  snprintf(impl->errBuf, sizeof(impl->errBuf), "%s: %s (%d)",
+           stage ? stage : "runtime", msg, rc);
+  if (impl->cfg.verbose) {
+    Serial.printf("[LlmRuntime] %s\n", impl->errBuf);
+  }
+}
+
+static void clearError(LlmRuntimeImpl *impl) {
+  if (!impl) {
+    return;
+  }
+  impl->lastError = RT_OK;
+  impl->errBuf[0] = '\0';
+}
+
+static void refreshMem(LlmRuntimeImpl *impl) {
+  multi_heap_info_t in, sp;
+  heap_caps_get_info(&in, MALLOC_CAP_INTERNAL);
+  heap_caps_get_info(&sp, MALLOC_CAP_SPIRAM);
+  impl->stats.internalFree = in.total_free_bytes;
+  impl->stats.internalLargest = in.largest_free_block;
+  impl->stats.psramFree = sp.total_free_bytes;
+  impl->stats.psramLargest = sp.largest_free_block;
+}
+
+static bool mountSd(LlmRuntimeImpl *impl) {
+  struct stat st;
+  if (stat("/sdcard", &st) == 0) {
+    // Already mounted, by the sketch or a previous instance. Do not unmount it
+    // in end(); we do not own it.
+    return true;
+  }
+
+  esp_vfs_fat_sdmmc_mount_config_t mc = {};
+  mc.format_if_mount_failed = false;
+  mc.max_files = 5;
+  mc.allocation_unit_size = 16 * 1024;
+
+  sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+  host.max_freq_khz = impl->cfg.sdFreqKhz;
+
+  sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
+  slot.width = 1;
+  slot.clk = (gpio_num_t)impl->cfg.sdClk;
+  slot.cmd = (gpio_num_t)impl->cfg.sdCmd;
+  slot.d0 = (gpio_num_t)impl->cfg.sdD0;
+  slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+
+  int64_t t0 = esp_timer_get_time();
+  esp_err_t err = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot, &mc,
+                                          &impl->card);
+  int64_t dt = esp_timer_get_time() - t0;
+  if (err == ESP_ERR_INVALID_STATE) {
+    // Mounted between our stat() and this call; not ours to unmount.
+    impl->card = nullptr;
+    return true;
+  }
+  if (err != ESP_OK) {
+    if (impl->cfg.verbose) {
+      Serial.printf("[LlmRuntime] SD mount failed: %s (%lld us)\n",
+                    esp_err_to_name(err), (long long)dt);
+    }
+    impl->card = nullptr;
+    return false;
+  }
+  impl->sdMounted = true;
+  if (impl->cfg.verbose) {
+    Serial.printf("[LlmRuntime] SD mounted in %lld us\n", (long long)dt);
+    sdmmc_card_print_info(stdout, impl->card);
+  }
+  return true;
+}
+
+static const char *resolveModel(LlmRuntimeImpl *impl, const char *path) {
+  if (path && *path) {
+    snprintf(impl->modelPath, sizeof(impl->modelPath), "%s", path);
+    return impl->modelPath;
+  }
+  if (impl->cfg.modelPath && *impl->cfg.modelPath) {
+    snprintf(impl->modelPath, sizeof(impl->modelPath), "%s",
+             impl->cfg.modelPath);
+    return impl->modelPath;
+  }
+  for (size_t i = 0; i < sizeof(kModelCandidates) / sizeof(kModelCandidates[0]);
+       i++) {
+    struct stat st;
+    if (stat(kModelCandidates[i], &st) == 0 && st.st_size > 0) {
+      snprintf(impl->modelPath, sizeof(impl->modelPath), "%s",
+               kModelCandidates[i]);
+      return impl->modelPath;
+    }
+  }
+  return nullptr;
+}
+
+LlmRuntime::LlmRuntime() : impl_(nullptr) {}
+
+LlmRuntime::~LlmRuntime() {
+  end();
+  delete impl_;
+  impl_ = nullptr;
+}
+
+bool LlmRuntime::begin(const Config &cfg) {
+  if (impl_ && impl_->state != UNINIT) {
+    return true;
+  }
+  if (!impl_) {
+    impl_ = new (std::nothrow) LlmRuntimeImpl();
+    if (!impl_) {
+      return false;
+    }
+  }
+  impl_->cfg = cfg;
+  if (cfg.topK != 1 && cfg.topK != 2) {
+    setError(impl_, RT_ERR_ARG, "begin: topK");
+    return false;
+  }
+  if (cfg.accessMode != 1 && cfg.accessMode != 2) {
+    setError(impl_, RT_ERR_ARG, "begin: accessMode");
+    return false;
+  }
+  if (cfg.requirePsram && esp_psram_get_size() == 0) {
+    setError(impl_, RT_ERR_NO_PSRAM, "begin");
+    return false;
+  }
+
+  rt_core_init(&impl_->core);
+  clearError(impl_);
+
+  if (cfg.mountSd && !mountSd(impl_)) {
+    // Not fatal: the runtime can start and report the problem.
+    if (cfg.verbose) {
+      Serial.println("[LlmRuntime] no SD card; loadModel() will fail");
+    }
+  }
+
+  refreshMem(impl_);
+  impl_->state = READY;
+  if (cfg.verbose) {
+    Serial.printf("[LlmRuntime] ready: psram=%u free=%u largest=%u, "
+                  "internal free=%u largest=%u\n",
+                  (unsigned)esp_psram_get_size(),
+                  (unsigned)impl_->stats.psramFree,
+                  (unsigned)impl_->stats.psramLargest,
+                  (unsigned)impl_->stats.internalFree,
+                  (unsigned)impl_->stats.internalLargest);
+  }
+  return true;
+}
+
+bool LlmRuntime::loadModel(const char *path) {
+  if (!impl_) {
+    return false;
+  }
+  if (impl_->state == UNINIT) {
+    setError(impl_, RT_ERR_NOT_READY, "loadModel");
+    return false;
+  }
+  const char *p = resolveModel(impl_, path);
+  if (!p) {
+    setError(impl_, RT_ERR_ARG, "loadModel: no model path");
+    return false;
+  }
+
+  int64_t t0 = esp_timer_get_time();
+  int rc = rt_core_load(&impl_->core, p);
+  impl_->stats.loadUs = (uint32_t)(esp_timer_get_time() - t0);
+  if (rc != RT_OK) {
+    impl_->state = READY;
+    setError(impl_, rc, "model");
+    return false;
+  }
+
+  impl_->state = MODEL;
+  clearError(impl_);
+  refreshMem(impl_);
+  if (impl_->cfg.verbose) {
+    Serial.printf("[LlmRuntime] loaded %s in %u us: dim=%d hidden=%d "
+                  "layers=%d heads=%d kv=%d vocab=%d ctx=%d\n",
+                  p, (unsigned)impl_->stats.loadUs, impl_->core.llm.dim,
+                  impl_->core.llm.hidden_dim, impl_->core.llm.n_layers,
+                  impl_->core.llm.n_heads, impl_->core.llm.n_kv_heads,
+                  impl_->core.llm.vocab_size, impl_->core.llm.ctx);
+    Serial.printf("[LlmRuntime] psram free=%u largest=%u, internal free=%u "
+                  "largest=%u\n",
+                  (unsigned)impl_->stats.psramFree,
+                  (unsigned)impl_->stats.psramLargest,
+                  (unsigned)impl_->stats.internalFree,
+                  (unsigned)impl_->stats.internalLargest);
+  }
+  return true;
+}
+
+bool LlmRuntime::bindMoe(const char *path) {
+  if (!impl_ || (impl_->state != MODEL && impl_->state != MOE)) {
+    setError(impl_, RT_ERR_NOT_READY, "bindMoe");
+    return false;
+  }
+  const char *p = (path && *path) ? path : impl_->cfg.moePath;
+  if (!p || !*p) {
+    setError(impl_, RT_ERR_ARG, "bindMoe: no sidecar path");
+    return false;
+  }
+
+  int rc = rt_core_bind_moe(&impl_->core, p);
+  if (rc != RT_OK) {
+    // The model remains usable; state stays MODEL.
+    setError(impl_, rc, "moe");
+    return false;
+  }
+
+  rc = rt_core_set_top_k(&impl_->core, impl_->cfg.topK);
+  if (rc == RT_OK) {
+    rc = rt_core_set_access(&impl_->core, impl_->cfg.accessMode);
+  }
+  if (rc != RT_OK) {
+    // The sidecar is bound but the requested policy is invalid. Report it and
+    // keep the engine's current policy rather than silently ignoring it.
+    setError(impl_, rc, "moe");
+    impl_->state = MOE;
+    return false;
+  }
+  rt_core_reset_cache(&impl_->core);
+
+  impl_->state = MOE;
+  clearError(impl_);
+  refreshMem(impl_);
+  if (impl_->cfg.verbose) {
+    Serial.printf("[LlmRuntime] MoE bound: topK=%d access=%d\n",
+                  rt_core_top_k(&impl_->core),
+                  rt_core_access(&impl_->core));
+  }
+  return true;
+}
+
+bool LlmRuntime::setTopK(int k) {
+  if (!impl_ || impl_->state != MOE) {
+    setError(impl_, RT_ERR_NOT_READY, "setTopK");
+    return false;
+  }
+  int rc = rt_core_set_top_k(&impl_->core, k);
+  if (rc != RT_OK) {
+    setError(impl_, rc, "setTopK");
+    return false;
+  }
+  rt_core_reset_cache(&impl_->core);
+  impl_->cfg.topK = k;
+  clearError(impl_);
+  return true;
+}
+
+bool LlmRuntime::setAccess(int mode) {
+  if (!impl_ || impl_->state != MOE) {
+    setError(impl_, RT_ERR_NOT_READY, "setAccess");
+    return false;
+  }
+  int rc = rt_core_set_access(&impl_->core, mode);
+  if (rc != RT_OK) {
+    setError(impl_, rc, "setAccess");
+    return false;
+  }
+  rt_core_reset_cache(&impl_->core);
+  impl_->cfg.accessMode = mode;
+  clearError(impl_);
+  return true;
+}
+
+int LlmRuntime::generate(const char *prompt, const GenerateOptions &opt,
+                         TokenCallback cb, void *user) {
+  if (!impl_ || (impl_->state != MODEL && impl_->state != MOE)) {
+    setError(impl_, RT_ERR_NOT_READY, "generate");
+    return RT_ERR_NOT_READY;
+  }
+  if (!prompt) {
+    setError(impl_, RT_ERR_ARG, "generate: null prompt");
+    return RT_ERR_ARG;
+  }
+
+  const int cap = impl_->core.llm.ctx;
+  int *ids = (int *)malloc(sizeof(int) * (size_t)cap);
+  if (!ids) {
+    setError(impl_, RT_ERR_ARG, "generate: no memory for prompt ids");
+    return RT_ERR_ARG;
+  }
+  int n = rt_core_encode(&impl_->core, prompt, 1, ids, cap);
+  if (n <= 0) {
+    free(ids);
+    setError(impl_, RT_ERR_ARG, "generate: tokenizer produced no tokens");
+    return RT_ERR_ARG;
+  }
+  int r = generateTokens(ids, n, opt, cb, user);
+  free(ids);
+  return r;
+}
+
+int LlmRuntime::generateTokens(const int *ids, int count,
+                               const GenerateOptions &opt, TokenCallback cb,
+                               void *user) {
+  if (!impl_ || (impl_->state != MODEL && impl_->state != MOE)) {
+    setError(impl_, RT_ERR_NOT_READY, "generateTokens");
+    return RT_ERR_NOT_READY;
+  }
+  if (!ids || count <= 0) {
+    setError(impl_, RT_ERR_ARG, "generateTokens: bad prompt ids");
+    return RT_ERR_ARG;
+  }
+  if (!opt.greedy) {
+    setError(impl_, RT_ERR_UNSUPPORTED, "generateTokens: sampling");
+    return RT_ERR_UNSUPPORTED;
+  }
+  if (opt.maxTokens <= 0) {
+    setError(impl_, RT_ERR_ARG, "generateTokens: maxTokens must be > 0");
+    return RT_ERR_ARG;
+  }
+
+  const int ctx = impl_->core.llm.ctx;
+  if (count >= ctx) {
+    setError(impl_, RT_ERR_ARG, "generateTokens: prompt fills the context");
+    return RT_ERR_ARG;
+  }
+  int maxTok = opt.maxTokens;
+  if (maxTok > ctx - count) {
+    maxTok = ctx - count;
+  }
+
+  int64_t t0 = esp_timer_get_time();
+  float *lg = impl_->core.llm.logits;
+  for (int i = 0; i < count; i++) {
+    rt_core_forward(&impl_->core, ids[i], i, lg);
+  }
+  int64_t ttft = esp_timer_get_time() - t0;
+
+  int pos = count;
+  int prev = ids[count - 1];
+  int produced = 0;
+  while (produced < maxTok) {
+    int tok = rt_core_argmax(lg, impl_->core.llm.vocab_size);
+    if (tok < 0) {
+      break;
+    }
+    char piece[64];
+    int n = rt_core_decode(&impl_->core, prev, tok, piece, sizeof(piece));
+    if (n < 0) {
+      piece[0] = '\0';
+    }
+    produced++;
+    if (cb && !cb(user, tok, piece)) {
+      break;
+    }
+    if (pos < ctx) {
+      rt_core_forward(&impl_->core, tok, pos, lg);
+      pos++;
+    }
+    prev = tok;
+  }
+
+  int64_t total = esp_timer_get_time() - t0;
+  int64_t genUs = total - ttft;
+  impl_->stats.promptTokens = (uint32_t)count;
+  impl_->stats.genTokens = (uint32_t)produced;
+  impl_->stats.ttftUs = (uint32_t)ttft;
+  impl_->stats.genUs = genUs > 0 ? (uint32_t)genUs : 0;
+  impl_->stats.tokensPerSecond =
+      genUs > 0 ? (float)((double)produced * 1e6 / (double)genUs) : 0.0f;
+
+  clearError(impl_);
+  return produced;
+}
+
+const LlmRuntime::Stats &LlmRuntime::stats() const {
+  static const Stats zero = {};
+  return impl_ ? impl_->stats : zero;
+}
+
+LlmRuntime::State LlmRuntime::state() const {
+  return impl_ ? impl_->state : UNINIT;
+}
+
+int LlmRuntime::lastError() const {
+  return impl_ ? impl_->lastError : RT_ERR_NOT_READY;
+}
+
+const char *LlmRuntime::lastErrorString() const {
+  return impl_ ? impl_->errBuf : "runtime not initialised";
+}
+
+void LlmRuntime::end() {
+  if (!impl_) {
+    return;
+  }
+  rt_core_free(&impl_->core);
+  if (impl_->sdMounted && impl_->card) {
+    esp_vfs_fat_sdcard_unmount("/sdcard", impl_->card);
+    impl_->sdMounted = false;
+    impl_->card = nullptr;
+  }
+  impl_->state = UNINIT;
+  refreshMem(impl_);
+}
