@@ -1,0 +1,79 @@
+// Layer 1 platform boundary.
+//
+// The core engine includes only this header for platform services: memory,
+// time, logging, crypto, flash-partition reads and the attention worker's task
+// primitives. File I/O stays POSIX (open/read/stat/dirent), which is available
+// on the ESP-IDF and on a host.
+//
+// A host port implements these functions without ESP-IDF; the core sources do
+// not change. See rt_platform_espidf.c for the current backend.
+
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Memory tier hints. RT_MEM_8BIT / RT_MEM_32BIT are capability hints; on the
+// ESP32-S3 they map to the matching MALLOC_CAP_* bits.
+enum {
+    RT_MEM_INTERNAL = 1u << 0,
+    RT_MEM_SPIRAM = 1u << 1,
+    RT_MEM_8BIT = 1u << 2,
+    RT_MEM_32BIT = 1u << 3,
+};
+
+void *rt_alloc(size_t bytes, unsigned flags);
+void *rt_alloc_aligned(size_t align, size_t bytes, unsigned flags);
+void *rt_calloc(size_t count, size_t size, unsigned flags);
+void rt_free(void *p);
+size_t rt_largest_free(unsigned flags);
+bool rt_ptr_internal(const void *p);
+
+int64_t rt_now_us(void);
+uint32_t rt_cycle_count(void);
+
+enum {
+    RT_LOG_ERROR = 0,
+    RT_LOG_WARN = 1,
+    RT_LOG_INFO = 2,
+    RT_LOG_DEBUG = 3,
+};
+
+void rt_log(int level, const char *tag, const char *fmt, ...)
+    __attribute__((format(printf, 3, 4)));
+
+#define RT_LOGE(tag, fmt, ...) rt_log(RT_LOG_ERROR, tag, fmt, ##__VA_ARGS__)
+#define RT_LOGW(tag, fmt, ...) rt_log(RT_LOG_WARN, tag, fmt, ##__VA_ARGS__)
+#define RT_LOGI(tag, fmt, ...) rt_log(RT_LOG_INFO, tag, fmt, ##__VA_ARGS__)
+#define RT_LOGD(tag, fmt, ...) rt_log(RT_LOG_DEBUG, tag, fmt, ##__VA_ARGS__)
+
+// Standard reflected CRC-32, seed 0, matching the .m8/MOE1 wire format.
+uint32_t rt_crc32(uint32_t seed, const void *data, size_t bytes);
+
+// SHA-256 over one contiguous buffer. Returns 0 on success.
+int rt_sha256(const void *data, size_t bytes, uint8_t out[32]);
+
+// Read `bytes` at `off` from a named data partition. Returns 0 on success.
+int rt_partition_read(const char *label, uint32_t off, void *dst,
+                      size_t bytes);
+
+// Size of a named data partition. Returns 0 on success.
+int rt_partition_size(const char *label, size_t *out);
+
+// Attention-worker primitives. rt_task_wait() waits on the calling task's own
+// notification; rt_task_notify() targets another task.
+int rt_task_start(void (*fn)(void *), void *arg, const char *name, int core,
+                  uint32_t stack, int prio, void **handle);
+void *rt_task_current(void);
+void rt_task_notify(void *handle);
+void rt_task_wait(void);
+void rt_task_stop(void *handle);
+
+#ifdef __cplusplus
+}
+#endif

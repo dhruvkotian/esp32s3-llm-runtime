@@ -4,10 +4,11 @@ A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
-Status: **Layer 1/2 skeleton, hardware regression passing.** The library
-compiles with Arduino CLI 1.5.1 and ESP32 core 3.3.12, and the example
-reproduces the frozen ESP-IDF ids for top-1 and top-2. It is not a release and
-it does not change the published firmware or the research baseline.
+Status: **Layer 1/2 runtime with the platform boundary, hardware regression
+passing.** The library compiles with Arduino CLI 1.5.1 and ESP32 core 3.3.12,
+and the example reproduces the frozen ESP-IDF ids for top-1 and top-2 after the
+Phase 1 platform extraction. It is not a release and it does not change the
+published firmware or the research baseline.
 
 ## Layering
 
@@ -17,13 +18,15 @@ Layer 3  ParoClaw / companion        chat, tools, memory, WiFi
 Layer 2  LlmRuntime                  board, SD, generation loop, stats
               |  rt_core.h
 Layer 1  rt_core + src/core          validated engine, no Arduino.h
-              |  ESP-IDF
+              |  rt_platform.h
+Platform  ESP-IDF (now) / host (later)
 ```
 
 Rules:
 
 - Layer 1 has no `Arduino.h`, `WiFi.h`, `HTTPClient.h`, `LittleFS.h` or
-  `ParoClaw.h`, and contains all transformer arithmetic.
+  `ParoClaw.h`, and contains all transformer arithmetic. Platform services go
+  through `rt_platform.h`.
 - Layer 2 contains no matrix multiply, attention, RoPE, KV-cache or router
   code. It calls the facade.
 - Layer 3 includes only `LlmRuntime.h`; the engine types are behind a PIMPL.
@@ -32,18 +35,22 @@ Rules:
 
 | Path | Role |
 |---|---|
-| `src/core/` | engine sources copied byte-for-byte from `esp32s3-inference` |
-| `SOURCES.sha256` | hashes of those copies; `sha256sum -c` must pass |
+| `src/core/` | engine based on `798a075`, adapted to the platform boundary |
+| `src/platform/` | `rt_platform.h` and the ESP-IDF backend |
 | `src/rt_core.h`, `src/rt_core.c` | Layer 1 facade and lifecycle |
 | `src/LlmRuntime.h`, `src/LlmRuntime.cpp` | Layer 2 Arduino adapter |
 | `examples/companion_probe/` | hardware regression: load, top-1, top-2, ids |
+| `SOURCES.base.sha256` | hashes of the original `798a075` copies |
+| `SOURCES.sha256` | hashes of the current core files |
+| `provenance/` | the core diff and provenance notes |
 
-The engine copies are the published-config sources at
-`esp32s3-inference` commit `798a07570498ab69adb54d3755ef13ebd32dfbba`:
-`BENCH_MODE 0`, `MOE_ACCESS_MODE 1`, `EXPERT_ACCESS_BENCH 0`, `HOT_POS 16`,
-`KV_INT8 1`, `DUAL_CORE 1`, `DMA_PREFETCH 0`. The Arduino probe in
-`/home/dhruvk/esp/arduino-feasibility` proved this set builds and reproduces
-the frozen ids.
+The engine is based on the published-config sources at `esp32s3-inference`
+commit `798a07570498ab69adb54d3755ef13ebd32dfbba`: `BENCH_MODE 0`,
+`MOE_ACCESS_MODE 1`, `EXPERT_ACCESS_BENCH 0`, `HOT_POS 16`, `KV_INT8 1`,
+`DUAL_CORE 1`, `DMA_PREFETCH 0`. Phase 1 replaced direct ESP-IDF calls with
+`rt_platform`; the arithmetic is unchanged. `provenance/core-vs-798a075.patch`
+records every change, `SOURCES.base.sha256` records the originals, and applying
+the patch to the base reproduces the current files exactly.
 
 ## API
 
@@ -101,39 +108,38 @@ python3 ../esp32s3-inference/tools/capture_until.py \
 
 ## Hardware regression (2026-11-28)
 
-Two raw captures, both unedited:
+Three raw captures, all unedited:
 
 | Run | Capture | Bytes | SHA-256 |
 |---|---|---:|---|
 | first build | `logs/runtime_probe_1.log` | 1,538 | `aca9f042d0b098130fa00f1330fbca18d4e4fa38edc3ed91a69905a58b44776b` |
-| final source | `logs/runtime_probe_2.log` | 1,538 | `65e8408f56f540d1c2a43f8cd7eabfdb2ca44d76e14cb227f9c40d30770643bb` |
+| final skeleton | `logs/runtime_probe_2.log` | 1,538 | `65e8408f56f540d1c2a43f8cd7eabfdb2ca44d76e14cb227f9c40d30770643bb` |
+| platform shim (Phase 1) | `logs/runtime_phase1.log` | 1,538 | `acc90f4758fc5b2a3751e747ea06505d33890c828c3c43293323fcc39f31619d` |
 
-`runtime_probe_2.log` is the committed source. `runtime_probe_1.log` is the
-first build, before three small error-path edits; both reproduce the frozen
-ids. Results from the final capture:
+All three reproduce the frozen ids. Results from the Phase 1 capture:
 
 | Step | Result |
 |---|---|
-| SD mount | 60,316 µs, `SK32G`, 40 MHz, 30,436 MB |
-| `loadModel` | 243,284 µs; dim 64, hidden 172, layers 5, heads 8, kv 4, vocab 512, ctx 512 |
+| SD mount | 48,964 µs, `SK32G`, 40 MHz, 30,436 MB |
+| `loadModel` | 244,186 µs; dim 64, hidden 172, layers 5, heads 8, kv 4, vocab 512, ctx 512 |
 | top-1 ids | `378,432,383,286,…` — `t1A_vs_frozen=MATCH` |
 | top-2 ids | `432,383,261,378,…` — `t2A_vs_frozen=MATCH` |
-| top-2 timing | TTFT 38,543 µs, generation 203,853 µs, 117.73 tok/s |
+| top-2 timing | TTFT 38,652 µs, generation 204,651 µs, 117.27 tok/s |
 | after `end()` | PSRAM free 8,384,788, internal free 344,244 (no leak) |
 
 The ESP-IDF reference values are 243,246 µs load and 38,604 / 203,688 µs with
 117.83 tok/s. The ids are exact, and the timing difference is noise.
 
-Build artifacts for the final capture:
+Build artifacts for the Phase 1 capture:
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| `companion_probe.ino.bin` | 398,944 | `6f40885d9809e64f75e312bab5506388f5ef984b6eda6dddad05e74ec716084c` |
-| `companion_probe.ino.elf` | 7,479,392 | `1eaef29faa82f93948ff4208f9cdbda49a4d595bf83bebd9021820408e941289` |
+| `companion_probe.ino.bin` | 399,088 | `d246c279a19111e4caa814e2da1206faa403e859c256a89618660be881f1d8e1` |
+| `companion_probe.ino.elf` | 7,481,108 | `a93c78ccfc440db396d83750712b49a7820d81aabafa79f4f8e18a5e6e35b770` |
 
-The first-build artifacts were `03781414…` (398,880 B) and `ffe7876b…`
-(7,479,192 B). Arduino/ESP-IDF builds embed time and path, so a rebuild is not
-byte-identical.
+The skeleton artifacts were `6f40885d…` / `1eaef29f…`; the first build was
+`03781414…` / `ffe7876b…`. Arduino/ESP-IDF builds embed time and path, so a
+rebuild is not byte-identical.
 
 The boot log also contains `esp_core_dump_flash: Incorrect size of core dump
 image`, the same benign partition-scheme warning as the feasibility probe; it

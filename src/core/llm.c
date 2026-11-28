@@ -14,13 +14,7 @@
 #include <math.h>
 #include <string.h>
 
-#include "esp_heap_caps.h"
-#include "esp_cpu.h"
-#include "esp_log.h"
-#include "esp_memory_utils.h"
-#include "esp_timer.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
+#include "platform/rt_platform.h"
 #if DMA_PREFETCH
 #include "esp_async_memcpy.h"
 #endif
@@ -29,11 +23,11 @@ static const char *TAG = "llm";
 
 static void *al(size_t n, bool internal, bool align16)
 {
-    uint32_t caps = (internal ? MALLOC_CAP_INTERNAL : MALLOC_CAP_SPIRAM) | MALLOC_CAP_8BIT;
-    void *p = align16 ? heap_caps_aligned_alloc(16, n, caps) : heap_caps_malloc(n, caps);
+    uint32_t caps = (internal ? RT_MEM_INTERNAL : RT_MEM_SPIRAM) | RT_MEM_8BIT;
+    void *p = align16 ? rt_alloc_aligned(16, n, caps) : rt_alloc(n, caps);
     if (!p && internal) {
-        uint32_t alt = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
-        p = align16 ? heap_caps_aligned_alloc(16, n, alt) : heap_caps_malloc(n, alt);
+        uint32_t alt = RT_MEM_SPIRAM | RT_MEM_8BIT;
+        p = align16 ? rt_alloc_aligned(16, n, alt) : rt_alloc(n, alt);
     }
     return p;
 }
@@ -312,10 +306,10 @@ static void luts_init_once(void)
 {
     static bool luts_ready;
     if (!luts_ready) {
-        int64_t t0 = esp_timer_get_time();
+        int64_t t0 = rt_now_us();
         build_luts();
         luts_ready = true;
-        ESP_LOGI(TAG, "exp/silu tables built in %d us", (int)(esp_timer_get_time() - t0));
+        RT_LOGI(TAG, "exp/silu tables built in %d us", (int)(rt_now_us() - t0));
     }
 }
 
@@ -377,12 +371,12 @@ static int llm_alloc_state(llm_t *m)
     if (!m->x || !m->xb || !m->xb2 || !m->qbuf || !m->hb || !m->hb2 ||
         !m->att || !m->logits || !m->key_cache || !m->value_cache ||
         (m->hot > 0 && (!m->khot || !m->vhot))) {
-        ESP_LOGE(TAG, "state allocation failed");
+        RT_LOGE(TAG, "state allocation failed");
         return -4;
     }
 #if DUAL_CORE
     if (!m->att2 || !m->a8_2) {
-        ESP_LOGE(TAG, "dual core allocation failed");
+        RT_LOGE(TAG, "dual core allocation failed");
         return -4;
     }
 #endif
@@ -397,7 +391,7 @@ static int llm_alloc_state(llm_t *m)
         || !m->vbuf0 || !m->vbuf1
 #endif
         ) {
-        ESP_LOGE(TAG, "int8 kv allocation failed");
+        RT_LOGE(TAG, "int8 kv allocation failed");
         return -4;
     }
 #endif
@@ -407,7 +401,7 @@ static int llm_alloc_state(llm_t *m)
     }
     m->qx = al(m->stride_max, true, true);
     if (!m->qx) {
-        ESP_LOGE(TAG, "activation buffer allocation failed");
+        RT_LOGE(TAG, "activation buffer allocation failed");
         return -4;
     }
 
@@ -420,11 +414,11 @@ static int llm_alloc_state(llm_t *m)
     m->rope_cos = al(rope_n * sizeof(float), false, false);
     m->rope_sin = al(rope_n * sizeof(float), false, false);
     if (!m->rope_cos || !m->rope_sin) {
-        ESP_LOGW(TAG, "no room for the rotary table, will compute it inline");
+        RT_LOGW(TAG, "no room for the rotary table, will compute it inline");
         m->rope_cos = m->rope_sin = NULL;
         m->rope_stride = 0;
     } else {
-        int64_t t0 = esp_timer_get_time();
+        int64_t t0 = rt_now_us();
         for (int pos = 0; pos < m->ctx; pos++) {
             for (int j = 0; j < m->rope_stride; j++) {
                 int i = j * 2;
@@ -435,8 +429,8 @@ static int llm_alloc_state(llm_t *m)
                 m->rope_sin[(size_t)pos * m->rope_stride + j] = sinf(val);
             }
         }
-        ESP_LOGI(TAG, "rotary table %d x %d built in %d us",
-                 m->ctx, m->rope_stride, (int)(esp_timer_get_time() - t0));
+        RT_LOGI(TAG, "rotary table %d x %d built in %d us",
+                 m->ctx, m->rope_stride, (int)(rt_now_us() - t0));
     }
     return 0;
 }
@@ -447,7 +441,7 @@ void llm_free_state(llm_t *m)
     // The worker blocks on a notification between layers, so deleting it here
     // is safe as long as no forward pass is in flight.
     if (m->attn_task) {
-        vTaskDelete((TaskHandle_t)m->attn_task);
+        rt_task_stop(m->attn_task);
         m->attn_task = NULL;
     }
 #endif
@@ -518,11 +512,11 @@ int llm_init_config(llm_t *m, int dim, int hidden_dim, int n_layers,
     memset(m, 0, sizeof(*m));
     if (dim <= 0 || hidden_dim <= 0 || n_layers <= 0 || n_heads <= 0 ||
         n_kv_heads <= 0 || vocab_size <= 0 || seq_len <= 0) {
-        ESP_LOGE(TAG, "invalid config");
+        RT_LOGE(TAG, "invalid config");
         return -2;
     }
     if (n_heads % n_kv_heads != 0 || dim % n_heads != 0) {
-        ESP_LOGE(TAG, "invalid head geometry");
+        RT_LOGE(TAG, "invalid head geometry");
         return -2;
     }
     m->dim = dim;
@@ -590,7 +584,7 @@ int llm_parse(llm_t *m, uint8_t *raw, size_t size, int ctx)
     if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
     if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
     if (off != size) {
-        ESP_LOGW(TAG, "model layout consumed %u of %u bytes", (unsigned)off, (unsigned)size);
+        RT_LOGW(TAG, "model layout consumed %u of %u bytes", (unsigned)off, (unsigned)size);
     }
     return 0;
 }
@@ -670,7 +664,7 @@ int llm_int8_alloc(llm_t *m, bool prefer_internal)
     }
 
     uint8_t *slab = prefer_internal ? al(total, true, true) : NULL;
-    if (slab && !esp_ptr_internal(slab)) {
+    if (slab && !rt_ptr_internal(slab)) {
         free(slab);
         slab = NULL;
     }
@@ -680,10 +674,10 @@ int llm_int8_alloc(llm_t *m, bool prefer_internal)
         // heap spans several regions). Allocate biggest-first so the small
         // matrices can use the smaller regions instead of one 55 KB matrix
         // being pushed into PSRAM.
-        ESP_LOGW(TAG, "no contiguous internal slab for %u B (largest block %u B), "
+        RT_LOGW(TAG, "no contiguous internal slab for %u B (largest block %u B), "
                       "allocating biggest-first",
                  (unsigned)total,
-                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+                 (unsigned)rt_largest_free(RT_MEM_INTERNAL));
     }
     m->int8_slab = slab;
 
@@ -717,7 +711,7 @@ int llm_int8_alloc(llm_t *m, bool prefer_internal)
                              // the worker alive; otherwise the whole 260,608 B
                              // fits internal and the worker cannot start.
                              prefer_internal && i != 0)) {
-            ESP_LOGE(TAG, "int8 allocation failed");
+            RT_LOGE(TAG, "int8 allocation failed");
             return -1;
         }
     }
@@ -729,7 +723,7 @@ int llm_int8_alloc(llm_t *m, bool prefer_internal)
         } else if (!specs[i].q->scale) {
             specs[i].q->scale = al(n, prefer_internal, false);
             if (!specs[i].q->scale) {
-                ESP_LOGE(TAG, "int8 scale allocation failed");
+                RT_LOGE(TAG, "int8 scale allocation failed");
                 return -1;
             }
         }
@@ -744,13 +738,13 @@ void llm_int8_report(const llm_t *m)
                             &m->wo, &m->w1, &m->w2, &m->w3 };
     for (int i = 0; i < 8; i++) {
         size_t n = (size_t)all[i]->rows * all[i]->stride;
-        if (esp_ptr_internal(all[i]->q)) {
+        if (rt_ptr_internal(all[i]->q)) {
             in_sram += n;
         } else {
             in_psram += n;
         }
     }
-    ESP_LOGI(TAG, "int8 weights placed: %u B internal SRAM, %u B PSRAM (slab %s)",
+    RT_LOGI(TAG, "int8 weights placed: %u B internal SRAM, %u B PSRAM (slab %s)",
              (unsigned)in_sram, (unsigned)in_psram, m->int8_slab ? "yes" : "no");
 }
 
@@ -760,7 +754,7 @@ int llm_int8_fill(llm_t *m)
     build_qspecs(m, specs);
     for (int i = 0; i < 8; i++) {
         if (!specs[i].q->q || !specs[i].q->scale) {
-            ESP_LOGE(TAG, "int8 arena incomplete");
+            RT_LOGE(TAG, "int8 arena incomplete");
             return -1;
         }
         qmat_fill(specs[i].q, specs[i].src);
@@ -794,12 +788,12 @@ void llm_print_mem(const llm_t *m)
 {
     size_t w = llm_int8_bytes(m);
     size_t kv = 2 * (size_t)m->n_layers * m->ctx * m->kv_dim * sizeof(float);
-    ESP_LOGI(TAG, "int8 weights %u B, fp32 kv cache %u B, model file %u B",
+    RT_LOGI(TAG, "int8 weights %u B, fp32 kv cache %u B, model file %u B",
              (unsigned)w, (unsigned)kv, (unsigned)m->raw_size);
 #if KV_INT8
     size_t kv8 = 2 * (size_t)m->n_layers * m->ctx * m->kv_dim;
     size_t kvs = 2 * (size_t)m->n_layers * m->ctx * m->n_kv_heads * sizeof(float);
-    ESP_LOGI(TAG, "int8 kv %u B + scales %u B (%u B total)",
+    RT_LOGI(TAG, "int8 kv %u B + scales %u B (%u B total)",
              (unsigned)kv8, (unsigned)kvs, (unsigned)(kv8 + kvs));
 #endif
 }
@@ -885,7 +879,7 @@ static int dma_init(llm_t *m)
     async_memcpy_config_t cfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
     cfg.backlog = 4;
     if (esp_async_memcpy_install(&cfg, (async_memcpy_handle_t *)&m->dma) != ESP_OK) {
-        ESP_LOGE(TAG, "async memcpy install failed");
+        RT_LOGE(TAG, "async memcpy install failed");
         m->dma = NULL;
         return -1;
     }
@@ -966,12 +960,12 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
     const size_t loff = (size_t)l * m->ctx * kv;
 
 #define ACYC(idx) do { \
-        if (aprof) { uint32_t now_ = esp_cpu_get_cycle_count(); \
+        if (aprof) { uint32_t now_ = rt_cycle_count(); \
                      aprof[idx] += (uint32_t)(now_ - pcyc); pcyc = now_; } \
     } while (0)
 
     for (int h = h0; h < h1; h++) {
-        uint32_t pcyc = esp_cpu_get_cycle_count();
+        uint32_t pcyc = rt_cycle_count();
         float *qh = m->qbuf + h * hs;
         const int g = h / m->kv_mul;
         const size_t hoff = (size_t)(l * m->n_kv_heads + g) * m->hot * hs;
@@ -1098,19 +1092,16 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
 }
 
 #if DUAL_CORE
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-
 // Worker core: wait for a layer, run the upper half of the heads, signal back.
 static void attn_worker(void *arg)
 {
     llm_t *m = (llm_t *)arg;
     const int half = m->n_heads / 2;
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        rt_task_wait();
         attn_heads(m, m->attn_l, m->attn_pos, m->attn_q8,
                    half, m->n_heads, m->att2, m->a8_2, m->aprof2);
-        xTaskNotifyGive((TaskHandle_t)m->attn_main);
+        rt_task_notify(m->attn_main);
     }
 }
 
@@ -1121,18 +1112,17 @@ static int dc_start(llm_t *m)
     if (m->dc_ready) {
         return 0;
     }
-    m->attn_main = (void *)xTaskGetCurrentTaskHandle();
+    m->attn_main = rt_task_current();
     // app_main is already pinned to CPU0 by Kconfig, so the worker on CPU1 is
     // enough to get real parallelism. The legacy dual-core port has no
     // vTaskCoreAffinitySet.
-    BaseType_t ok = xTaskCreatePinnedToCore(attn_worker, "attn1", 4096, m,
-                                            1, (TaskHandle_t *)&m->attn_task, 1);
-    if (ok != pdPASS) {
-        ESP_LOGE(TAG, "attn worker create failed");
+    if (rt_task_start(attn_worker, m, "attn1", 1, 4096, 1,
+                      &m->attn_task) != 0) {
+        RT_LOGE(TAG, "attn worker create failed");
         return -1;
     }
     m->dc_ready = true;
-    ESP_LOGI(TAG, "attn worker ready on core 1");
+    RT_LOGI(TAG, "attn worker ready on core 1");
     return 0;
 }
 #endif
@@ -1140,20 +1130,20 @@ static int dc_start(llm_t *m)
 void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
 {
     const int dim = m->dim, hid = m->hidden_dim;
-    int64_t t0 = esp_timer_get_time();
+    int64_t t0 = rt_now_us();
     float xs;
     quant_vec(xb, m->qx, dim, m->stride_max, &xs);
     mm_q_pre(m, m->hb, &m->w1, layer * hid, hid, xs);
     mm_q_pre(m, m->hb2, &m->w3, layer * hid, hid, xs);
-    m->prof[4] += (uint64_t)(esp_timer_get_time() - t0);
-    t0 = esp_timer_get_time();
+    m->prof[4] += (uint64_t)(rt_now_us() - t0);
+    t0 = rt_now_us();
     for (int i = 0; i < hid; i++) {
         m->hb[i] = silu_fast(m->hb[i]) * m->hb2[i];
     }
-    m->prof[5] += (uint64_t)(esp_timer_get_time() - t0);
-    t0 = esp_timer_get_time();
+    m->prof[5] += (uint64_t)(rt_now_us() - t0);
+    t0 = rt_now_us();
     mm_q(m, out, m->hb, &m->w2, layer * dim, dim);
-    m->prof[6] += (uint64_t)(esp_timer_get_time() - t0);
+    m->prof[6] += (uint64_t)(rt_now_us() - t0);
 }
 
 static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
@@ -1178,9 +1168,9 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
     }
 
     // Section timing: only accumulated on the int8 path.
-    int64_t pt = esp_timer_get_time();
+    int64_t pt = rt_now_us();
 #define PROF(idx) do { \
-        if (q8) { int64_t now_ = esp_timer_get_time(); \
+        if (q8) { int64_t now_ = rt_now_us(); \
                   m->prof[idx] += (uint64_t)(now_ - pt); pt = now_; } \
     } while (0)
 
@@ -1301,9 +1291,9 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
             m->attn_l = l;
             m->attn_pos = pos;
             m->attn_q8 = q8;
-            xTaskNotifyGive((TaskHandle_t)m->attn_task);
+            rt_task_notify(m->attn_task);
             attn_heads(m, l, pos, q8, 0, m->n_heads / 2, m->att, m->a8, m->aprof);
-            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            rt_task_wait();
         } else {
             attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
         }
@@ -1344,7 +1334,7 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
             PROF(5);
             mm_f(m->xb2, m->hb, m->f_w2 + (size_t)l * hid * dim, dim, hid);
         }
-        int64_t t_resid = q8 ? esp_timer_get_time() : 0;
+        int64_t t_resid = q8 ? rt_now_us() : 0;
         for (int i = 0; i < dim; i++) {
             m->x[i] += m->xb2[i];
         }
@@ -1353,8 +1343,8 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
             // The residual add used to sit inside that window, so charge it
             // here to keep prof[6]'s published "w2 + residual" meaning. Then
             // reset the section timer so PROF(7) is only norm + logits.
-            m->prof[6] += (uint64_t)(esp_timer_get_time() - t_resid);
-            pt = esp_timer_get_time();
+            m->prof[6] += (uint64_t)(rt_now_us() - t_resid);
+            pt = rt_now_us();
             if (m->moe_ffn_done) {
                 m->moe_ffn_done(m, l);
             }

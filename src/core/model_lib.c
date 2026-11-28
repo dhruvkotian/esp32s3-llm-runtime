@@ -21,12 +21,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "esp_heap_caps.h"
-#include "esp_log.h"
-#include "esp_partition.h"
-#include "esp_rom_crc.h"
-#include "esp_timer.h"
-#include "mbedtls/sha256.h"
+#include "platform/rt_platform.h"
 
 static const char *TAG = "model";
 
@@ -90,31 +85,21 @@ static void copy_str(char *dst, const uint8_t *src, size_t n)
 }
 
 // CRC over the 4 KiB header with the header_crc32 field treated as zero.
-// esp_rom_crc32_le(0, ...) is the standard reflected CRC-32 with init/xorout
+// rt_crc32(0, ...) is the standard reflected CRC-32 with init/xorout
 // 0xFFFFFFFF (the ROM wrapper inverts at entry and exit), i.e. zlib.crc32.
 static uint32_t header_crc(const uint8_t *hdr)
 {
     static const uint8_t zero4[4] = { 0, 0, 0, 0 };
-    uint32_t crc = esp_rom_crc32_le(0, hdr, OFF_HEADER_CRC);
-    crc = esp_rom_crc32_le(crc, zero4, sizeof(zero4));
-    crc = esp_rom_crc32_le(crc, hdr + OFF_PAYLOAD_SHA,
+    uint32_t crc = rt_crc32(0, hdr, OFF_HEADER_CRC);
+    crc = rt_crc32(crc, zero4, sizeof(zero4));
+    crc = rt_crc32(crc, hdr + OFF_PAYLOAD_SHA,
                            M8_HEADER_BYTES - OFF_PAYLOAD_SHA);
     return crc;
 }
 
 static int sha256_payload(const uint8_t *p, size_t n, uint8_t out[32])
 {
-    mbedtls_sha256_context ctx;
-    mbedtls_sha256_init(&ctx);
-    int rc = mbedtls_sha256_starts(&ctx, 0);
-    if (rc == 0) {
-        rc = mbedtls_sha256_update(&ctx, p, n);
-    }
-    if (rc == 0) {
-        rc = mbedtls_sha256_finish(&ctx, out);
-    }
-    mbedtls_sha256_free(&ctx);
-    return rc;
+    return rt_sha256(p, n, out);
 }
 
 static bool expected_shape(int id, uint32_t rows, uint32_t cols,
@@ -146,12 +131,12 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
         return MODEL_ERR_SIZE;
     }
     if (memcmp(h + OFF_MAGIC, M8_MAGIC, 4) != 0) {
-        ESP_LOGE(TAG, "bad magic %02x%02x%02x%02x", h[0], h[1], h[2], h[3]);
+        RT_LOGE(TAG, "bad magic %02x%02x%02x%02x", h[0], h[1], h[2], h[3]);
         return MODEL_ERR_MAGIC;
     }
     if (rd16(h + OFF_VERSION) != M8_VERSION ||
         rd16(h + OFF_HEADER_BYTES) != M8_HEADER_BYTES) {
-        ESP_LOGE(TAG, "unsupported version/header %u/%u",
+        RT_LOGE(TAG, "unsupported version/header %u/%u",
                  rd16(h + OFF_VERSION), rd16(h + OFF_HEADER_BYTES));
         return MODEL_ERR_VERSION;
     }
@@ -159,27 +144,27 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
     uint32_t payload_bytes = rd32(h + OFF_PAYLOAD_BYTES);
     if (file_bytes != st->file_bytes ||
         payload_bytes != st->file_bytes - M8_HEADER_BYTES) {
-        ESP_LOGE(TAG, "size mismatch header=%u actual=%u payload=%u",
+        RT_LOGE(TAG, "size mismatch header=%u actual=%u payload=%u",
                  (unsigned)file_bytes, (unsigned)st->file_bytes,
                  (unsigned)payload_bytes);
         return MODEL_ERR_SIZE;
     }
     if (!(rd32(h + OFF_FLAGS) & 1u)) {
-        ESP_LOGE(TAG, "tokenizer is not embedded");
+        RT_LOGE(TAG, "tokenizer is not embedded");
         return MODEL_ERR_VERSION;
     }
     if (header_crc(h) != rd32(h + OFF_HEADER_CRC)) {
-        ESP_LOGE(TAG, "header CRC mismatch");
+        RT_LOGE(TAG, "header CRC mismatch");
         return MODEL_ERR_HEADER_CRC;
     }
     uint8_t digest[32];
     if (verify_payload) {
         if (sha256_payload(st->payload, st->payload_bytes, digest) != 0) {
-            ESP_LOGE(TAG, "SHA-256 failed");
+            RT_LOGE(TAG, "SHA-256 failed");
             return MODEL_ERR_IO;
         }
         if (memcmp(digest, h + OFF_PAYLOAD_SHA, sizeof(digest)) != 0) {
-            ESP_LOGE(TAG, "payload SHA-256 mismatch");
+            RT_LOGE(TAG, "payload SHA-256 mismatch");
             return MODEL_ERR_SHA;
         }
     }
@@ -196,14 +181,14 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
         st->heads <= 0 || st->kv_heads <= 0 || st->vocab <= 0 ||
         st->seq <= 0 || st->ctx <= 0 || st->ctx > st->seq ||
         st->heads % st->kv_heads != 0 || st->dim % st->heads != 0) {
-        ESP_LOGE(TAG, "invalid config dim=%d hidden=%d layers=%d heads=%d kv=%d "
+        RT_LOGE(TAG, "invalid config dim=%d hidden=%d layers=%d heads=%d kv=%d "
                       "vocab=%d seq=%d ctx=%d",
                  st->dim, st->hidden, st->layers, st->heads, st->kv_heads,
                  st->vocab, st->seq, st->ctx);
         return MODEL_ERR_SHAPE;
     }
     if (h[OFF_QUANT_BITS] != 8 || h[OFF_ROW_ALIGN] != 16) {
-        ESP_LOGE(TAG, "unsupported quant_bits/row_align %u/%u",
+        RT_LOGE(TAG, "unsupported quant_bits/row_align %u/%u",
                  h[OFF_QUANT_BITS], h[OFF_ROW_ALIGN]);
         return MODEL_ERR_VERSION;
     }
@@ -215,12 +200,12 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
     st->tok_bytes = rd32(h + OFF_TOK_BYTES);
     if (st->tok_off % 4 != 0 || st->tok_bytes < 8 ||
         (uint64_t)st->tok_off + st->tok_bytes > st->payload_bytes) {
-        ESP_LOGE(TAG, "tokenizer range invalid");
+        RT_LOGE(TAG, "tokenizer range invalid");
         return MODEL_ERR_SHAPE;
     }
     st->tok_crc = 0;
     if (st->payload) {
-        st->tok_crc = esp_rom_crc32_le(0, st->payload + st->tok_off,
+        st->tok_crc = rt_crc32(0, st->payload + st->tok_off,
                                        st->tok_bytes);
     }
 
@@ -229,7 +214,7 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
     st->sanity_crc = rd32(h + OFF_SANITY_CRC);
     if (st->sanity_prompt_len > 8 || st->sanity_topk > 32 ||
         (st->sanity_prompt_len > 0 && st->sanity_topk == 0)) {
-        ESP_LOGE(TAG, "invalid sanity header");
+        RT_LOGE(TAG, "invalid sanity header");
         return MODEL_ERR_SHAPE;
     }
     for (int i = 0; i < 8; i++) {
@@ -241,7 +226,7 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
 
     int count = rd16(h + OFF_TENSOR_COUNT);
     if (count <= 0 || count > M8_MAX_TENSORS) {
-        ESP_LOGE(TAG, "tensor_count %d", count);
+        RT_LOGE(TAG, "tensor_count %d", count);
         return MODEL_ERR_SHAPE;
     }
     st->tensor_count = count;
@@ -264,14 +249,14 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
         t->tier = e[32];
 
         if (t->id < 1 || t->id > 11 || seen[t->id]) {
-            ESP_LOGE(TAG, "tensor %d: bad/duplicate id %u", i, t->id);
+            RT_LOGE(TAG, "tensor %d: bad/duplicate id %u", i, t->id);
             return MODEL_ERR_SHAPE;
         }
         seen[t->id] = true;
         if (t->tier > M8_TIER_ANY ||
             !expected_shape(t->id, t->rows, t->cols, st->dim, st->hidden,
                             st->layers, kv, st->vocab)) {
-            ESP_LOGE(TAG, "tensor id=%u: unexpected shape %ux%u",
+            RT_LOGE(TAG, "tensor id=%u: unexpected shape %ux%u",
                      t->id, (unsigned)t->rows, (unsigned)t->cols);
             return MODEL_ERR_SHAPE;
         }
@@ -285,12 +270,12 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
                 t->data_offset % 16 != 0 ||
                 t->scale_offset == M8_NO_SCALE || t->scale_offset % 4 != 0 ||
                 t->scale_bytes != (uint64_t)t->rows * 4) {
-                ESP_LOGE(TAG, "tensor id=%u: bad q8 layout", t->id);
+                RT_LOGE(TAG, "tensor id=%u: bad q8 layout", t->id);
                 return MODEL_ERR_SHAPE;
             }
             if ((uint64_t)t->data_offset + t->data_bytes > st->payload_bytes ||
                 (uint64_t)t->scale_offset + t->scale_bytes > st->payload_bytes) {
-                ESP_LOGE(TAG, "tensor id=%u: q8 range outside payload", t->id);
+                RT_LOGE(TAG, "tensor id=%u: q8 range outside payload", t->id);
                 return MODEL_ERR_SHAPE;
             }
             qsum += t->data_bytes;
@@ -308,7 +293,7 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
             if (t->data_bytes != (uint64_t)t->rows * t->cols * 4 ||
                 t->data_offset % 4 != 0 ||
                 (uint64_t)t->data_offset + t->data_bytes > st->payload_bytes) {
-                ESP_LOGE(TAG, "tensor id=%u: bad f32 layout", t->id);
+                RT_LOGE(TAG, "tensor id=%u: bad f32 layout", t->id);
                 return MODEL_ERR_SHAPE;
             }
             nsum += t->data_bytes;
@@ -316,41 +301,41 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
                 max_end = t->data_offset + t->data_bytes;
             }
         } else {
-            ESP_LOGE(TAG, "tensor id=%u: flags 0x%x", t->id, t->flags);
+            RT_LOGE(TAG, "tensor id=%u: flags 0x%x", t->id, t->flags);
             return MODEL_ERR_SHAPE;
         }
     }
     for (int id = 1; id <= 11; id++) {
         if (!seen[id]) {
-            ESP_LOGE(TAG, "missing tensor id=%d", id);
+            RT_LOGE(TAG, "missing tensor id=%d", id);
             return MODEL_ERR_SHAPE;
         }
     }
     if (qsum != st->q_bytes || ssum != st->scale_bytes ||
         nsum != st->norm_bytes) {
-        ESP_LOGE(TAG, "byte totals q=%u/%u s=%u/%u n=%u/%u",
+        RT_LOGE(TAG, "byte totals q=%u/%u s=%u/%u n=%u/%u",
                  (unsigned)qsum, (unsigned)st->q_bytes,
                  (unsigned)ssum, (unsigned)st->scale_bytes,
                  (unsigned)nsum, (unsigned)st->norm_bytes);
         return MODEL_ERR_SHAPE;
     }
     if (st->tok_off < max_end) {
-        ESP_LOGE(TAG, "tokenizer overlaps tensor data");
+        RT_LOGE(TAG, "tokenizer overlaps tensor data");
         return MODEL_ERR_SHAPE;
     }
 
     if (log) {
-        ESP_LOGI(TAG, "blob ok: %u B, name=\"%s\" build=\"%s\"",
+        RT_LOGI(TAG, "blob ok: %u B, name=\"%s\" build=\"%s\"",
                  (unsigned)st->file_bytes, st->name, st->build_id);
-        ESP_LOGI(TAG, "  cfg dim=%d hidden=%d layers=%d heads=%d kv=%d vocab=%d "
+        RT_LOGI(TAG, "  cfg dim=%d hidden=%d layers=%d heads=%d kv=%d vocab=%d "
                       "seq=%d ctx=%d",
                  st->dim, st->hidden, st->layers, st->heads, st->kv_heads,
                  st->vocab, st->seq, st->ctx);
-        ESP_LOGI(TAG, "  payload q=%u scales=%u norms=%u tokenizer=%u @ %u",
+        RT_LOGI(TAG, "  payload q=%u scales=%u norms=%u tokenizer=%u @ %u",
                  (unsigned)st->q_bytes, (unsigned)st->scale_bytes,
                  (unsigned)st->norm_bytes, (unsigned)st->tok_bytes,
                  (unsigned)st->tok_off);
-        ESP_LOGI(TAG, "  sanity prompt=%d top%d crc=0x%08x",
+        RT_LOGI(TAG, "  sanity prompt=%d top%d crc=0x%08x",
                  st->sanity_prompt_len, st->sanity_topk,
                  (unsigned)st->sanity_crc);
     }
@@ -392,20 +377,20 @@ int model_stage_file(const char *path, model_stage_t *st)
     snprintf(st->path, sizeof(st->path), "%s", path);
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
-        ESP_LOGW(TAG, "open %s failed", path);
+        RT_LOGW(TAG, "open %s failed", path);
         return MODEL_ERR_IO;
     }
     struct stat sb;
     if (fstat(fd, &sb) != 0 || sb.st_size < M8_HEADER_BYTES ||
         sb.st_size > M8_MAX_BYTES) {
-        ESP_LOGE(TAG, "%s: bad size", path);
+        RT_LOGE(TAG, "%s: bad size", path);
         close(fd);
         return MODEL_ERR_SIZE;
     }
     size_t sz = (size_t)sb.st_size;
-    uint8_t *blob = heap_caps_malloc(sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    uint8_t *blob = rt_alloc(sz, RT_MEM_SPIRAM | RT_MEM_8BIT);
     if (!blob) {
-        ESP_LOGE(TAG, "no PSRAM for %u B blob", (unsigned)sz);
+        RT_LOGE(TAG, "no PSRAM for %u B blob", (unsigned)sz);
         close(fd);
         return MODEL_ERR_NOMEM;
     }
@@ -417,7 +402,7 @@ int model_stage_file(const char *path, model_stage_t *st)
         }
         ssize_t n = read(fd, blob + off, want);
         if (n <= 0) {
-            ESP_LOGE(TAG, "%s: short read at %u/%u", path,
+            RT_LOGE(TAG, "%s: short read at %u/%u", path,
                      (unsigned)off, (unsigned)sz);
             free(blob);
             close(fd);
@@ -442,25 +427,24 @@ int model_stage_partition(const char *label, model_stage_t *st)
 {
     memset(st, 0, sizeof(*st));
     snprintf(st->path, sizeof(st->path), "partition:%s", label);
-    const esp_partition_t *p = esp_partition_find_first(
-        ESP_PARTITION_TYPE_DATA, 0x40, label);
-    if (!p || p->size < 4) {
-        ESP_LOGW(TAG, "partition %s not found", label);
+    size_t psize = 0;
+    if (rt_partition_size(label, &psize) != 0 || psize < 4) {
+        RT_LOGW(TAG, "partition %s not found", label);
         return MODEL_ERR_IO;
     }
     uint32_t len = 0;
-    if (esp_partition_read(p, 0, &len, sizeof(len)) != ESP_OK) {
+    if (rt_partition_read(label, 0, &len, sizeof(len)) != 0) {
         return MODEL_ERR_IO;
     }
-    if (len < M8_HEADER_BYTES || len > M8_MAX_BYTES || len > p->size - 4) {
-        ESP_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
+    if (len < M8_HEADER_BYTES || len > M8_MAX_BYTES || len > psize - 4) {
+        RT_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
         return MODEL_ERR_SIZE;
     }
-    uint8_t *blob = heap_caps_malloc(len, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    uint8_t *blob = rt_alloc(len, RT_MEM_SPIRAM | RT_MEM_8BIT);
     if (!blob) {
         return MODEL_ERR_NOMEM;
     }
-    if (esp_partition_read(p, 4, blob, len) != ESP_OK) {
+    if (rt_partition_read(label, 4, blob, len) != 0) {
         free(blob);
         return MODEL_ERR_IO;
     }
@@ -479,7 +463,7 @@ int model_stage_save(const model_stage_t *st, const char *path)
 {
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) {
-        ESP_LOGE(TAG, "create %s failed", path);
+        RT_LOGE(TAG, "create %s failed", path);
         return MODEL_ERR_IO;
     }
     size_t off = 0;
@@ -490,7 +474,7 @@ int model_stage_save(const model_stage_t *st, const char *path)
         }
         ssize_t n = write(fd, st->blob + off, want);
         if (n <= 0) {
-            ESP_LOGE(TAG, "short write at %u/%u", (unsigned)off,
+            RT_LOGE(TAG, "short write at %u/%u", (unsigned)off,
                      (unsigned)st->file_bytes);
             close(fd);
             return MODEL_ERR_IO;
@@ -560,7 +544,7 @@ int model_probe_file(const char *path, model_info_t *info)
             close(fd);
             return MODEL_ERR_IO;
         }
-        crc = esp_rom_crc32_le(crc, buf, (uint32_t)n);
+        crc = rt_crc32(crc, buf, (uint32_t)n);
         left -= (uint32_t)n;
     }
     close(fd);
@@ -596,7 +580,7 @@ int model_scan_dir(const char *dir, model_info_t *out, size_t cap,
     *count = 0;
     DIR *d = opendir(dir);
     if (!d) {
-        ESP_LOGW(TAG, "scan: cannot open %s", dir);
+        RT_LOGW(TAG, "scan: cannot open %s", dir);
         return MODEL_ERR_IO;
     }
     size_t n = 0;
@@ -612,7 +596,7 @@ int model_scan_dir(const char *dir, model_info_t *out, size_t cap,
         model_info_t info;
         int rc = model_probe_file(path, &info);
         if (rc != MODEL_OK) {
-            ESP_LOGW(TAG, "scan: skip %s (%s)", e->d_name, model_strerror(rc));
+            RT_LOGW(TAG, "scan: skip %s (%s)", e->d_name, model_strerror(rc));
             continue;
         }
         if (out && n < cap) {
@@ -687,27 +671,27 @@ static uint32_t topk_crc(const float *v, int n, int k, int *ids)
         buf[4 * i + 2] = (uint8_t)(bits >> 16);
         buf[4 * i + 3] = (uint8_t)(bits >> 24);
     }
-    return esp_rom_crc32_le(0, buf, (uint32_t)(k * 4));
+    return rt_crc32(0, buf, (uint32_t)(k * 4));
 }
 
 static int m8_sanity(const model_stage_t *st, llm_t *m)
 {
     if (st->sanity_prompt_len == 0) {
-        ESP_LOGW(TAG, "blob has no sanity fingerprint");
+        RT_LOGW(TAG, "blob has no sanity fingerprint");
         return MODEL_OK;
     }
     int pos = 0;
     float *lg = m->logits;
     for (int i = 0; i < st->sanity_prompt_len; i++) {
         if (llm_forward_int8(m, st->sanity_prompt[i], pos++, lg) != 0) {
-            ESP_LOGE(TAG, "sanity forward failed at prompt token %d", i);
+            RT_LOGE(TAG, "sanity forward failed at prompt token %d", i);
             return MODEL_ERR_SANITY;
         }
     }
     int ids[32];
     uint32_t crc = topk_crc(lg, m->vocab_size, st->sanity_topk, ids);
     if (crc != st->sanity_crc) {
-        ESP_LOGE(TAG, "sanity CRC 0x%08x != 0x%08x (top1=%d)",
+        RT_LOGE(TAG, "sanity CRC 0x%08x != 0x%08x (top1=%d)",
                  (unsigned)crc, (unsigned)st->sanity_crc, ids[0]);
         return MODEL_ERR_SANITY;
     }
@@ -721,7 +705,7 @@ static int m8_sanity(const model_stage_t *st, llm_t *m)
             }
         }
         if (best != (int)st->sanity_ids[i]) {
-            ESP_LOGE(TAG, "sanity greedy[%d] %d != %d",
+            RT_LOGE(TAG, "sanity greedy[%d] %d != %d",
                      i, best, (int)st->sanity_ids[i]);
             return MODEL_ERR_SANITY;
         }
@@ -730,7 +714,7 @@ static int m8_sanity(const model_stage_t *st, llm_t *m)
             return MODEL_ERR_SANITY;
         }
     }
-    ESP_LOGI(TAG, "sanity ok: top%d crc=0x%08x greedy=%d,%d,%d,...",
+    RT_LOGI(TAG, "sanity ok: top%d crc=0x%08x greedy=%d,%d,%d,...",
              st->sanity_topk, (unsigned)crc,
              st->sanity_ids[0], st->sanity_ids[1], st->sanity_ids[2]);
     return MODEL_OK;
@@ -747,7 +731,7 @@ static int copy_stage_into_llm(const model_stage_t *st, llm_t *m)
             qmat_t *q = qmat_for(m, t->id);
             if (!q || q->rows != (int)t->rows || q->cols != (int)t->cols ||
                 q->stride != (int)t->stride) {
-                ESP_LOGE(TAG, "tensor id=%u does not fit the arena", t->id);
+                RT_LOGE(TAG, "tensor id=%u does not fit the arena", t->id);
                 return MODEL_ERR_SHAPE;
             }
             memcpy(q->q, st->payload + t->data_offset, t->data_bytes);
@@ -775,7 +759,7 @@ int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk)
     int rc = llm_init_config(m, st->dim, st->hidden, st->layers, st->heads,
                              st->kv_heads, st->vocab, st->seq, st->ctx);
     if (rc != 0) {
-        ESP_LOGE(TAG, "llm_init_config rc=%d", rc);
+        RT_LOGE(TAG, "llm_init_config rc=%d", rc);
         return MODEL_ERR_NOMEM;
     }
     // No legacy fp32 buffer; the int8 path only reads the RMS norms.
@@ -783,10 +767,10 @@ int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk)
     m->raw_size = 0;
 
     size_t norm_n = (size_t)2 * st->layers * st->dim + st->dim;
-    m->rms_store = heap_caps_malloc(norm_n * sizeof(float),
-                                    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    m->rms_store = rt_alloc(norm_n * sizeof(float),
+                                    RT_MEM_SPIRAM | RT_MEM_8BIT);
     if (!m->rms_store) {
-        ESP_LOGE(TAG, "no room for %u B of norms", (unsigned)(norm_n * 4));
+        RT_LOGE(TAG, "no room for %u B of norms", (unsigned)(norm_n * 4));
         llm_free_state(m);
         return MODEL_ERR_NOMEM;
     }
@@ -795,7 +779,7 @@ int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk)
     m->f_rms_final = m->rms_store + (size_t)2 * st->layers * st->dim;
 
     if (llm_int8_alloc(m, true) != 0) {
-        ESP_LOGE(TAG, "int8 arena allocation failed");
+        RT_LOGE(TAG, "int8 arena allocation failed");
         llm_free_state(m);
         return MODEL_ERR_NOMEM;
     }
@@ -808,12 +792,12 @@ int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk)
     llm_int8_report(m);
 
     if (tok_parse(tk, st->payload + st->tok_off, st->tok_bytes, st->vocab) != 0) {
-        ESP_LOGE(TAG, "embedded tokenizer rejected");
+        RT_LOGE(TAG, "embedded tokenizer rejected");
         tok_free(tk);
         llm_free_state(m);
         return MODEL_ERR_TOKENIZER;
     }
-    ESP_LOGI(TAG, "tokenizer: vocab=%d max_token_len=%d",
+    RT_LOGI(TAG, "tokenizer: vocab=%d max_token_len=%d",
              tk->vocab_size, tk->max_token_length);
 
     rc = m8_sanity(st, m);
@@ -940,7 +924,7 @@ int model_cache_put(model_ctx_t *ctx, model_stage_t *st)
             return MODEL_ERR_NOMEM;
         }
         if (ctx->cache[i].blob) {
-            ESP_LOGI(TAG, "cache evict %s (%u B)", ctx->cache[i].path,
+            RT_LOGI(TAG, "cache evict %s (%u B)", ctx->cache[i].path,
                      (unsigned)ctx->cache[i].file_bytes);
             model_stage_free(&ctx->cache[i]);
         }
@@ -950,7 +934,7 @@ int model_cache_put(model_ctx_t *ctx, model_stage_t *st)
     ctx->cache[i] = *st;
     memset(st, 0, sizeof(*st));
     ctx->cache_tick[i] = ++ctx->tick;
-    ESP_LOGI(TAG, "cache store %s (%u B), %d/%d slots", ctx->cache[i].path,
+    RT_LOGI(TAG, "cache store %s (%u B), %d/%d slots", ctx->cache[i].path,
              (unsigned)ctx->cache[i].file_bytes, model_cache_count(ctx),
              MODEL_CACHE_SLOTS);
     return MODEL_OK;
@@ -1056,15 +1040,15 @@ int model_apply(model_ctx_t *ctx, model_stage_t *st, model_apply_stats_t *stats)
 
     int rc = model_compat(ctx, st);
     if (rc != MODEL_OK) {
-        ESP_LOGW(TAG, "switch rejected (%s); active model untouched",
+        RT_LOGW(TAG, "switch rejected (%s); active model untouched",
                  model_strerror(rc));
         model_stage_free(st);
         return rc;
     }
 
-    int64_t t0 = esp_timer_get_time();
+    int64_t t0 = rt_now_us();
     rc = copy_stage_into_llm(st, ctx->m);
-    stats->copy_us = (uint32_t)(esp_timer_get_time() - t0);
+    stats->copy_us = (uint32_t)(rt_now_us() - t0);
     if (rc != MODEL_OK) {
         // Unreachable after model_compat, but never leave a half-copied arena.
         copy_stage_into_llm(&ctx->active, ctx->m);
@@ -1072,21 +1056,21 @@ int model_apply(model_ctx_t *ctx, model_stage_t *st, model_apply_stats_t *stats)
         return rc;
     }
 
-    t0 = esp_timer_get_time();
+    t0 = rt_now_us();
     rc = m8_sanity(st, ctx->m);
-    stats->sanity_us = (uint32_t)(esp_timer_get_time() - t0);
+    stats->sanity_us = (uint32_t)(rt_now_us() - t0);
     if (rc != MODEL_OK) {
-        ESP_LOGW(TAG, "switch sanity failed; restoring the previous model");
-        int64_t tr = esp_timer_get_time();
+        RT_LOGW(TAG, "switch sanity failed; restoring the previous model");
+        int64_t tr = rt_now_us();
         int rr = copy_stage_into_llm(&ctx->active, ctx->m);
         if (rr == MODEL_OK) {
             rr = m8_sanity(&ctx->active, ctx->m);
         }
-        stats->sanity_us += (uint32_t)(esp_timer_get_time() - tr);
+        stats->sanity_us += (uint32_t)(rt_now_us() - tr);
         stats->rolled_back = true;
         model_stage_free(st);
         if (rr != MODEL_OK) {
-            ESP_LOGE(TAG, "rollback verification failed (%s)",
+            RT_LOGE(TAG, "rollback verification failed (%s)",
                      model_strerror(rr));
             return MODEL_ERR_ROLLBACK;
         }
@@ -1105,7 +1089,7 @@ int model_apply(model_ctx_t *ctx, model_stage_t *st, model_apply_stats_t *stats)
             model_stage_free(&old);
         }
     }
-    ESP_LOGI(TAG, "model switch ok: %s (%u B), cache=%d/%d",
+    RT_LOGI(TAG, "model switch ok: %s (%u B), cache=%d/%d",
              ctx->active.name, (unsigned)ctx->active.file_bytes,
              model_cache_count(ctx), MODEL_CACHE_SLOTS);
     return MODEL_OK;

@@ -16,12 +16,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "esp_heap_caps.h"
-#include "esp_log.h"
-#include "esp_partition.h"
-#include "esp_rom_crc.h"
-#include "esp_timer.h"
-#include "mbedtls/sha256.h"
+#include "platform/rt_platform.h"
 
 static const char *TAG = "moe";
 
@@ -113,26 +108,16 @@ static void copy_str(char *dst, size_t cap, const uint8_t *src, size_t n)
 static uint32_t header_crc(const uint8_t *hdr)
 {
     static const uint8_t zero4[4] = { 0, 0, 0, 0 };
-    uint32_t crc = esp_rom_crc32_le(0, hdr, OFF_HEADER_CRC);
-    crc = esp_rom_crc32_le(crc, zero4, sizeof(zero4));
-    crc = esp_rom_crc32_le(crc, hdr + OFF_PAYLOAD_SHA,
+    uint32_t crc = rt_crc32(0, hdr, OFF_HEADER_CRC);
+    crc = rt_crc32(crc, zero4, sizeof(zero4));
+    crc = rt_crc32(crc, hdr + OFF_PAYLOAD_SHA,
                            MOE_HEADER_BYTES - OFF_PAYLOAD_SHA);
     return crc;
 }
 
 static int sha256_payload(const uint8_t *p, size_t n, uint8_t out[32])
 {
-    mbedtls_sha256_context ctx;
-    mbedtls_sha256_init(&ctx);
-    int rc = mbedtls_sha256_starts(&ctx, 0);
-    if (rc == 0) {
-        rc = mbedtls_sha256_update(&ctx, p, n);
-    }
-    if (rc == 0) {
-        rc = mbedtls_sha256_finish(&ctx, out);
-    }
-    mbedtls_sha256_free(&ctx);
-    return rc;
+    return rt_sha256(p, n, out);
 }
 
 // Validate the header and every derived range. `st->file_bytes` and `blob`
@@ -144,12 +129,12 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
         return MOE_ERR_SIZE;
     }
     if (memcmp(h + OFF_MAGIC, MOE_MAGIC, 4) != 0) {
-        ESP_LOGE(TAG, "bad magic %02x%02x%02x%02x", h[0], h[1], h[2], h[3]);
+        RT_LOGE(TAG, "bad magic %02x%02x%02x%02x", h[0], h[1], h[2], h[3]);
         return MOE_ERR_MAGIC;
     }
     if (rd16(h + OFF_VERSION) != MOE_VERSION ||
         rd16(h + OFF_HEADER_BYTES) != MOE_HEADER_BYTES) {
-        ESP_LOGE(TAG, "unsupported version/header %u/%u",
+        RT_LOGE(TAG, "unsupported version/header %u/%u",
                  rd16(h + OFF_VERSION), rd16(h + OFF_HEADER_BYTES));
         return MOE_ERR_VERSION;
     }
@@ -157,18 +142,18 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
     uint32_t payload_bytes = rd32(h + OFF_PAYLOAD_BYTES);
     if (file_bytes != st->file_bytes ||
         payload_bytes != st->file_bytes - MOE_HEADER_BYTES) {
-        ESP_LOGE(TAG, "size mismatch header=%u actual=%u payload=%u",
+        RT_LOGE(TAG, "size mismatch header=%u actual=%u payload=%u",
                  (unsigned)file_bytes, (unsigned)st->file_bytes,
                  (unsigned)payload_bytes);
         return MOE_ERR_SIZE;
     }
     uint32_t flags = rd32(h + OFF_FLAGS);
     if ((flags & MOE_FLAG_ROUTER_F32) == 0) {
-        ESP_LOGE(TAG, "router is not float32");
+        RT_LOGE(TAG, "router is not float32");
         return MOE_ERR_VERSION;
     }
     if (rd32(h + OFF_HEADER_CRC) != header_crc(h)) {
-        ESP_LOGE(TAG, "header CRC32 mismatch");
+        RT_LOGE(TAG, "header CRC32 mismatch");
         return MOE_ERR_HEADER_CRC;
     }
 
@@ -178,12 +163,12 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
     uint16_t experts = rd16(h + OFF_EXPERTS);
     if (dim == 0 || hidden == 0 || layers == 0 || layers > MOE_MAX_LAYERS ||
         experts == 0 || experts > MOE_MAX_EXPERTS) {
-        ESP_LOGE(TAG, "bad geometry dim=%u hidden=%u layers=%u experts=%u",
+        RT_LOGE(TAG, "bad geometry dim=%u hidden=%u layers=%u experts=%u",
                  dim, hidden, layers, experts);
         return MOE_ERR_SHAPE;
     }
     if (h[OFF_ROW_ALIGN] != 16) {
-        ESP_LOGE(TAG, "row_align %u != 16", h[OFF_ROW_ALIGN]);
+        RT_LOGE(TAG, "row_align %u != 16", h[OFF_ROW_ALIGN]);
         return MOE_ERR_SHAPE;
     }
 
@@ -220,7 +205,7 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
         st->w2q_bytes != rows2 * stride2 ||
         st->w1s_bytes != rows1 * 4 || st->w3s_bytes != rows1 * 4 ||
         st->w2s_bytes != rows2 * 4) {
-        ESP_LOGE(TAG, "tensor sizes do not match %ux%ux%u",
+        RT_LOGE(TAG, "tensor sizes do not match %ux%ux%u",
                  (unsigned)dim, (unsigned)hidden, (unsigned)layers);
         return MOE_ERR_SHAPE;
     }
@@ -230,25 +215,25 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
     uint32_t slen[3] = { st->w1s_bytes, st->w2s_bytes, st->w3s_bytes };
     for (int i = 0; i < 3; i++) {
         if (qoff[i] % 16 != 0 || soff[i] % 4 != 0) {
-            ESP_LOGE(TAG, "tensor %d misaligned", i);
+            RT_LOGE(TAG, "tensor %d misaligned", i);
             return MOE_ERR_SHAPE;
         }
         if ((uint64_t)qoff[i] + qlen[i] > st->expert_bytes ||
             (uint64_t)soff[i] + slen[i] > st->expert_bytes) {
-            ESP_LOGE(TAG, "tensor %d outside the expert block", i);
+            RT_LOGE(TAG, "tensor %d outside the expert block", i);
             return MOE_ERR_SHAPE;
         }
     }
     if (st->expert_off % 16 != 0 ||
         (uint64_t)st->expert_off +
             (uint64_t)experts * st->expert_bytes > payload_bytes) {
-        ESP_LOGE(TAG, "expert table outside the payload");
+        RT_LOGE(TAG, "expert table outside the payload");
         return MOE_ERR_SHAPE;
     }
     if (st->router_off % 4 != 0 ||
         st->router_bytes != (uint32_t)layers * experts * dim * 4 ||
         (uint64_t)st->router_off + st->router_bytes > payload_bytes) {
-        ESP_LOGE(TAG, "router table outside the payload");
+        RT_LOGE(TAG, "router table outside the payload");
         return MOE_ERR_SHAPE;
     }
 
@@ -256,22 +241,22 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
         uint8_t digest[32];
         if (sha256_payload(st->blob + MOE_HEADER_BYTES, payload_bytes,
                            digest) != 0) {
-            ESP_LOGE(TAG, "SHA-256 failed");
+            RT_LOGE(TAG, "SHA-256 failed");
             return MOE_ERR_IO;
         }
         if (memcmp(digest, h + OFF_PAYLOAD_SHA, sizeof(digest)) != 0) {
-            ESP_LOGE(TAG, "payload SHA-256 mismatch");
+            RT_LOGE(TAG, "payload SHA-256 mismatch");
             return MOE_ERR_SHA;
         }
     }
 
     if (log) {
-        ESP_LOGI(TAG, "sidecar ok: %u B, name=\"%s\" build=\"%s\"",
+        RT_LOGI(TAG, "sidecar ok: %u B, name=\"%s\" build=\"%s\"",
                  (unsigned)st->file_bytes, st->name, st->build);
-        ESP_LOGI(TAG, "  cfg dim=%u hidden=%u layers=%u experts=%u "
+        RT_LOGI(TAG, "  cfg dim=%u hidden=%u layers=%u experts=%u "
                       "model_crc=0x%08x",
                  dim, hidden, layers, experts, (unsigned)st->model_sanity_crc);
-        ESP_LOGI(TAG, "  router %u B, expert %u B x %u, w1q=%u w2q=%u w3q=%u",
+        RT_LOGI(TAG, "  router %u B, expert %u B x %u, w1q=%u w2q=%u w3q=%u",
                  (unsigned)st->router_bytes, (unsigned)st->expert_bytes,
                  experts, (unsigned)st->w1q_bytes, (unsigned)st->w2q_bytes,
                  (unsigned)st->w3q_bytes);
@@ -285,7 +270,7 @@ int moe_stage_file(const char *path, moe_stage_t *st)
     snprintf(st->path, sizeof(st->path), "%s", path);
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
-        ESP_LOGE(TAG, "open %s failed", path);
+        RT_LOGE(TAG, "open %s failed", path);
         return MOE_ERR_IO;
     }
     struct stat sb;
@@ -298,8 +283,8 @@ int moe_stage_file(const char *path, moe_stage_t *st)
     // The S3 vector kernels use vld.128, so the expert blocks must stay
     // 16-byte aligned. Mode A copied into an aligned arena and hid this;
     // mode B hands the sidecar bytes to the kernel directly.
-    uint8_t *blob = heap_caps_aligned_alloc(16, sz,
-                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    uint8_t *blob = rt_alloc_aligned(16, sz,
+                                            RT_MEM_SPIRAM | RT_MEM_8BIT);
     if (!blob) {
         close(fd);
         return MOE_ERR_NOMEM;
@@ -329,26 +314,25 @@ int moe_stage_partition(const char *label, moe_stage_t *st)
 {
     memset(st, 0, sizeof(*st));
     snprintf(st->path, sizeof(st->path), "partition:%s", label);
-    const esp_partition_t *p = esp_partition_find_first(
-        ESP_PARTITION_TYPE_DATA, 0x40, label);
-    if (!p || p->size < 4) {
-        ESP_LOGW(TAG, "partition %s not found", label);
+    size_t psize = 0;
+    if (rt_partition_size(label, &psize) != 0 || psize < 4) {
+        RT_LOGW(TAG, "partition %s not found", label);
         return MOE_ERR_IO;
     }
     uint32_t len = 0;
-    if (esp_partition_read(p, 0, &len, sizeof(len)) != ESP_OK) {
+    if (rt_partition_read(label, 0, &len, sizeof(len)) != 0) {
         return MOE_ERR_IO;
     }
-    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES || len > p->size - 4) {
-        ESP_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
+    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES || len > psize - 4) {
+        RT_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
         return MOE_ERR_SIZE;
     }
-    uint8_t *blob = heap_caps_aligned_alloc(16, len,
-                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    uint8_t *blob = rt_alloc_aligned(16, len,
+                                            RT_MEM_SPIRAM | RT_MEM_8BIT);
     if (!blob) {
         return MOE_ERR_NOMEM;
     }
-    if (esp_partition_read(p, 4, blob, len) != ESP_OK) {
+    if (rt_partition_read(label, 4, blob, len) != 0) {
         free(blob);
         return MOE_ERR_IO;
     }
@@ -368,7 +352,7 @@ int moe_stage_save(const moe_stage_t *st, const char *path)
     }
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) {
-        ESP_LOGE(TAG, "create %s failed", path);
+        RT_LOGE(TAG, "create %s failed", path);
         return MOE_ERR_IO;
     }
     size_t off = 0;
@@ -379,7 +363,7 @@ int moe_stage_save(const moe_stage_t *st, const char *path)
         }
         ssize_t n = write(fd, st->blob + off, want);
         if (n <= 0) {
-            ESP_LOGE(TAG, "short write at %u/%u", (unsigned)off,
+            RT_LOGE(TAG, "short write at %u/%u", (unsigned)off,
                      (unsigned)st->file_bytes);
             close(fd);
             return MOE_ERR_IO;
@@ -431,7 +415,7 @@ static bool ensure_expert(llm_t *m, moe_ctx_t *c, int layer, int e,
     const size_t s2 = (size_t)m->w2.stride;
     const size_t r1 = (size_t)layer * hid;
     const size_t r2 = (size_t)layer * dim;
-    int64_t t0 = esp_timer_get_time();
+    int64_t t0 = rt_now_us();
     *copy_us = 0;
 
     if (c->access == 2) {
@@ -450,7 +434,7 @@ static bool ensure_expert(llm_t *m, moe_ctx_t *c, int layer, int e,
         m->w2.scale = (float *)(blk + c->st.w2s_off);
         c->ptr_expert = e;
         c->stats.direct_calls++;
-        *copy_us = (uint64_t)(esp_timer_get_time() - t0);
+        *copy_us = (uint64_t)(rt_now_us() - t0);
         return false;
     }
 
@@ -473,7 +457,7 @@ static bool ensure_expert(llm_t *m, moe_ctx_t *c, int layer, int e,
     c->cur[layer] = e;
     c->stats.copies++;
     c->stats.copy_bytes += c->layer_bytes;
-    *copy_us = (uint64_t)(esp_timer_get_time() - t0);
+    *copy_us = (uint64_t)(rt_now_us() - t0);
     c->stats.copy_us += *copy_us;
     return false;
 }
@@ -497,7 +481,7 @@ static void moe_ffn(llm_t *m, int layer, const float *xb, float *out)
     const int experts = c->st.experts;
     const int dim = c->st.dim;
     const int k = c->top_k;
-    c->t_ffn0 = esp_timer_get_time();
+    c->t_ffn0 = rt_now_us();
 
     float rlog[MOE_MAX_EXPERTS];
     memset(rlog, 0, sizeof(rlog));
@@ -589,9 +573,9 @@ static void moe_ffn(llm_t *m, int layer, const float *xb, float *out)
         const int resident = (c->access == 2) ? c->ptr_expert : c->cur[layer];
         uint64_t cpy = 0;
         const bool hit = ensure_expert(m, c, layer, e1, &cpy);
-        const int64_t t1 = esp_timer_get_time();
+        const int64_t t1 = rt_now_us();
         llm_ffn_int8(m, layer, xb, out);
-        const uint64_t comp = (uint64_t)(esp_timer_get_time() - t1);
+        const uint64_t comp = (uint64_t)(rt_now_us() - t1);
         const int after = (c->access == 2) ? c->ptr_expert : c->cur[layer];
 
         rec.resident_before = (int8_t)resident;
@@ -610,7 +594,7 @@ static void moe_ffn(llm_t *m, int layer, const float *xb, float *out)
         }
         rec.copy_us = (uint32_t)cpy;
         rec.compute_us = (uint32_t)comp;
-        rec.ffn_us = (uint32_t)(esp_timer_get_time() - c->t_ffn0);
+        rec.ffn_us = (uint32_t)(rt_now_us() - c->t_ffn0);
         trace_push(c, &rec);
         return;
     }
@@ -639,13 +623,13 @@ static void moe_ffn(llm_t *m, int layer, const float *xb, float *out)
 
     uint64_t cpy0 = 0, cpy1 = 0;
     const bool h0 = ensure_expert(m, c, layer, first, &cpy0);
-    int64_t t1 = esp_timer_get_time();
+    int64_t t1 = rt_now_us();
     llm_ffn_int8(m, layer, xb, c->buf0);
-    const uint64_t comp0 = (uint64_t)(esp_timer_get_time() - t1);
+    const uint64_t comp0 = (uint64_t)(rt_now_us() - t1);
     const bool h1 = ensure_expert(m, c, layer, second, &cpy1);
-    t1 = esp_timer_get_time();
+    t1 = rt_now_us();
     llm_ffn_int8(m, layer, xb, c->buf1);
-    const uint64_t comp1 = (uint64_t)(esp_timer_get_time() - t1);
+    const uint64_t comp1 = (uint64_t)(rt_now_us() - t1);
 
     float *ff1 = (first == e1) ? c->buf0 : c->buf1;
     float *ff2 = (first == e1) ? c->buf1 : c->buf0;
@@ -683,7 +667,7 @@ static void moe_ffn(llm_t *m, int layer, const float *xb, float *out)
                                        : refills * c->layer_bytes;
     rec.copy_us = (uint32_t)(cpy0 + cpy1);
     rec.compute_us = (uint32_t)(comp0 + comp1);
-    rec.ffn_us = (uint32_t)(esp_timer_get_time() - c->t_ffn0);
+    rec.ffn_us = (uint32_t)(rt_now_us() - c->t_ffn0);
     trace_push(c, &rec);
 }
 
@@ -695,7 +679,7 @@ static void moe_ffn_done(llm_t *m, int layer)
     if (!c || layer < 0 || layer >= c->st.layers) {
         return;
     }
-    c->stats.ffn_us[layer] += (uint64_t)(esp_timer_get_time() - c->t_ffn0);
+    c->stats.ffn_us[layer] += (uint64_t)(rt_now_us() - c->t_ffn0);
     c->stats.ffn_calls[layer]++;
 }
 
@@ -714,7 +698,7 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     const int dim = st->dim, hid = st->hidden, layers = st->layers;
     const int experts = st->experts;
     if (m->dim != dim || m->hidden_dim != hid || m->n_layers != layers) {
-        ESP_LOGE(TAG, "sidecar %dx%dx%d does not match model %dx%dx%d",
+        RT_LOGE(TAG, "sidecar %dx%dx%d does not match model %dx%dx%d",
                  dim, hid, layers, m->dim, m->hidden_dim, m->n_layers);
         moe_stage_free(st);
         return MOE_ERR_SHAPE;
@@ -725,7 +709,7 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     // blob must be 16-byte aligned (vld.128 requirement). Mode A hid this by
     // copying into the aligned arena.
     if (((uintptr_t)st->blob & 15) != 0) {
-        ESP_LOGE(TAG, "sidecar blob %p is not 16-byte aligned", st->blob);
+        RT_LOGE(TAG, "sidecar blob %p is not 16-byte aligned", st->blob);
         moe_stage_free(st);
         return MOE_ERR_SHAPE;
     }
@@ -736,13 +720,13 @@ int moe_bind(llm_t *m, moe_stage_t *st)
         m->w2.stride != stride2 ||
         !m->w1.q || !m->w1.scale || !m->w2.q || !m->w2.scale ||
         !m->w3.q || !m->w3.scale) {
-        ESP_LOGE(TAG, "arena layout does not match the sidecar");
+        RT_LOGE(TAG, "arena layout does not match the sidecar");
         moe_stage_free(st);
         return MOE_ERR_SHAPE;
     }
 
-    moe_ctx_t *c = heap_caps_calloc(1, sizeof(*c),
-                                    MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    moe_ctx_t *c = rt_calloc(1, sizeof(*c),
+                                    RT_MEM_INTERNAL | RT_MEM_8BIT);
     if (!c) {
         moe_stage_free(st);
         return MOE_ERR_NOMEM;
@@ -756,10 +740,10 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     c->access = MOE_ACCESS_MODE;
     c->layer_bytes = (uint32_t)(2 * hid * stride1 + dim * stride2 +
                                 (2 * hid + dim) * 4);
-    c->buf0 = heap_caps_aligned_alloc(16, (size_t)dim * sizeof(float),
-                                      MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    c->buf1 = heap_caps_aligned_alloc(16, (size_t)dim * sizeof(float),
-                                      MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    c->buf0 = rt_alloc_aligned(16, (size_t)dim * sizeof(float),
+                                      RT_MEM_INTERNAL | RT_MEM_8BIT);
+    c->buf1 = rt_alloc_aligned(16, (size_t)dim * sizeof(float),
+                                      RT_MEM_INTERNAL | RT_MEM_8BIT);
     if (!c->buf0 || !c->buf1) {
         free(c->buf0);
         free(c->buf1);
@@ -769,8 +753,8 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     }
     // Optional: the four-way experiment needs it, the published build does
     // not. A failed allocation disables tracing but not the MoE path.
-    c->trace = heap_caps_calloc(MOE_TRACE_MAX, sizeof(moe_trace_rec_t),
-                                MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    c->trace = rt_calloc(MOE_TRACE_MAX, sizeof(moe_trace_rec_t),
+                                RT_MEM_SPIRAM | RT_MEM_8BIT);
     c->trace_n = 0;
     c->cur_prompt = 0;
     c->cur_token = 0;
@@ -790,7 +774,7 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     m->moe = c;
     m->moe_ffn = moe_ffn;
     m->moe_ffn_done = moe_ffn_done;
-    ESP_LOGI(TAG, "bound %d experts to %d layers (access mode %d: %s); "
+    RT_LOGI(TAG, "bound %d experts to %d layers (access mode %d: %s); "
                   "arena w1 %dx%d/%d w2 %dx%d/%d w3 %dx%d/%d",
              experts, layers, MOE_ACCESS_MODE,
              MOE_ACCESS_MODE == 2 ? "direct PSRAM" : "arena copy",
