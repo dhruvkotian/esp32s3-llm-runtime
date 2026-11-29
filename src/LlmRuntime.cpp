@@ -36,6 +36,19 @@ static_assert((int)LlmRuntime::MemoryRequirements::FRAGMENTATION_RISK ==
 static_assert((int)LlmRuntime::MemoryRequirements::INSUFFICIENT_SWITCH_MEMORY ==
                   (int)RT_PLAN_INSUFFICIENT_SWITCH_MEMORY, "plan status drift");
 
+// The serving contract must not translate feature bits; a manifest and a
+// capability report are compared directly.
+static_assert((uint32_t)llm::kFeatureMoe == (uint32_t)RT_FEAT_MOE,
+              "feature drift");
+static_assert((uint32_t)llm::kFeatureTop1 == (uint32_t)RT_FEAT_TOP1,
+              "feature drift");
+static_assert((uint32_t)llm::kFeatureTop2 == (uint32_t)RT_FEAT_TOP2,
+              "feature drift");
+static_assert((uint32_t)llm::kFeatureStreaming == (uint32_t)RT_FEAT_STREAMING,
+              "feature drift");
+static_assert((uint32_t)llm::kFeaturePrefixKv == (uint32_t)RT_FEAT_PREFIX_KV,
+              "feature drift");
+
 struct LlmRuntimeImpl {
   rt_core_t core;
   LlmRuntime::Config cfg;
@@ -1106,6 +1119,31 @@ int LlmRuntime::contextLength() const {
     return 0;
   }
   return impl_->core.llm.ctx;
+}
+
+llm::Capabilities LlmRuntime::capabilities() const {
+  llm::Capabilities caps;
+  if (!impl_) {
+    return caps;
+  }
+  // The runtime always streams through TokenCallback and always retains a
+  // prompt prefix. Cancellation, timeouts and queueing are the serving layer's
+  // job and are reported only once they exist.
+  caps.features = llm::kFeatureStreaming | llm::kFeaturePrefixKv;
+  if (!impl_->core.model_loaded) {
+    return caps;
+  }
+  caps.maxContext = impl_->core.llm.ctx;
+  // A single generation is bounded by the context; the prompt shares it.
+  caps.maxTokens = impl_->core.llm.ctx;
+  if (impl_->core.moe_bound) {
+    const int experts = rt_core_expert_count(&impl_->core);
+    caps.features |= llm::kFeatureMoe | llm::kFeatureTop1;
+    if (experts >= 2) {
+      caps.features |= llm::kFeatureTop2;
+    }
+  }
+  return caps;
 }
 
 int LlmRuntime::lastError() const {

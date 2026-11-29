@@ -15,6 +15,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "LlmBackend.h"
 #include "rt_errors.h"
 
 struct LlmRuntimeImpl;
@@ -356,6 +357,11 @@ class LlmRuntime {
   // Effective context of the loaded model, or 0 when none is loaded. This is
   // Config::contextLength when it was set, otherwise the model's own ctx.
   int contextLength() const;
+  // What this runtime can do with the model it currently holds. Additive: the
+  // v0.5.0 calls keep their behaviour. Serving bits (cancel, timeout, queue)
+  // stay clear until the serving layer ships, so an application can feature-
+  // detect instead of assuming.
+  llm::Capabilities capabilities() const;
   int lastError() const;
   const char *lastErrorString() const;
 

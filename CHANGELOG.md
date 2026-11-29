@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- v0.6.0 Stage 1 serving contract (`src/LlmBackend.h`): `llm::Backend`,
+  `Request`, `TokenSink`, `Result`, `Capabilities` and `ServiceStats`, with no
+  Arduino or engine header. `LlmRuntime::capabilities()` reports the model and
+  serving feature bits. Additive; no behaviour change. The serving bits
+  (cancel, timeout, queue) stay clear until their stages land.
+- `host/serving_probe.cpp` and `make check-serving`: a C++ compile of the
+  header plus a synchronous fake backend. It proves the feature bits match
+  `RT_FEAT_*`, that the interface needs no board headers, and that a token
+  sink returning false is reported as a cancel.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added

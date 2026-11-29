@@ -77,6 +77,10 @@ jobs:
         working-directory: host
         run: make check-kv
 
+      - name: Serving contract
+        working-directory: host
+        run: make check-serving
+
       - name: Second model (committed fixture)
         working-directory: host
         run: |

@@ -12,6 +12,8 @@
 
 CC ?= cc
 CFLAGS ?= -O2 -std=gnu11 -ffp-contract=off -Wall -Wextra
+CXX ?= g++
+CXXFLAGS ?= -O2 -std=gnu++11 -ffp-contract=off -Wall -Wextra
 CPPFLAGS += -DRT_HOST_BUILD=1 -DRT_SKIP_SANITY=1 -I../src -I../src/core -I../src/platform
 LDLIBS += -lm -lpthread
 
@@ -37,7 +39,8 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-moe-cache \
         check-moe-faults check-storage check-tools check-alloc check-plan check-kv \
-        check-model-tool check-bench-reports check-compat-table atomicity clean
+        check-serving check-model-tool check-bench-reports check-compat-table \
+        atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -125,6 +128,16 @@ $(BUILD)/kv_probe: kv_probe.c $(CORE) $(wildcard ../src/*.h) \
 
 check-kv: $(BUILD)/kv_probe
 	./$(BUILD)/kv_probe
+
+# The serving contract is a header, so its gate is a C++ compile and a fake
+# backend. It must not need Arduino.h, FreeRTOS or the engine sources.
+$(BUILD)/serving_probe: serving_probe.cpp ../src/LlmBackend.h \
+                        ../src/rt_manifest.h
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -o $@ serving_probe.cpp
+
+check-serving: $(BUILD)/serving_probe
+	./$(BUILD)/serving_probe
 
 # Failure injection: a failed switch must leave the old model generating the
 # same tokens. Requires the reference model, a second model and a scratch dir.

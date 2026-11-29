@@ -16,6 +16,7 @@ is:
 | Header | Role |
 |---|---|
 | `src/LlmRuntime.h` | Layer 2 Arduino runtime and every type an application needs |
+| `src/LlmBackend.h` | v0.6.0 serving contract; no Arduino or engine headers |
 | `src/rt_errors.h` | Stable negative error codes shared by both layers |
 
 The Layer 1 headers `rt_core.h`, `rt_manifest.h`, `rt_plan.h` and
@@ -67,6 +68,7 @@ This is the simple Arduino API. A first sketch should need nothing else.
 | `lastErrorString()` | Read the last error message | v0.1.0 |
 | `state()` | Read the lifecycle state | v0.1.0 |
 | `contextLength()` | Read the effective context | v0.4.0 |
+| `capabilities()` | Read what the current model and build can do | v0.6.0 |
 | `end()` | Release the model and owned resources | v0.1.0 |
 
 ### Advanced API
@@ -98,6 +100,25 @@ attention worker.
 
 `dotS8Backend()` is a compile-time constant. It is useful in a bug report and
 in a capture header, not in application logic.
+
+### Serving backend interface
+
+`src/LlmBackend.h` is the v0.6.0 contract for an application that submits work
+rather than calling `generate()` directly. It defines `llm::Backend`,
+`llm::Request`, `llm::TokenSink`, `llm::Result`, `llm::Capabilities` and
+`llm::ServiceStats` in namespace `llm`, and includes no Arduino, FreeRTOS or
+engine header. An adapter implements `Backend`; a consumer such as ParoClaw
+includes only this header.
+
+`LlmRuntime::capabilities()` reports the same feature bits for the loaded
+model, so a caller can feature-detect before it submits. The bits are additive:
+the first five match `RT_FEAT_*` in `src/rt_manifest.h`, and the serving bits
+(`kFeatureCancel`, `kFeatureTimeout`, `kFeatureQueue`) stay clear until the
+serving layer ships. Do not infer a capability from the header's presence.
+
+The interface is source-compatible for the 0.x line. It may gain methods in a
+minor release; a pure-virtual addition that breaks an existing implementation
+is treated as a breaking change and gets a migration note.
 
 ## Configuration tiers
 
