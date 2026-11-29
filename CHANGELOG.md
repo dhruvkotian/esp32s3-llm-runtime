@@ -25,10 +25,19 @@ All notable changes to this project are documented here. The format follows
   model is touched. `host/kv_probe.c` proves a short context reproduces the
   full-context logits bit for bit.
 - v0.4.0 Stage 3C cache lifecycle: `generate()` and `generateTokens()` start a
-  fresh sequence by invalidating the KV cache before the first write, and
+  fresh sequence, invalidating anything that cannot be reused, and
   `resetContext()` clears the sequence without unloading the model. A prompt
   that does not fit returns `RT_ERR_CTX` (`-116`) before anything is written;
   a generation that reaches the context limit sets `stats().contextLimited`.
+- v0.4.0 Stage 3D prefix reuse: `rt_core_begin_prompt()` keeps the longest
+  common prefix of the new prompt and the retained one, and
+  `rt_core_end_prompt()` records the prompt the cache now holds. Reuse needs
+  matching token ids and a matching identity fingerprint (weights CRC,
+  tokenizer CRC, geometry, configured context and KV format), never just
+  matching text. The final prompt token is always forwarded so its logits
+  exist, at most 256 leading ids are retained, and `stats().prefixReused`
+  reports the saving. A model load, a context reset, a MoE rebind or a router
+  change drops the retained prefix.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

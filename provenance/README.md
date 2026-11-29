@@ -149,6 +149,11 @@ KV cache manager (v0.4.0 Stage 3A), `kv_cache.c`, `kv_cache.h`, `llm.c` and
   `rt_core_load_id_ctx()`. They pass the requested context to the unchanged
   `llm_init_config()`. The no-argument forms keep the old behaviour, and
   `rt_core_t.ctx` records the effective value so a rollback restores it.
+- `rt_core.c` and `rt_core.h` add `rt_core_begin_prompt()` and
+  `rt_core_end_prompt()`, which retain the leading token ids of a prompt and
+  reuse their KV state when the token ids and the model, tokenizer, geometry,
+  context and cache format all match. The engine arithmetic is unchanged; the
+  prefix is only a bookkeeping layer over `kv_cache_truncate()`.
 
 Lookup-table fix, `llm.c`:
 

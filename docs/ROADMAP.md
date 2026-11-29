@@ -188,12 +188,12 @@ be refused before the working set is allocated.
 
 #### Stage 3: KV-cache manager
 
-Status: 3A to 3C complete. `src/core/kv_cache.c` owns the context-sized
+Status: 3A to 3D complete. `src/core/kv_cache.c` owns the context-sized
 buffers and the valid length, `Config::contextLength` reserves a shorter
-context than the model maximum, and the generation path starts a fresh
-sequence and reports context exhaustion. `make check-kv` covers the host side.
-See `docs/KV-CACHE.md`. Stages 3D and 3E add prefix reuse and the board
-benchmark.
+context than the model maximum, the generation path starts a fresh sequence
+and reports context exhaustion, and a repeated prompt reuses its verified
+prefix. `make check-kv` covers the host side. See `docs/KV-CACHE.md`. Stage 3E
+adds the board benchmark.
 
 Make the KV cache an independent subsystem with:
 

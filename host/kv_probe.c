@@ -80,7 +80,8 @@ int main(int argc, char **argv)
     // 2. A forward pass appends one position. The fixture is 12-wide, so it
     // uses the fp32 cache; the length rule is the same on both paths.
     int ids[64];
-    int n = rt_core_encode(&core, "Once upon a time", 1, ids, 64);
+    int n = rt_core_encode(&core, "Once upon a time there was a small robot.",
+                           1, ids, 64);
     check(n > 0, "encode a prompt");
     if (n <= 0) {
         printf("kv checks=%d fails=%d\n", g_checks, g_fails);
@@ -147,7 +148,70 @@ int main(int argc, char **argv)
     check(same_logits(ref, m->logits, m->vocab_size),
           "truncate plus replay reproduces the logits bit for bit");
 
-    // 5. A configured context sizes the caches and changes nothing else. The
+    // 5. Prefix reuse. The generation path records the prompt it has in the
+    // cache and starts the next call from the longest valid prefix.
+    rt_core_reset_cache(&core);
+    int start = rt_core_begin_prompt(&core, ids, n);
+    check(start == 0, "a cleared cache reuses nothing");
+    for (int i = 0; i < n; i++) {
+        rt_core_forward(&core, ids[i], i, m->logits);
+    }
+    rt_core_end_prompt(&core, ids, n);
+    check(core.prefix_len == n, "the prompt prefix is retained");
+
+    start = rt_core_begin_prompt(&core, ids, n);
+    check(start == n - 1, "an identical prompt reuses all but the last token");
+    check(kv->length == n - 1, "reuse truncates to the common prefix");
+    check(rt_core_forward(&core, ids[n - 1], n - 1, m->logits) == 0,
+          "forward the final prompt token");
+    rt_core_end_prompt(&core, ids, n);
+    check(same_logits(ref, m->logits, m->vocab_size),
+          "reuse plus one forward reproduces the logits bit for bit");
+
+    // A prompt that differs near the end reuses exactly the common tokens.
+    int mod[64];
+    memcpy(mod, ids, (size_t)n * sizeof(int));
+    mod[n - 2] ^= 1;
+    start = rt_core_begin_prompt(&core, mod, n);
+    check(start == n - 2, "a shared prefix reuses the common tokens");
+    for (int i = start; i < n; i++) {
+        rt_core_forward(&core, mod[i], i, m->logits);
+    }
+    rt_core_end_prompt(&core, mod, n);
+    copy_logits(&core, tmp);
+
+    // The same result from a cold cache proves the reused positions were
+    // identical, not merely accepted.
+    rt_core_reset_cache(&core);
+    for (int i = 0; i < n; i++) {
+        rt_core_forward(&core, mod[i], i, m->logits);
+    }
+    check(same_logits(tmp, m->logits, m->vocab_size),
+          "reuse reproduces a cold prefill of the modified prompt");
+
+    // A different first token cannot reuse anything.
+    mod[0] = (ids[0] + 1) % m->vocab_size;
+    start = rt_core_begin_prompt(&core, mod, n);
+    check(start == 0, "a different first token reuses nothing");
+
+    // A changed identity refuses reuse even when the ids match.
+    rt_core_reset_cache(&core);
+    start = rt_core_begin_prompt(&core, ids, n);
+    for (int i = start; i < n; i++) {
+        rt_core_forward(&core, ids[i], i, m->logits);
+    }
+    rt_core_end_prompt(&core, ids, n);
+    core.prefix_fp ^= 1u;
+    start = rt_core_begin_prompt(&core, ids, n);
+    check(start == 0, "a changed identity refuses reuse");
+
+    // resetContext() forgets the retained prefix along with the sequence.
+    rt_core_reset_cache(&core);
+    check(core.prefix_len == 0, "reset forgets the retained prefix");
+    check(rt_core_begin_prompt(&core, ids, n) == 0,
+          "no reuse after an explicit reset");
+
+    // 6. A configured context sizes the caches and changes nothing else. The
     // arithmetic for the first n positions must be identical to the full
     // context run above.
     size_t full_fp32 = kv_cache_fp32_bytes(kv);
@@ -195,14 +259,14 @@ int main(int argc, char **argv)
     check(forwarded && same_logits(ref, m->logits, m->vocab_size),
           "the live model still generates after a refused context");
 
-    // 6. Commit order is enforced at the manager boundary too.
+    // 7. Commit order is enforced at the manager boundary too.
     check(kv_cache_commit(kv, n + 1) != 0, "commit refuses a gap");
     check(kv_cache_commit(kv, -1) != 0, "commit refuses a negative position");
     kv_cache_truncate(kv, 0);
     check(kv_cache_commit(kv, 0) == 0, "commit accepts the next position");
     check(kv->length == 1, "commit advances the length");
 
-    // 7. Free zeroes the struct.
+    // 8. Free zeroes the struct.
     kv_cache_free(kv);
     check(kv->k == NULL && kv->v == NULL && kv->capacity == 0 &&
               kv->length == 0,

@@ -828,14 +828,19 @@ int LlmRuntime::generateTokens(const int *ids, int count,
     return RT_ERR_ARG;
   }
 
-  // A new call is a new sequence. Invalidate the KV cache before anything is
-  // written, so no earlier conversation can be read even if this call fails.
-  rt_core_reset_cache(&impl_->core);
-
+  // A new call starts a new sequence, but the leading tokens may already be
+  // in the cache from the previous call. begin_prompt() compares exact token
+  // ids and the model, tokenizer and cache identity, then truncates to the
+  // longest valid prefix. It returns 0 when nothing can be reused.
   const int ctx = impl_->core.llm.ctx;
   if (count >= ctx) {
     setError(impl_, RT_ERR_CTX, "generateTokens: prompt fills the context");
     return RT_ERR_CTX;
+  }
+  int start = rt_core_begin_prompt(&impl_->core, ids, count);
+  if (start < 0) {
+    setError(impl_, start, "generateTokens: begin prompt");
+    return start;
   }
   int maxTok = opt.maxTokens;
   bool limited = false;
@@ -846,13 +851,14 @@ int LlmRuntime::generateTokens(const int *ids, int count,
 
   int64_t t0 = esp_timer_get_time();
   float *lg = impl_->core.llm.logits;
-  for (int i = 0; i < count; i++) {
+  for (int i = start; i < count; i++) {
     int frc = rt_core_forward(&impl_->core, ids[i], i, lg);
     if (frc != 0) {
       setError(impl_, RT_ERR_NOT_READY, "generateTokens: prompt forward");
       return RT_ERR_NOT_READY;
     }
   }
+  rt_core_end_prompt(&impl_->core, ids, count);
   int64_t ttft = esp_timer_get_time() - t0;
 
   int pos = count;
@@ -886,6 +892,7 @@ int LlmRuntime::generateTokens(const int *ids, int count,
   impl_->stats.ttftUs = (uint32_t)ttft;
   impl_->stats.genUs = genUs > 0 ? (uint32_t)genUs : 0;
   impl_->stats.contextLimited = limited && produced == maxTok;
+  impl_->stats.prefixReused = (uint32_t)start;
   impl_->stats.tokensPerSecond =
       genUs > 0 ? (float)((double)produced * 1e6 / (double)genUs) : 0.0f;
 

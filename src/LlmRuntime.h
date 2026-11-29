@@ -109,6 +109,8 @@ class LlmRuntime {
     uint32_t internalLargest = 0;
     // True when the configured context, not maxTokens, ended generation.
     bool contextLimited = false;
+    // Leading prompt tokens whose KV state was reused from the previous call.
+    uint32_t prefixReused = 0;
     float tokensPerSecond = 0.0f;
   };
 

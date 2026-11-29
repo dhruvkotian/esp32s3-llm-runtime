@@ -7,8 +7,44 @@
 #include <string.h>
 
 #include "platform/rt_platform.h"
+#include "core/bench_cfg.h"
 #include "rt_envelope.h"
 #include "rt_manifest.h"
+
+// FNV-1a mix. The fingerprint only has to distinguish configurations, not to
+// resist an attacker; integrity is the manifest's SHA-256.
+static uint32_t mix32(uint32_t h, uint32_t v)
+{
+    h ^= v;
+    h *= 16777619u;
+    return h;
+}
+
+// Every input a retained prefix depends on. Two models can share a tokenizer,
+// and two builds can share weights but differ in KV precision or head
+// geometry; matching text alone is not enough.
+static uint32_t prefix_fingerprint(const rt_core_t *c)
+{
+    const llm_t *m = &c->llm;
+    uint32_t h = 2166136261u;
+    h = mix32(h, c->weights_crc);
+    h = mix32(h, c->active.tok_crc);
+    h = mix32(h, (uint32_t)m->dim);
+    h = mix32(h, (uint32_t)m->n_layers);
+    h = mix32(h, (uint32_t)m->n_heads);
+    h = mix32(h, (uint32_t)m->n_kv_heads);
+    h = mix32(h, (uint32_t)m->head_size);
+    h = mix32(h, (uint32_t)m->vocab_size);
+    h = mix32(h, (uint32_t)m->seq_len);
+    h = mix32(h, (uint32_t)m->ctx);
+    // Cache format and attention configuration are compile-time inputs, but
+    // they decide whether the retained bytes mean the same thing.
+    h = mix32(h, (uint32_t)KV_INT8);
+    h = mix32(h, (uint32_t)HOT_POS);
+    h = mix32(h, (uint32_t)DUAL_CORE);
+    h = mix32(h, (uint32_t)DMA_PREFETCH);
+    return h;
+}
 
 void rt_core_init(rt_core_t *c)
 {
@@ -57,6 +93,9 @@ static void drop_live_model(rt_core_t *c)
     tok_free(&c->tok);
     c->model_loaded = false;
     c->ctx = 0;
+    c->prefix_len = 0;
+    c->weights_crc = 0;
+    c->prefix_fp = 0;
 }
 
 int rt_core_load(rt_core_t *c, const char *m8_path)
@@ -101,6 +140,12 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
     int eff = ctx > 0 ? ctx
                       : ((st.ctx > 0 && st.ctx < st.seq) ? st.ctx : st.seq);
 
+    // Identity of the weights, over the payload before the tokenizer. The
+    // tokenizer has its own CRC in the header. This is a cheap identity, not
+    // an integrity check: model_stage_file() has already verified the SHA-256
+    // when the manifest declares one.
+    uint32_t wcrc = rt_crc32(0, st.payload, st.tok_off);
+
     bool can_roll_back = c->model_loaded;
 
     // Remember the full active configuration, not just the weights: a failed
@@ -131,6 +176,9 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
         c->model_loaded = true;
         c->moe_bound = false;
         c->ctx = eff;
+        c->weights_crc = wcrc;
+        c->prefix_len = 0;
+        c->prefix_fp = prefix_fingerprint(c);
         c->moe_path[0] = '\0';
         return RT_OK;
     }
@@ -155,6 +203,9 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
         c->model_loaded = true;
         c->moe_bound = false;
         c->ctx = saved_ctx;
+        c->weights_crc = rt_crc32(0, c->active.payload, c->active.tok_off);
+        c->prefix_len = 0;
+        c->prefix_fp = prefix_fingerprint(c);
         if (had_moe && saved_moe[0]) {
             int mr = rt_core_bind_moe(c, saved_moe);
             if (mr == RT_OK) {
@@ -233,6 +284,9 @@ int rt_core_bind_moe(rt_core_t *c, const char *moe_path){
         return rc;
     }
     c->moe_bound = true;
+    // The FFN path changed, so keys and values computed before the bind are
+    // not reusable.
+    c->prefix_len = 0;
     snprintf(c->moe_path, sizeof(c->moe_path), "%s", moe_path);
     return RT_OK;
 }
@@ -248,7 +302,11 @@ int rt_core_set_top_k(rt_core_t *c, int k)
     if (k > moe_expert_count(&c->llm)) {
         return RT_ERR_ARG;
     }
-    return moe_set_top_k(&c->llm, k) == MOE_OK ? RT_OK : RT_ERR_ARG;
+    if (moe_set_top_k(&c->llm, k) != MOE_OK) {
+        return RT_ERR_ARG;
+    }
+    c->prefix_len = 0;  // the router changed the computation
+    return RT_OK;
 }
 
 int rt_core_set_layer_enabled(rt_core_t *c, int layer, bool on)
@@ -259,8 +317,11 @@ int rt_core_set_layer_enabled(rt_core_t *c, int layer, bool on)
     if (!c->moe_bound) {
         return RT_ERR_NOT_READY;
     }
-    return moe_set_layer_enabled(&c->llm, layer, on) == MOE_OK ? RT_OK
-                                                              : RT_ERR_ARG;
+    if (moe_set_layer_enabled(&c->llm, layer, on) != MOE_OK) {
+        return RT_ERR_ARG;
+    }
+    c->prefix_len = 0;  // the FFN path changed
+    return RT_OK;
 }
 
 int rt_core_layer_enabled(const rt_core_t *c, int layer)
@@ -285,6 +346,7 @@ int rt_core_set_access(rt_core_t *c, int mode)
         return RT_ERR_NOT_READY;
     }
     moe_set_access(&c->llm, mode);
+    c->prefix_len = 0;  // the expert access path changed
     return RT_OK;
 }
 
@@ -328,9 +390,63 @@ void rt_core_reset_cache(rt_core_t *c)
     // buffers but marks zero positions valid, so no read can reach an earlier
     // conversation's keys or values.
     kv_cache_reset(&c->llm.kv);
+    // The retained prefix described the old sequence; it is gone with it.
+    c->prefix_len = 0;
     if (c->moe_bound) {
         moe_cache_reset(&c->llm);
     }
+}
+
+int rt_core_begin_prompt(rt_core_t *c, const int *ids, int count)
+{
+    if (!c || !ids || count <= 0 || !c->model_loaded) {
+        return RT_ERR_ARG;
+    }
+    if (count > c->llm.ctx) {
+        return RT_ERR_CTX;
+    }
+
+    int reuse = 0;
+    if (c->prefix_len > 0 && c->prefix_len <= c->llm.kv.length &&
+        c->prefix_fp == prefix_fingerprint(c)) {
+        int limit = c->prefix_len < count ? c->prefix_len : count;
+        while (reuse < limit && ids[reuse] == (int)c->prefix_ids[reuse]) {
+            reuse++;
+        }
+        // Always forward the final prompt token: its logits are what predicts
+        // the first generated token, and the cache does not store logits.
+        if (reuse > count - 1) {
+            reuse = count - 1;
+        }
+    }
+
+    if (reuse > 0) {
+        kv_cache_truncate(&c->llm.kv, reuse);
+    } else {
+        rt_core_reset_cache(c);
+    }
+    // Until end_prompt() records the new prompt, nothing is reusable.
+    c->prefix_len = 0;
+    return reuse;
+}
+
+void rt_core_end_prompt(rt_core_t *c, const int *ids, int count)
+{
+    if (!c || !ids || count <= 0 || !c->model_loaded) {
+        return;
+    }
+    // A short cache means the prefill did not finish; do not record a prefix
+    // that the cache does not hold.
+    if (c->llm.kv.length < count) {
+        c->prefix_len = 0;
+        return;
+    }
+    int keep = count < RT_PREFIX_MAX ? count : RT_PREFIX_MAX;
+    for (int i = 0; i < keep; i++) {
+        c->prefix_ids[i] = (uint16_t)ids[i];
+    }
+    c->prefix_len = keep;
+    c->prefix_fp = prefix_fingerprint(c);
 }
 
 int rt_core_encode(rt_core_t *c, const char *text, int bos, int *ids, int cap)
@@ -359,6 +475,11 @@ int rt_core_forward(rt_core_t *c, int token, int pos, float *logits)
     }
     if (!logits) {
         return RT_ERR_NOT_READY;
+    }
+    // A forward at position 0 starts a new sequence. It bypasses begin_prompt,
+    // so the retained prefix no longer describes the cache.
+    if (pos == 0) {
+        c->prefix_len = 0;
     }
     return llm_forward_int8(&c->llm, token, pos, logits);
 }

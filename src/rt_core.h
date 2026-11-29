@@ -36,12 +36,26 @@ extern "C" {
 // old model is re-committed from these bytes. It costs one blob of PSRAM
 // (290 KB for stories260K) and makes a failed switch recoverable without a
 // second int8 arena, which does not fit on this board.
+// The runtime retains the leading token ids of the last prompt so a later
+// prompt with the same prefix can skip its prefill. The cap is deliberately
+// fixed: a repeated system instruction is short, and a fixed array costs the
+// same memory for every context length. A longer prompt still works; only its
+// first RT_PREFIX_MAX tokens are eligible for reuse.
+#define RT_PREFIX_MAX 256
+
 typedef struct {
     llm_t llm;
     tokenizer_t tok;
     model_stage_t active;
     char moe_path[64];      // last bound sidecar, for rollback
     int ctx;                // effective context of the live model
+    // Identity of the weights, so a retained prefix is never reused after a
+    // model swap that happens to share the tokenizer.
+    uint32_t weights_crc;
+    // The retained prompt prefix. prefix_len == 0 means nothing is reusable.
+    int prefix_len;
+    uint32_t prefix_fp;     // identity of every input the prefix depends on
+    uint16_t prefix_ids[RT_PREFIX_MAX];
     bool model_loaded;
     bool moe_bound;
 } rt_core_t;
@@ -103,6 +117,20 @@ int rt_core_worker_core(const rt_core_t *c);
 const char *rt_core_dot_s8_backend(void);
 
 void rt_core_reset_cache(rt_core_t *c);
+
+// Start a prompt. Returns the number of leading token ids already valid in the
+// KV cache (0 when nothing can be reused), or a negative RT_ERR_* code.
+//
+// Reuse requires the same weights, tokenizer, geometry, context length, KV
+// precision and attention configuration as when the prefix was retained. The
+// comparison is on exact token ids, never on text. Only the longest common
+// prefix is kept, and the final prompt token is always forwarded so its logits
+// exist. The caller prefills ids[reuse..count-1] at positions reuse..count-1.
+int rt_core_begin_prompt(rt_core_t *c, const int *ids, int count);
+
+// Record the prompt that the cache now holds, so the next call can reuse its
+// prefix. Call after a successful prefill. Retains at most RT_PREFIX_MAX ids.
+void rt_core_end_prompt(rt_core_t *c, const int *ids, int count);
 
 // Tokenizer wrappers.
 int rt_core_encode(rt_core_t *c, const char *text, int bos, int *ids, int cap);

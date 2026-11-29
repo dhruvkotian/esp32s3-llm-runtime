@@ -132,8 +132,8 @@ The public operations are:
 
 | Operation | Effect |
 |---|---|
-| `generate()` / `generateTokens()` | start a new sequence, invalidate the KV cache, prefill from position 0 |
-| `resetContext()` | invalidate the KV cache and the MoE cache, keep the model loaded |
+| `generate()` / `generateTokens()` | start a sequence, reuse the longest valid prefix, prefill the rest |
+| `resetContext()` | invalidate the KV cache, the retained prefix and the MoE cache |
 | `loadModel()` | free the old working set, allocate an empty cache for the new model |
 | `bindMoe()` | reset the sequence and the expert cache after the sidecar binds |
 | `end()` | free the cache with the rest of the run state |
@@ -143,6 +143,47 @@ A prompt that does not fit the configured context returns `RT_ERR_CTX`
 limit before `maxTokens`, it returns the tokens it produced and sets
 `stats().contextLimited`; the tokens are valid, only the request was longer
 than the context.
+
+## Prefix reuse
+
+The generation path reuses the leading part of a repeated prompt, which is
+what a fixed system instruction needs. It is a single active session: one
+retained prefix, exact matching, no multi-user table and no snapshot on SD.
+
+`rt_core_begin_prompt()` compares the new token ids with the retained ids and
+truncates the cache to the longest common prefix. `rt_core_end_prompt()`
+records the prompt that the cache now holds. The runtime retains at most
+`RT_PREFIX_MAX` (256) leading ids, so a longer prompt still works; only its
+first 256 tokens are eligible.
+
+Two rules make the result identical to a cold prefill:
+
+- the final prompt token is always forwarded, because the cache does not store
+  logits and the first generated token is predicted from them;
+- a prefix is reused only when its identity fingerprint matches. The
+  fingerprint covers the weights CRC over the payload before the tokenizer,
+  the tokenizer CRC, `dim`, `layers`, `heads`, `kv_heads`, `head_size`,
+  `vocab`, `seq`, the configured `ctx`, and the compile-time cache format
+  (`KV_INT8`, `HOT_POS`, `DUAL_CORE`, `DMA_PREFETCH`).
+
+Matching text alone is not sufficient: two models can share a tokenizer, and
+two builds can share weights but differ in KV precision or head geometry.
+Matching token ids alone is not sufficient either, for the same reason.
+
+Reuse is dropped when the state it depends on changes:
+
+| Event | Why the prefix is invalid |
+|---|---|
+| `loadModel()` | new weights, tokenizer or geometry |
+| `resetContext()` | the caller asked to forget the sequence |
+| `bindMoe()` or a router, layer or access change | the FFN path changed |
+| `rt_core_forward()` at position 0 | a new sequence started outside the prompt API |
+
+`stats().prefixReused` reports how many leading tokens the last call skipped.
+The Stage 3E benchmark uses it to separate a cold prefill from a warm one.
+
+This stage deliberately does not add multi-session state, approximate or
+fuzzy prefix matching, or persistence of the cache to flash.
 
 ## Measured footprint
 
