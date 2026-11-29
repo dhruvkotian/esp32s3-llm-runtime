@@ -58,6 +58,22 @@ The default is the 2,236 B measured in the Stage 1 stress run. The plan reports
 because the high-water mark is a lifetime minimum and a deep earlier phase does
 not mean the load itself is unsafe.
 
+## Caveats
+
+The plan is a prediction, not a guarantee. It is computed from one heap
+snapshot and the runtime's allocation list. The allocator can still fail
+later if the heap fragments further, if another task allocates, or if the
+platform's I/O buffers grow. The preflight removes the avoidable failures that
+come from loading a model that cannot fit; it does not make every later
+allocation infallible. `rt_core_load()` still stages and validates, and a
+failed switch still rolls back.
+
+The 2,236 B stack floor from the Stage 1 stress run remains in force. The
+1,036 B inspect-first high-water mark is recorded as an observation, not as a
+new floor. One improved execution path is not enough to redefine the safety
+boundary. Stage 3 and Stage 6 repeat the stress measurement before the default
+changes.
+
 ## What it computes
 
 The plan is built from the same expressions the runtime uses, in the order the
@@ -232,8 +248,9 @@ below the 2,236 B Stage 1 floor. That is not a planner regression. This sketch
 now calls `inspectModel()` before the load and holds two `ModelInfo` values, so
 the deepest point is earlier and deeper than in Stage 1. The planner reports
 the headroom it was given and keeps `stack_ok` separate from the heap verdict.
-Stage 6 should repeat the stress run with the inspect-first order and set the
-floor from that.
+The 2,236 B floor stays in force until repeated stress runs establish a more
+representative minimum. A single improved path is not enough to redefine the
+safety boundary.
 
 ## Board acceptance test
 
