@@ -194,6 +194,12 @@ count and to `MOE_MAX_CACHE_SLOTS` (8). Zero means two blocks, except for
 the previous hot set in place. A resident source with any policy other than
 `DISABLED` is refused rather than silently ignored.
 
+On stories260k with the 4-expert sidecar, one block is 174,560 B and a streamed
+read takes about 50 ms on the 1-bit 40 MHz SD setup, roughly 3.5 MB/s. Four
+slots therefore hold the whole set and read each block once; two slots cannot,
+so they thrash. The Stage 4D comparison is in `docs/EXPERT-CACHE.md` and the raw
+capture is `logs/hw/moe_policy_2026-11-29.log`.
+
 Every streamed read, including `DISABLED`, fetches a whole block and checks its
 per-expert CRC before a layer slice reaches a kernel. A short read or a CRC
 mismatch sets `llm_t.moe_error`; `forward_impl()` stops and returns an error
@@ -205,6 +211,8 @@ The public controls are `rt_core_bind_moe_ex()`, `rt_core_set_moe_cache()`,
 `rt_core_moe_cache_capacity()`. `LlmRuntime::Config` carries the same four
 fields (`moeSource`, `moePolicy`, `moeCacheBytes`, `moeStaticMask`) and
 `LlmRuntime::setMoeCache()` changes the policy without rebinding.
+`LlmRuntime::rebindMoe()` applies a new source, policy, capacity and static
+mask without reloading the model or remounting storage.
 
 ## Expert cap
 
@@ -219,7 +227,7 @@ and `sizeof(moe_trace_rec_t)` by 36 bytes, so the 4,096-record trace buffer
 grows by 147,456 bytes of PSRAM, from 327,680 to 475,136. The trace allocation
 is optional at bind time: if it fails, tracing is disabled and the MoE path
 still runs. The planner counts it at the compile-time maximum. Stage 4C adds
-the streamed cache term; it does not resize the trace.
+the streamed mapping and hot-set terms; it does not resize the trace.
 
 ## Integrity
 

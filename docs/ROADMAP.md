@@ -211,7 +211,7 @@ multiple independent sessions.
 
 #### Stage 4: expert staging and cache management
 
-Status: 4A and 4B complete. `docs/EXPERT-CACHE.md` audits the v0.3.0
+Status: 4A, 4B, 4C and 4D complete. `docs/EXPERT-CACHE.md` audits the v0.3.0
 mechanism and records the 4B implementation. A STREAMED source reads the
 header and router at bind and fetches whole expert blocks from the file or
 partition into a bounded PSRAM hot set, with per-block CRC-32 from sidecar
@@ -219,8 +219,11 @@ version 3, arena sidecar identity, and DISABLED, LRU, ORDER_AWARE and
 STATIC policies. The expert cap rises from 4 to 8 in a separate commit; the
 4-expert sidecar and the resident hot path are unchanged. RESIDENT stays the
 default, so the published throughput and frozen artifacts are unchanged. 4C
-integrates the cache with the planner, 4D compares policies on the board and
-4E covers failure and lifecycle cases.
+adds the streamed mapping and hot-set terms to the planner and reports the KV,
+sidecar, arena, staging and slot breakdown. 4D compares the policies on the
+board: four slots hold the whole 4-expert set and reach 121.81 tok/s against
+122.18 resident, while two slots thrash at 2.65 to 2.76 tok/s. 4E covers
+failure and lifecycle cases.
 
 The sub-stages:
 
@@ -229,7 +232,7 @@ The sub-stages:
 | 4A | audit and design, `docs/EXPERT-CACHE.md` |
 | 4B | streamed source and configurable PSRAM hot set, LRU and order-aware first |
 | 4C | planner terms for KV, cache, staging and other runtime memory |
-| 4D | board comparison of disabled, LRU, order-aware, static and prefetch |
+| 4D | board comparison of resident, disabled, LRU, order-aware and static (prefetch deferred) |
 | 4E | full, short-of-memory, corrupt, missing, switch and rebind cases |
 
 Make the expert cache configurable and compare policies against traces:
@@ -246,6 +249,12 @@ PSRAM is the default hot set; internal SRAM stays reserved for execution
 buffers. Record hit rate, misses, evictions, bytes fetched, fetch latency,
 prefetch usefulness, peak occupancy and FFN time. The acceptance test is a
 measurable improvement over the uncached baseline with identical model output.
+
+The 4D run meets that test: every streamed arm matches the resident output, and
+the four-slot arm reaches 121.81 tok/s against 1.86 tok/s uncached. Predictive
+prefetch is deferred because a block read takes about 50 ms while a layer's FFN
+takes about 1.6 ms, so overlap alone cannot hide the read; capacity is the
+lever that removes it.
 
 #### Stage 5: SD versus flash paging experiment
 

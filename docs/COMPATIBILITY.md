@@ -37,6 +37,7 @@ assuming it.
 | D8 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K + MOE1 sidecar | INT8 weights, INT8 KV | top-k 1..4, per-layer mask, mode A | 512 | SDMMC 1-bit | `XTENSA_PIE_ASM` | 210.78 / 121.83 / 85.40 / 67.84 tok/s for k=1..4 | k=1 and k=2 frozen ids MATCH, mask-0 equals a dense load, 4/4 checks | `logs/hw/moe_generalisation_2026-11-29.log` |
 | D9 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K + MOE1 sidecar, then synthetic48-q8 | INT8 weights, INT8 KV | top-1 | 512 / 256 | SDMMC 1-bit, 40 MHz | `XTENSA_PIE_ASM` | not a throughput row: 8-token smoke, dense 425.76 and MoE 242.25 tok/s | memory and storage characterisation, no correctness claim | `logs/hw/mem_bench_2026-11-29.log` |
 | D10 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K | INT8 weights, INT8 KV | none | 64 / 128 / 256 / 512 | SDMMC 1-bit | `XTENSA_PIE_ASM` | not a throughput row: 249 to 257 tok/s at positions 48 to 64 | cold and reused top-1 agree at every context, 40/40 checks | `logs/hw/kv_bench_2026-11-29.log` |
+| D11 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K + version 3 MOE1 sidecar, 4 experts at 174,560 B | INT8 weights, INT8 KV | top-2, resident and streamed, DISABLED/LRU/ORDER_AWARE/STATIC | 512 | SDMMC 1-bit, 40 MHz | `XTENSA_PIE_ASM` | 122.18 resident; streamed 1.86 disabled, 2.65 LRU-2, 121.81 LRU-4, 2.76 order-2, 4.39 static-3 tok/s | every arm reproduces the frozen top-2 ids, 6/6 checks | `logs/hw/moe_policy_2026-11-29.log` |
 | H1 | x86-64 host | n/a | n/a | stories260K `.m8` + `moe.bin` | INT8 weights, INT8 KV | top-1 + top-2 | 512 | file I/O | `HOST_PORTABLE` | not comparable | t1A and t2A MATCH | `host/logs/host_probe_1.log` |
 | H2 | x86-64 host | n/a | n/a | synthetic48-q8 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | file I/O | `HOST_PORTABLE` | not comparable | 16/16 top-1 vs independent fp32 reference | `host/`, `tools/ref_check.py` |
 | H3 | x86-64 host | n/a | n/a | synthetic fixtures, dim 8 / hidden 16 / 3 and 32 layers + version 2 sidecar, including 8 experts | INT8 weights, fp32 KV | top-k 1..8, per-layer mask, modes A and B | 64 | file I/O | `HOST_PORTABLE` | not comparable | 516 checks under ASan/UBSan, including the LUT edges, the 8-expert expert cap and the dense-after-experts control | `host/moe_probe.c`, `host/check_moe.sh` |
@@ -56,12 +57,13 @@ and are not comparable with the v0.2.0 top-1 and top-2 figures, which used the
 published build. The host row proves the routing, gate math, mask and counters
 at shapes the board row does not cover, including both access modes.
 
-H4 covers the v0.4.0 Stage 4B streamed source and hot set. It is a host row
-only: the board policy comparison (4D) will add the matching device row with
-SD and flash read latency. Until then, the published throughput remains the
-resident D5 row, because RESIDENT is still the default and the streamed path is
-opt-in. H4's equality checks use finite synthetic weights, so a stale or
-partial block cannot pass by comparing zeros.
+H4 covers the v0.4.0 Stage 4B streamed source and hot set. D11 is the matching
+device row: one model, one version 3 sidecar and one 24-token top-2 run across
+the resident, disabled, LRU, order-aware and static arms, with the SD read
+latency and the PSRAM arena in the same capture. The published throughput
+remains the resident D5 row, because RESIDENT is still the default and the
+streamed path is opt-in. H4's equality checks use finite synthetic weights, so
+a stale or partial block cannot pass by comparing zeros.
 
 H3 and H4 both cover the 8-expert cap. It is a limit, not a default: the
 4-expert rows and the published build use the same sidecar and the same

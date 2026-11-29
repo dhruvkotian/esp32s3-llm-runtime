@@ -94,6 +94,11 @@ typedef struct {
     uint8_t  moe_sha256[32];
     bool     has_moe_sha256;
     uint32_t moe_experts;
+    // Sidecar geometry read from the header, so the planner can size the
+    // streamed mapping and hot set without reopening the file.
+    uint32_t moe_expert_bytes;
+    uint32_t moe_router_bytes;
+    uint32_t moe_header_bytes;
     uint32_t moe_top_k_min, moe_top_k_max;
 
     uint32_t mem_weights_bytes;         // declared, advisory until v0.4.0

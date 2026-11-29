@@ -72,10 +72,36 @@ All notable changes to this project are documented here. The format follows
   before a kernel sees it, and a short read or mismatch fails the forward
   without committing KV. `rt_core_bind_moe_ex()`, `rt_core_set_moe_cache()`,
   `LlmRuntime::Config` and `LlmRuntime::setMoeCache()` expose the controls.
-  `make check-moe-cache` adds 131 ASan/UBSan checks over finite synthetic
+  `make check-moe-cache` adds 200 ASan/UBSan checks over finite synthetic
   weights: resident and streamed logits are bit-identical, LRU and STATIC
   counters are pinned, reset and rebind invalidate the hot set, and a corrupt
   block, an undersized capacity and a streamed version 2 sidecar are refused.
+- v0.4.0 Stage 4C planner terms for the streamed hot set: `rt_plan_model_t`
+  now carries the sidecar header, router and expert-block sizes, and
+  `rt_plan_config_t` carries the source, policy and requested capacity. A
+  streamed plan counts `header + router` and `slots * expert_bytes` instead of
+  the whole file, using the same clamp as `cache_alloc()`. The plan reports
+  `kv_psram`, `kv_internal`, `moe_sidecar_psram`, `moe_cache_psram`,
+  `moe_staging_psram` and `moe_cache_slots`, and
+  `LlmRuntime::MemoryRequirements` mirrors them. `requiredMemory()` includes a
+  declared sidecar, and `bindMoe()` and `setMoeCache()` refresh the active plan
+  after the source or arena changes. `make check-plan` covers the resident,
+  streamed, disabled, clamped and short-capacity cases, and
+  `make check-manifest` pins the geometry the planner reads.
+- v0.4.0 Stage 4D board policy comparison: `tools/moe_upgrade_v3.py` upgrades a
+  version 1 or 2 sidecar to version 3 by copying the payload byte for byte and
+  rewriting only the version, the layer mask and the per-expert CRC table, so
+  the published 4-expert sidecar can be measured in streamed mode without
+  regenerating experts. `LlmRuntime::rebindMoe()` swaps source, policy,
+  capacity and static mask without reloading the model or remounting storage,
+  and a failed rebind leaves the model dense and usable.
+  `examples/moe_policy_bench/` runs six arms on one model and one sidecar:
+  resident, streamed disabled, LRU at two and four slots, order-aware at two,
+  and static at three. All six produce the frozen top-2 sequence
+  (`checks=6 fails=0`). Four slots hold the whole 4-expert set and reach
+  121.81 tok/s against 122.18 resident with four storage reads, while two
+  slots thrash at 2.65 to 2.76 tok/s. The raw capture is
+  `logs/hw/moe_policy_2026-11-29.log`.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

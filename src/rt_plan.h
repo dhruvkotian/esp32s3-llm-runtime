@@ -109,6 +109,13 @@ typedef struct {
     // set it from repeated stress runs.
     uint32_t reserve_internal;
     uint32_t reserve_psram;
+    // MoE source and hot set, matching moe_config_t. Ignored unless the model
+    // declares a sidecar. RESIDENT (0) plans the whole sidecar in PSRAM and no
+    // hot set. STREAMED (1) plans the header and router mapping plus a bounded
+    // hot set of whole expert blocks, using the same clamp as cache_alloc().
+    int      moe_source;       // 0 resident, 1 streamed
+    int      moe_policy;       // 0 disabled, 1 LRU, 2 order-aware, 3 static
+    uint32_t moe_cache_bytes;  // streamed capacity, 0 = two blocks
 } rt_plan_config_t;
 
 typedef struct {
@@ -129,6 +136,11 @@ typedef struct {
     uint32_t moe_bytes;
     uint32_t moe_experts;
     int      moe_layers;      // 0: every layer
+    // Sidecar geometry from the MOE1 header. Required to plan the streamed
+    // mapping and hot set; zero falls back to a resident whole-file plan.
+    uint32_t moe_header_bytes;
+    uint32_t moe_router_bytes;
+    uint32_t moe_expert_bytes;
 } rt_plan_model_t;
 
 typedef struct {
@@ -157,6 +169,18 @@ typedef struct {
     uint32_t stack_headroom;   // measured free stack in the calling task
     uint32_t stack_floor;      // required minimum
     bool     stack_ok;
+
+    // Stage 4C breakdown, from the same items as the phase totals. The KV
+    // figures cover the two fp32 caches, the int8 copies and their scales
+    // (PSRAM), plus the dequant and scratch buffers (internal). The MoE figures
+    // separate the sidecar mapping from the streamed hot set. In RESIDENT mode
+    // `moe_sidecar_psram` is the whole file and `moe_cache_psram` is 0.
+    uint32_t kv_internal;
+    uint32_t kv_psram;
+    uint32_t moe_sidecar_psram;
+    uint32_t moe_cache_psram;      // streamed arena, includes the staging block
+    uint32_t moe_staging_psram;    // subset of moe_cache_psram, DISABLED only
+    uint32_t moe_cache_slots;      // whole blocks in the streamed arena
 
     // Number of items the plan produced. `truncated` counts items that did
     // not fit in the caller's array; totals still include them.

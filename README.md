@@ -199,11 +199,12 @@ memory on a particular board.
 
 A `MOE1` sidecar supplies alternative FFN weights and can carry up to 8
 experts. Version 2 adds a per-layer mask, so a model can mix MoE and dense
-layers, and the router can select any `k` from 1 to the expert count. Version 3 adds a per-expert CRC-32 and enables
-a streamed source: only the header and router stay mapped, and whole expert
-blocks are fetched into a bounded PSRAM hot set on demand. The default is the
-fully resident sidecar from v0.3.0. Ties are broken by expert id, so the same
-inputs always route the same way. See [`docs/MOE.md`](docs/MOE.md).
+layers, and the router can select any `k` from 1 to the expert count. Version 3
+adds a per-expert CRC-32 and enables a streamed source: only the header and
+router stay mapped, and whole expert blocks are fetched into a bounded PSRAM
+hot set on demand. The default is the fully resident sidecar from v0.3.0. Ties
+are broken by expert id, so the same inputs always route the same way. See
+[`docs/MOE.md`](docs/MOE.md).
 
 ```cpp
 // Streamed source with an LRU hot set of two expert blocks.
@@ -227,7 +228,12 @@ if (rt.moeStats(&ms)) {
 
 `MoeStats` reports requests, hits, misses, evictions and occupancy, and in
 streamed mode the PSRAM hot-set counters and storage-read time. Prefetching is
-deliberately not implemented; the policy comparison is Stage 4D.
+deliberately not implemented. On stories260k with a 4-expert sidecar, four
+slots hold the whole set and reach 121.81 tok/s against 122.18 resident, while
+two slots thrash at 2.65 to 2.76 tok/s because each 174,560 B block costs about
+50 ms to read from SD. `rebindMoe()` swaps the source, policy and capacity
+without reloading the model. See
+[`docs/EXPERT-CACHE.md`](docs/EXPERT-CACHE.md).
 
 `setWorkerCore(0 | 1 | -1 | -2)` moves the attention worker between cores
 between calls; `workerCore()` reports the policy. `dotS8Backend()` reports the

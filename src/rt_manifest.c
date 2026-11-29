@@ -24,6 +24,17 @@
 
 static const char *TAG = "manifest";
 
+static uint16_t le16(const uint8_t *p)
+{
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+}
+
+static uint32_t le32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
 // ---------------------------------------------------------------------------
 // JSON cursor
 // ---------------------------------------------------------------------------
@@ -1043,7 +1054,7 @@ static void log_info(bool verbose, const char *fmt, ...)
 // Structural check of the sidecar header. The full MOE1 validation still
 // happens in moe_stage_file() at bind time; this only answers whether the
 // declared sidecar is the file the manifest describes.
-static int check_moe_header(const char *path, const rt_manifest_t *m,
+static int check_moe_header(const char *path, rt_manifest_t *m,
                             bool verbose)
 {
     int fd = open(path, O_RDONLY);
@@ -1051,7 +1062,7 @@ static int check_moe_header(const char *path, const rt_manifest_t *m,
         RT_LOGE(TAG, "sidecar %s is missing", path);
         return RT_ERR_NO_MODEL;
     }
-    uint8_t h[64];
+    uint8_t h[96];
     size_t got = 0;
     while (got < sizeof(h)) {
         ssize_t n = read(fd, h + got, sizeof(h) - got);
@@ -1069,15 +1080,19 @@ static int check_moe_header(const char *path, const rt_manifest_t *m,
         RT_LOGE(TAG, "sidecar %s has bad magic", path);
         return RT_ERR_CORRUPT;
     }
-    uint16_t version = (uint16_t)(h[4] | (h[5] << 8));
+    uint16_t version = le16(h + 4);
     if (version < 1 || version > 3) {
         return RT_ERR_RUNTIME_TOO_OLD;
     }
-    uint32_t file_bytes = (uint32_t)h[8] | ((uint32_t)h[9] << 8) |
-                          ((uint32_t)h[10] << 16) | ((uint32_t)h[11] << 24);
-    uint16_t dim = (uint16_t)(h[56] | (h[57] << 8));
-    uint16_t layers = (uint16_t)(h[60] | (h[61] << 8));
-    uint16_t experts = (uint16_t)(h[62] | (h[63] << 8));
+    uint16_t header_bytes = le16(h + 6);
+    uint32_t file_bytes = le32(h + 8);
+    uint32_t router_off = le32(h + 72);
+    uint32_t router_bytes = le32(h + 76);
+    uint32_t expert_bytes = le32(h + 80);
+    uint32_t expert_off = le32(h + 84);
+    uint16_t dim = le16(h + 56);
+    uint16_t layers = le16(h + 60);
+    uint16_t experts = le16(h + 62);
     if (!stat_ok || file_bytes != (uint32_t)sb.st_size ||
         file_bytes != m->moe_bytes) {
         RT_LOGE(TAG, "sidecar size %u, manifest says %u",
@@ -1089,15 +1104,31 @@ static int check_moe_header(const char *path, const rt_manifest_t *m,
         RT_LOGE(TAG, "sidecar config does not match the manifest");
         return RT_ERR_MANIFEST;
     }
-    log_info(verbose, "sidecar ok: %u B, %u experts", (unsigned)file_bytes,
-             (unsigned)experts);
+    if (header_bytes != 4096 || file_bytes < header_bytes ||
+        expert_bytes == 0) {
+        RT_LOGE(TAG, "sidecar header geometry is invalid");
+        return RT_ERR_CORRUPT;
+    }
+    uint32_t payload_bytes = file_bytes - header_bytes;
+    if ((uint64_t)router_off + router_bytes > payload_bytes ||
+        (uint64_t)expert_off + (uint64_t)experts * expert_bytes >
+            payload_bytes) {
+        RT_LOGE(TAG, "sidecar router or expert table is outside the payload");
+        return RT_ERR_CORRUPT;
+    }
+    m->moe_header_bytes = header_bytes;
+    m->moe_router_bytes = router_bytes;
+    m->moe_expert_bytes = expert_bytes;
+    log_info(verbose, "sidecar ok: %u B, %u experts, %u B each",
+             (unsigned)file_bytes, (unsigned)experts,
+             (unsigned)expert_bytes);
     return RT_OK;
 }
 
-static int cross_check(const rt_model_info_t *info, const model_info_t *probe,
+static int cross_check(rt_model_info_t *info, const model_info_t *probe,
                        unsigned flags)
 {
-    const rt_manifest_t *m = &info->manifest;
+    rt_manifest_t *m = &info->manifest;
     bool verbose = (flags & RT_INSPECT_VERBOSE) != 0;
 
     if (m->container_bytes != probe->file_bytes) {

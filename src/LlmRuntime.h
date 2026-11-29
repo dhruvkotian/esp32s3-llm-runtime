@@ -102,6 +102,17 @@ class LlmRuntime {
     bool stackOk = true;
     // The largest allocation that did not fit, or empty when supported.
     char failedItem[40] = {0};
+    // Stage 4C breakdown. `kvPsram` is the two fp32 caches, the int8 copies
+    // and their scales; `kvInternal` is the dequant and scratch. The MoE terms
+    // separate the sidecar mapping from the streamed hot set. In DISABLED mode
+    // the single block is a staging buffer, and `moeStagingPsram` reports it as
+    // a subset of `moeCachePsram`, not as an extra allocation.
+    uint32_t kvPsram = 0;
+    uint32_t kvInternal = 0;
+    uint32_t moeSidecarPsram = 0;
+    uint32_t moeCachePsram = 0;
+    uint32_t moeStagingPsram = 0;
+    uint32_t moeCacheSlots = 0;
   };
 
   using RuntimeConfig = Config;
@@ -205,6 +216,11 @@ class LlmRuntime {
     // Sidecar declaration, when the manifest carries one.
     uint32_t moeBytes = 0;
     uint32_t moeExperts = 0;
+    // Sidecar geometry from the MOE1 header, so the planner can size a
+    // streamed mapping and hot set without reopening the file.
+    uint32_t moeHeaderBytes = 0;
+    uint32_t moeRouterBytes = 0;
+    uint32_t moeExpertBytes = 0;
     int moeTopKMin = 0;
     int moeTopKMax = 0;
     // Geometry from the container header, so these are set for legacy models
@@ -253,6 +269,13 @@ class LlmRuntime {
   // could not be bound, or at the current policy when only Config::topK or
   // Config::accessMode was out of range.
   bool bindMoe(const char *path = nullptr);
+
+  // Rebind the sidecar with a new source, policy and capacity without
+  // reloading the model or remounting storage. The old sidecar is freed first,
+  // so a failed rebind leaves the model dense and usable. This is the control
+  // the Stage 4D policy comparison uses.
+  bool rebindMoe(int source, int policy, uint32_t capacityBytes = 0,
+                 uint32_t staticMask = 0, const char *path = nullptr);
 
   // Router controls; require a bound sidecar. setTopK accepts 1..expertCount.
   bool setTopK(int k);

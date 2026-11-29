@@ -157,10 +157,12 @@ In STREAMED mode (sidecar version 3) row 36 is replaced by two allocations:
 the header and router (`4096 + router_bytes`, PSRAM, 16-byte aligned) and a
 hot-set arena of `slots * expert_bytes`, PSRAM and 16-byte aligned. `DISABLED`
 uses one slot, the other policies default to two, and `slots` is clamped to
-`MOE_MAX_CACHE_SLOTS` and the expert count. The planner does not model the
-streamed form yet; Stage 4C adds the cache term. Until then the plan counts the
-whole sidecar file, which overestimates streamed PSRAM use and is therefore
-conservative.
+`MOE_MAX_CACHE_SLOTS` and the expert count. Stage 4C adds both terms to the
+planner, so a streamed plan no longer counts the whole sidecar file. The
+planner reports the mapping, the arena, the slot count and the single staging
+block separately in `rt_plan_t` and `LlmRuntime::MemoryRequirements`. A
+requested capacity below one expert block falls back to the resident whole-file
+term, which is the conservative form.
 
 ## Transient allocations
 

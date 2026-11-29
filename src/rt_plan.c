@@ -39,6 +39,36 @@ static uint64_t s16(uint64_t x)
     return (x + 15u) & ~(uint64_t)15u;
 }
 
+// Whole expert blocks the streamed hot set can hold. This mirrors
+// cache_alloc() in src/core/moe.c: DISABLED always keeps one staging block, a
+// zero capacity means two, and the result is clamped to the expert count and
+// MOE_MAX_CACHE_SLOTS. Returns 0 when the geometry cannot describe a slot.
+static uint32_t moe_stream_slots(const rt_plan_model_t *m,
+                                 const rt_plan_config_t *c)
+{
+    uint32_t slot = m->moe_expert_bytes;
+    if (slot == 0 || m->moe_experts == 0) {
+        return 0;
+    }
+    uint64_t capacity = c->moe_cache_bytes;
+    if (c->moe_policy == 0) {
+        capacity = slot;
+    } else if (capacity == 0) {
+        capacity = (uint64_t)slot * 2u;
+    }
+    if (capacity < slot) {
+        return 0;
+    }
+    uint64_t slots = capacity / slot;
+    if (slots > MOE_MAX_CACHE_SLOTS) {
+        slots = MOE_MAX_CACHE_SLOTS;
+    }
+    if (slots > m->moe_experts) {
+        slots = m->moe_experts;
+    }
+    return (uint32_t)slots;
+}
+
 typedef struct {
     const rt_plan_model_t  *m;
     const rt_plan_config_t *c;
@@ -55,9 +85,9 @@ typedef struct {
     const rt_mem_snapshot_t *mem;
 } pc_t;
 
-static void add(pc_t *p, const char *name, uint32_t phases,
-                rt_plan_tier_t tier, uint64_t requested, uint32_t align,
-                bool transient, bool working)
+static uint32_t add(pc_t *p, const char *name, uint32_t phases,
+                   rt_plan_tier_t tier, uint64_t requested, uint32_t align,
+                   bool transient, bool working)
 {
     uint32_t a = align ? align : p->c->alloc_align;
     if (a == 0) {
@@ -120,6 +150,7 @@ static void add(pc_t *p, const char *name, uint32_t phases,
             p->largest_ps_name = name;
         }
     }
+    return actual;
 }
 
 int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
@@ -224,34 +255,47 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
     add(&p, "state logits", RESIDENT, RT_TIER_INTERNAL, (uint64_t)V * 4, 0,
         false, true);
 
-    add(&p, "kv fp32 keys", RESIDENT, RT_TIER_PSRAM,
-        (uint64_t)L * C * kv * 4, 0, false, true);
-    add(&p, "kv fp32 values", RESIDENT, RT_TIER_PSRAM,
-        (uint64_t)L * C * kv * 4, 0, false, true);
+    out->kv_psram = sat32((uint64_t)out->kv_psram +
+                          add(&p, "kv fp32 keys", RESIDENT, RT_TIER_PSRAM,
+                              (uint64_t)L * C * kv * 4, 0, false, true));
+    out->kv_psram = sat32((uint64_t)out->kv_psram +
+                          add(&p, "kv fp32 values", RESIDENT, RT_TIER_PSRAM,
+                              (uint64_t)L * C * kv * 4, 0, false, true));
 
     if (cfg->kv_int8) {
-        add(&p, "kv int8 keys", RESIDENT, RT_TIER_PSRAM,
-            (uint64_t)L * C * kv, 16, false, true);
-        add(&p, "kv int8 values", RESIDENT, RT_TIER_PSRAM,
-            (uint64_t)L * C * kv, 16, false, true);
-        add(&p, "kv key scales", RESIDENT, RT_TIER_PSRAM,
-            (uint64_t)L * C * Nkv * 4, 0, false, true);
-        add(&p, "kv value scales", RESIDENT, RT_TIER_PSRAM,
-            (uint64_t)L * C * Nkv * 4, 0, false, true);
-        add(&p, "kv tmp k", RESIDENT, RT_TIER_INTERNAL, (uint64_t)kv * 4, 0,
-            false, true);
-        add(&p, "kv tmp v", RESIDENT, RT_TIER_INTERNAL, (uint64_t)kv * 4, 0,
-            false, true);
-        add(&p, "kv deq k", RESIDENT, RT_TIER_INTERNAL, (uint64_t)hs * 4, 0,
-            false, true);
-        add(&p, "kv deq v", RESIDENT, RT_TIER_INTERNAL, (uint64_t)hs * 4, 0,
-            false, true);
-        add(&p, "kv qpad", RESIDENT, RT_TIER_INTERNAL, (uint64_t)Nh * 16, 16,
-            false, true);
-        add(&p, "kv qscale", RESIDENT, RT_TIER_INTERNAL, (uint64_t)Nh * 4, 0,
-            false, true);
-        add(&p, "kv a8", RESIDENT, RT_TIER_INTERNAL, (uint64_t)C, 16, false,
-            true);
+        out->kv_psram = sat32((uint64_t)out->kv_psram +
+                              add(&p, "kv int8 keys", RESIDENT, RT_TIER_PSRAM,
+                                  (uint64_t)L * C * kv, 16, false, true));
+        out->kv_psram = sat32((uint64_t)out->kv_psram +
+                              add(&p, "kv int8 values", RESIDENT, RT_TIER_PSRAM,
+                                  (uint64_t)L * C * kv, 16, false, true));
+        out->kv_psram = sat32((uint64_t)out->kv_psram +
+                              add(&p, "kv key scales", RESIDENT, RT_TIER_PSRAM,
+                                  (uint64_t)L * C * Nkv * 4, 0, false, true));
+        out->kv_psram = sat32((uint64_t)out->kv_psram +
+                              add(&p, "kv value scales", RESIDENT, RT_TIER_PSRAM,
+                                  (uint64_t)L * C * Nkv * 4, 0, false, true));
+        out->kv_internal = sat32((uint64_t)out->kv_internal +
+                                 add(&p, "kv tmp k", RESIDENT, RT_TIER_INTERNAL,
+                                     (uint64_t)kv * 4, 0, false, true));
+        out->kv_internal = sat32((uint64_t)out->kv_internal +
+                                 add(&p, "kv tmp v", RESIDENT, RT_TIER_INTERNAL,
+                                     (uint64_t)kv * 4, 0, false, true));
+        out->kv_internal = sat32((uint64_t)out->kv_internal +
+                                 add(&p, "kv deq k", RESIDENT, RT_TIER_INTERNAL,
+                                     (uint64_t)hs * 4, 0, false, true));
+        out->kv_internal = sat32((uint64_t)out->kv_internal +
+                                 add(&p, "kv deq v", RESIDENT, RT_TIER_INTERNAL,
+                                     (uint64_t)hs * 4, 0, false, true));
+        out->kv_internal = sat32((uint64_t)out->kv_internal +
+                                 add(&p, "kv qpad", RESIDENT, RT_TIER_INTERNAL,
+                                     (uint64_t)Nh * 16, 16, false, true));
+        out->kv_internal = sat32((uint64_t)out->kv_internal +
+                                 add(&p, "kv qscale", RESIDENT, RT_TIER_INTERNAL,
+                                     (uint64_t)Nh * 4, 0, false, true));
+        out->kv_internal = sat32((uint64_t)out->kv_internal +
+                                 add(&p, "kv a8", RESIDENT, RT_TIER_INTERNAL,
+                                     (uint64_t)C, 16, false, true));
     }
 
     if (cfg->dual_core) {
@@ -383,8 +427,35 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
 
     // ---- MoE sidecar (moe_bind) -------------------------------------------
     if (model->moe) {
-        add(&p, "moe sidecar blob", RESIDENT, RT_TIER_PSRAM,
-            model->moe_bytes, 16, false, true);
+        uint32_t slots = 0;
+        bool streamed = cfg->moe_source == 1;
+        if (streamed) {
+            slots = moe_stream_slots(model, cfg);
+        }
+        if (streamed && slots > 0) {
+            // The streamed stage owns the header and the router table, not the
+            // whole sidecar. Expert blocks are fetched into the hot set below.
+            out->moe_sidecar_psram =
+                add(&p, "moe sidecar map", RESIDENT, RT_TIER_PSRAM,
+                    (uint64_t)model->moe_header_bytes + model->moe_router_bytes,
+                    16, false, true);
+            out->moe_cache_psram =
+                add(&p, "moe hot set", RESIDENT, RT_TIER_PSRAM,
+                    (uint64_t)slots * model->moe_expert_bytes, 16, false, true);
+            out->moe_cache_slots = slots;
+            // DISABLED keeps one whole block as the verified staging buffer.
+            // It is part of the arena, not an extra allocation.
+            if (cfg->moe_policy == 0) {
+                out->moe_staging_psram = model->moe_expert_bytes;
+            }
+        } else {
+            // RESIDENT, or a streamed request whose header geometry is not
+            // known. Plan the whole file: that is the conservative choice and
+            // the only form the planner can size without the header.
+            out->moe_sidecar_psram =
+                add(&p, "moe sidecar blob", RESIDENT, RT_TIER_PSRAM,
+                    model->moe_bytes, 16, false, true);
+        }
         add(&p, "moe context", RESIDENT, RT_TIER_INTERNAL, moe_ctx_size(), 0,
             false, true);
         add(&p, "moe buf0", RESIDENT, RT_TIER_INTERNAL, (uint64_t)D * 4, 16,

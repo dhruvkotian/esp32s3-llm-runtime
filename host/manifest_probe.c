@@ -28,6 +28,13 @@ static void print_info(const rt_model_info_t *info)
     printf("probed_bytes=%u\n", (unsigned)info->probed_bytes);
     printf("container_bytes=%u\n", (unsigned)info->manifest.container_bytes);
     printf("moe=%d\n", info->manifest.has_moe ? 1 : 0);
+    printf("moe_experts=%u\n", (unsigned)info->manifest.moe_experts);
+    printf("moe_header_bytes=%u\n",
+           (unsigned)info->manifest.moe_header_bytes);
+    printf("moe_router_bytes=%u\n",
+           (unsigned)info->manifest.moe_router_bytes);
+    printf("moe_expert_bytes=%u\n",
+           (unsigned)info->manifest.moe_expert_bytes);
 }
 
 int main(int argc, char **argv)

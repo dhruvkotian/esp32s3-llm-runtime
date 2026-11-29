@@ -450,6 +450,82 @@ static void test_moe(void)
     check(sizeof(moe_trace_rec_t) == 116, "8-expert trace record is 116 B");
     check(trace >= 0 && items[trace].actual == 475136,
           "8-expert trace row is 475,136 B");
+    check(p.kv_psram > 0 && p.kv_internal > 0,
+          "plan separates KV PSRAM from KV scratch");
+    check(p.moe_sidecar_psram == 707456 && p.moe_cache_psram == 0 &&
+              p.moe_cache_slots == 0 && p.moe_staging_psram == 0,
+          "resident plan reports the whole file and no hot set");
+
+    // Streamed source: the whole-file blob is replaced by a header and router
+    // mapping plus a bounded hot set. The geometry below is the host fixture.
+    rt_plan_model_t s = m;
+    s.moe_header_bytes = 4096;
+    s.moe_router_bytes = 384;
+    s.moe_expert_bytes = 2400;
+
+    rt_plan_config_t sc = c;
+    sc.moe_source = 1;
+    sc.moe_policy = 1;  // LRU
+    sc.moe_cache_bytes = 0;
+    rt_plan_t sp;
+    rt_plan_item_t sitems[96];
+    check(rt_plan_compute(&s, &sc, &sp, sitems, 96) == 0,
+          "streamed moe plan computes");
+    check(sp.status == RT_PLAN_SUPPORTED, "streamed moe plan is supported");
+
+    int map = find_item(sitems, (int)sp.items, "moe sidecar map");
+    int hot = find_item(sitems, (int)sp.items, "moe hot set");
+    int sblob = find_item(sitems, (int)sp.items, "moe sidecar blob");
+    check(sblob < 0, "streamed plan has no whole-file blob");
+    check(map >= 0 && sitems[map].actual == 4480, "streamed map row");
+    // Capacity 0 means two blocks under LRU.
+    check(hot >= 0 && sitems[hot].actual == 4800, "streamed hot set row");
+    check(sp.moe_sidecar_psram == 4480 && sp.moe_cache_psram == 4800 &&
+              sp.moe_cache_slots == 2 && sp.moe_staging_psram == 0,
+          "streamed plan reports map, arena and two slots");
+    check(sp.phase_psram[RT_PHASE_I_LOAD] <
+              p.phase_psram[RT_PHASE_I_LOAD],
+          "streamed plan uses less PSRAM than resident");
+
+    // DISABLED keeps one staging block so every read is CRC covered.
+    sc.moe_policy = 0;
+    check(rt_plan_compute(&s, &sc, &sp, sitems, 96) == 0,
+          "disabled streamed plan computes");
+    hot = find_item(sitems, (int)sp.items, "moe hot set");
+    check(hot >= 0 && sitems[hot].actual == 2400,
+          "disabled keeps one staging block");
+    check(sp.moe_cache_slots == 1 && sp.moe_staging_psram == 2400 &&
+              sp.moe_cache_psram == 2400,
+          "disabled reports one block as staging");
+
+    // An explicit capacity is rounded down to whole blocks and clamped to the
+    // expert count and the eight-slot arena.
+    sc.moe_policy = 1;
+    sc.moe_cache_bytes = 2400 * 10;
+    check(rt_plan_compute(&s, &sc, &sp, sitems, 96) == 0,
+          "over-capacity streamed plan computes");
+    hot = find_item(sitems, (int)sp.items, "moe hot set");
+    check(hot >= 0 && sitems[hot].actual == 2400 * 4,
+          "hot set clamps to the expert count");
+
+    rt_plan_model_t s8 = s;
+    s8.moe_experts = 8;
+    sc.moe_cache_bytes = 2400 * 10;
+    check(rt_plan_compute(&s8, &sc, &sp, sitems, 96) == 0,
+          "8-expert streamed plan computes");
+    hot = find_item(sitems, (int)sp.items, "moe hot set");
+    check(hot >= 0 && sitems[hot].actual == 2400 * 8,
+          "hot set clamps to eight slots");
+
+    // A capacity below one block cannot describe a slot, so the plan falls
+    // back to the conservative whole-file form.
+    sc.moe_cache_bytes = 100;
+    check(rt_plan_compute(&s, &sc, &sp, sitems, 96) == 0,
+          "short capacity streamed plan computes");
+    sblob = find_item(sitems, (int)sp.items, "moe sidecar blob");
+    check(sblob >= 0, "short capacity falls back to the whole file");
+    hot = find_item(sitems, (int)sp.items, "moe hot set");
+    check(hot < 0, "short capacity has no hot set row");
 }
 
 int main(void)

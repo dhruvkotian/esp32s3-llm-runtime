@@ -126,10 +126,16 @@ run "find an unknown id" -110 find "$TMP" no-such-model
 
 run "valid sidecar" 0 inspect "$TMP/pair.m8" h
 kv  "  sidecar is reported" moe 1
+kv  "  sidecar geometry: experts" moe_experts 2
+kv  "  sidecar geometry: header" moe_header_bytes 4096
+kv  "  sidecar geometry: router" moe_router_bytes 64
+kv  "  sidecar geometry: expert block" moe_expert_bytes 800
 
 run "version 3 sidecar" 0 inspect "$TMP/v3.m8" h
 kv  "  version 3 sidecar is reported" moe 1
 kv  "  version 3 hash was checked" hash_checked 1
+kv  "  version 3 geometry: experts" moe_experts 4
+kv  "  version 3 geometry: expert block" moe_expert_bytes 800
 
 # --- integrity ------------------------------------------------------------
 fresh tamper base

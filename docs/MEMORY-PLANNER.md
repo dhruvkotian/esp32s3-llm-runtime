@@ -99,6 +99,35 @@ rotary tables, the hot attention window, expert staging, the attention worker
 stack, DMA workspace, temporary buffers, alignment and allocator overhead, and
 an optional caller reserve.
 
+## Expert source and hot set (Stage 4C)
+
+`rt_plan_model_t` carries the sidecar header, router and expert-block sizes, and
+`rt_plan_config_t` carries the source, policy and requested capacity. With
+`moe_source = 0` the planner counts the whole sidecar file, which is the v0.3.0
+form. With `moe_source = 1` it counts `header + router` for the streamed mapping
+and `slots * expert_bytes` for the arena. `slots` follows `cache_alloc()`:
+`DISABLED` keeps one block, a zero capacity means two, and the result is
+clamped to `MOE_MAX_CACHE_SLOTS` and the expert count. A capacity below one
+block falls back to the whole-file term.
+
+The plan reports the breakdown as `kv_psram`, `kv_internal`,
+`moe_sidecar_psram`, `moe_cache_psram`, `moe_staging_psram` and
+`moe_cache_slots`. `moe_staging_psram` is a subset of `moe_cache_psram`, not an
+extra allocation: it is the single verified block kept under `DISABLED`.
+`LlmRuntime::MemoryRequirements` mirrors these fields.
+
+`requiredMemory()` includes the declared sidecar, so the same call answers how
+much PSRAM is free for experts and how much KV occupies. Re-planning with a
+smaller `Config::moeCacheBytes` or with `moePolicy = DISABLED` answers the
+reduced-capacity and cache-disabled questions. `loadModel()` plans only the
+dense model, because a sidecar that does not fit must leave the model usable;
+`bindMoe()`, `rebindMoe()` and `setMoeCache()` refresh the active plan
+afterwards.
+
+The Stage 4D capture confirms the split on the board: `psramLoad` is a common
+base plus the sidecar term plus the arena term, and the four-slot plan reports
+698,240 B of arena for four 174,560 B blocks. See `docs/EXPERT-CACHE.md`.
+
 ## Accounting rules
 
 1. **Requested is not actual.** Each item is rounded to the allocator

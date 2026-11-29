@@ -53,6 +53,9 @@ struct LlmRuntimeImpl {
   bool haveActivePlan = false;
   rt_plan_t activePlan;
   LlmRuntime::ModelInfo activeInfo;
+  // Sidecar size on storage for the bound sidecar, so setMoeCache() can
+  // re-plan even when the manifest did not declare the sidecar.
+  uint32_t activeMoeBytes = 0;
 };
 
 static const char *kModelCandidates[] = {
@@ -172,6 +175,9 @@ static int buildPlan(const LlmRuntimeImpl *impl, const LlmRuntime::ModelInfo &mi
     m.moe_bytes = moeBytes;
     m.moe_experts = mi.moeExperts;
     m.moe_layers = 0;
+    m.moe_header_bytes = mi.moeHeaderBytes;
+    m.moe_router_bytes = mi.moeRouterBytes;
+    m.moe_expert_bytes = mi.moeExpertBytes;
   }
 
   rt_mem_snapshot_t snap;
@@ -192,6 +198,9 @@ static int buildPlan(const LlmRuntimeImpl *impl, const LlmRuntime::ModelInfo &mi
   c.stack_floor = cfg.stackFloor;
   c.reserve_internal = cfg.reserveInternal;
   c.reserve_psram = cfg.reservePsram;
+  c.moe_source = cfg.moeSource;
+  c.moe_policy = cfg.moePolicy;
+  c.moe_cache_bytes = cfg.moeCacheBytes;
   // rt_core_load() drops the old working set before it commits the candidate
   // and keeps the old blob for rollback. The planner models that path.
   c.require_both_resident = false;
@@ -225,8 +234,30 @@ static int buildPlan(const LlmRuntimeImpl *impl, const LlmRuntime::ModelInfo &mi
     out->stackOk = plan->stack_ok;
     snprintf(out->failedItem, sizeof(out->failedItem), "%s",
              plan->failed_name ? plan->failed_name : "");
+    out->kvPsram = plan->kv_psram;
+    out->kvInternal = plan->kv_internal;
+    out->moeSidecarPsram = plan->moe_sidecar_psram;
+    out->moeCachePsram = plan->moe_cache_psram;
+    out->moeStagingPsram = plan->moe_staging_psram;
+    out->moeCacheSlots = plan->moe_cache_slots;
   }
   return 0;
+}
+
+// Refresh the active plan after the MoE source or hot set changes. `moeBytes`
+// is the sidecar size on storage; the planner uses the manifest geometry for
+// the streamed mapping and hot set. A failure leaves the previous plan in
+// place, which is conservative because the previous plan already fit.
+static void replanMoe(LlmRuntimeImpl *impl, uint32_t moeBytes) {
+  if (!impl || !impl->haveActivePlan || moeBytes == 0) {
+    return;
+  }
+  rt_plan_t withMoe;
+  LlmRuntime::MemoryRequirements r;
+  if (buildPlan(impl, impl->activeInfo, impl->cfg, moeBytes, false, &withMoe,
+                &r) == 0) {
+    impl->activePlan = withMoe;
+  }
 }
 
 static void setPlanError(LlmRuntimeImpl *impl,
@@ -428,7 +459,8 @@ LlmRuntime::MemoryRequirements LlmRuntime::requiredMemory(
   }
   m.ctx = eff;
   rt_plan_t plan;
-  if (buildPlan(impl_, m, config, 0, impl_ != nullptr, &plan, &r) != 0) {
+  uint32_t moeBytes = m.hasMoe ? m.moeBytes : 0;
+  if (buildPlan(impl_, m, config, moeBytes, impl_ != nullptr, &plan, &r) != 0) {
     r.status = MemoryRequirements::INSUFFICIENT_INTERNAL;
     r.error = RT_ERR_ARG;
     snprintf(r.failedItem, sizeof(r.failedItem), "%s", "invalid model geometry");
@@ -556,6 +588,9 @@ static void copyInfo(const rt_model_info_t &src, LlmRuntime::ModelInfo *out) {
   out->maxTokenLength = src.probed_max_token_length;
   out->moeBytes = src.manifest.moe_bytes;
   out->moeExperts = src.manifest.moe_experts;
+  out->moeHeaderBytes = src.manifest.moe_header_bytes;
+  out->moeRouterBytes = src.manifest.moe_router_bytes;
+  out->moeExpertBytes = src.manifest.moe_expert_bytes;
   out->moeTopKMin = (int)src.manifest.moe_top_k_min;
   out->moeTopKMax = (int)src.manifest.moe_top_k_max;
   out->dim = src.shape.dim;
@@ -649,8 +684,12 @@ bool LlmRuntime::bindMoe(const char *path) {
   mc.static_mask = impl_->cfg.moeStaticMask;
   int rc = rt_core_bind_moe_ex(&impl_->core, p, &mc);
   if (rc != RT_OK) {
-    // A failed bind leaves no sidecar; the model stays usable.
+    // A failed bind leaves no sidecar; the model stays usable. The previous
+    // plan is kept, which is conservative because it already fit.
     impl_->state = impl_->core.moe_bound ? MOE : MODEL;
+    if (!impl_->core.moe_bound) {
+      impl_->activeMoeBytes = 0;
+    }
     setError(impl_, rc, "moe");
     return false;
   }
@@ -671,19 +710,13 @@ bool LlmRuntime::bindMoe(const char *path) {
   // The sidecar is now part of the resident set. Recompute the active plan
   // without treating the model itself as a switch, so a later candidate sees
   // the sidecar's bytes in the peak.
-  if (impl_->haveActivePlan) {
-    struct stat sb;
-    uint32_t moeBytes = 0;
-    if (stat(p, &sb) == 0 && sb.st_size > 0) {
-      moeBytes = (uint32_t)sb.st_size;
-    }
-    rt_plan_t withMoe;
-    MemoryRequirements r;
-    if (buildPlan(impl_, impl_->activeInfo, impl_->cfg, moeBytes, false,
-                  &withMoe, &r) == 0) {
-      impl_->activePlan = withMoe;
-    }
+  struct stat sb;
+  uint32_t moeBytes = 0;
+  if (stat(p, &sb) == 0 && sb.st_size > 0) {
+    moeBytes = (uint32_t)sb.st_size;
   }
+  impl_->activeMoeBytes = moeBytes;
+  replanMoe(impl_, moeBytes);
 
   impl_->state = MOE;
   clearError(impl_);
@@ -698,6 +731,31 @@ bool LlmRuntime::bindMoe(const char *path) {
                   (unsigned)rt_core_moe_cache_capacity(&impl_->core));
   }
   return true;
+}
+
+bool LlmRuntime::rebindMoe(int source, int policy, uint32_t capacityBytes,
+                           uint32_t staticMask, const char *path) {
+  if (!impl_ || (impl_->state != MODEL && impl_->state != MOE)) {
+    setError(impl_, RT_ERR_NOT_READY, "rebindMoe");
+    return false;
+  }
+  if (source != 0 && source != 1) {
+    setError(impl_, RT_ERR_ARG, "rebindMoe: source");
+    return false;
+  }
+  if (policy < 0 || policy > 3) {
+    setError(impl_, RT_ERR_ARG, "rebindMoe: policy");
+    return false;
+  }
+  if (source == 0 && policy != 0) {
+    setError(impl_, RT_ERR_ARG, "rebindMoe: resident source has no hot set");
+    return false;
+  }
+  impl_->cfg.moeSource = source;
+  impl_->cfg.moePolicy = policy;
+  impl_->cfg.moeCacheBytes = capacityBytes;
+  impl_->cfg.moeStaticMask = staticMask;
+  return bindMoe(path);
 }
 
 bool LlmRuntime::setMoeCache(int policy, uint32_t capacityBytes,
@@ -715,6 +773,7 @@ bool LlmRuntime::setMoeCache(int policy, uint32_t capacityBytes,
   impl_->cfg.moePolicy = policy;
   impl_->cfg.moeCacheBytes = capacityBytes;
   impl_->cfg.moeStaticMask = staticMask;
+  replanMoe(impl_, impl_->activeMoeBytes);
   clearError(impl_);
   return true;
 }
@@ -1016,6 +1075,7 @@ void LlmRuntime::end() {
   impl_->stats = Stats();
   impl_->modelPath[0] = '\0';
   impl_->haveActivePlan = false;
+  impl_->activeMoeBytes = 0;
   clearError(impl_);
   refreshMem(impl_);
 }

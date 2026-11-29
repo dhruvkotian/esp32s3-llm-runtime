@@ -43,6 +43,24 @@ python3 make_test_model.py "$TMP/v2.m8" "$TMP/v2.moe" --layers 3 \
 python3 make_test_model.py "$TMP/v3.m8" "$TMP/eight.moe" --layers 3 \
     --pattern 5 --moe-version 3 --moe-experts 8 --moe-pattern 5 \
     >/dev/null || exit 1
+python3 make_test_model.py "$TMP/v3.m8" "$TMP/v1up.moe" --layers 3 \
+    --pattern 3 --moe-version 1 --moe-experts 4 --moe-pattern 1 \
+    >/dev/null || exit 1
+
+# The v3 upgrader must copy the payload byte for byte and only rewrite the
+# header version, layer mask and per-expert CRC table.
+python3 ../tools/moe_upgrade_v3.py "$TMP/v1up.moe" "$TMP/up.moe" >/dev/null \
+    || { echo "FAIL moe_upgrade_v3 rejected a valid v1 sidecar"; exit 1; }
+tail -c +4097 "$TMP/v1up.moe" > "$TMP/v1up.payload"
+tail -c +4097 "$TMP/up.moe" > "$TMP/up.payload"
+if ! cmp -s "$TMP/v1up.payload" "$TMP/up.payload"; then
+    echo "FAIL moe_upgrade_v3 changed the payload"
+    exit 1
+fi
+python3 ../tools/m8_manifest.py --model "$TMP/v3.m8" --moe "$TMP/up.moe" \
+    --id v3 --name "v3" --license-weights CC0-1.0 --license-tokenizer CC0-1.0 \
+    >/dev/null || { echo "FAIL manifest tool rejected the upgraded v3 sidecar"; exit 1; }
+echo "PASS moe_upgrade_v3 copies the payload and produces a valid v3 sidecar"
 
 # Flip one byte inside expert 0's w1q. The header stays valid, so only the
 # per-expert CRC can detect the change.

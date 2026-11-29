@@ -1,9 +1,12 @@
 # Expert cache audit
 
-v0.4.0 Stage 4A. This is an audit of the expert mechanism that shipped in
-v0.3.0, written before adding a replacement policy or an external fetch path.
-It records what exists, what the counters mean, and where the current design
-differs from the Stage 4 objective. It changes no code.
+v0.4.0 Stage 4. The first sections are the Stage 4A audit of the expert
+mechanism that shipped in v0.3.0, written before adding a replacement policy or
+an external fetch path. They record what existed, what the counters mean, and
+where the design differed from the Stage 4 objective. Later sections record
+Stage 4B, the streamed source and bounded hot set, Stage 4C, the planner terms,
+and Stage 4D, the board policy comparison. The audit text itself is unchanged,
+so the record of what was there before stays intact.
 
 - Sidecar contract: `docs/MOE.md`
 - Implementation: `src/core/moe.c`, `src/core/moe.h`
@@ -204,43 +207,101 @@ change.
 
 ## 4C: planner integration
 
-The planner gains one explicit term and one refusal rule:
+The planner counts the expert source explicitly:
 
 ```
-PSRAM working set = KV + expert cache arena + stream staging + model + other
+PSRAM working set = KV + sidecar mapping + hot-set arena + model + other
 ```
 
-- In RESIDENT mode the term is the sidecar file size, as today.
-- In STREAMED mode the term is the header, router, cache arena and any
-  read buffer, not the whole file.
-- The cache arena is requested from the same PSRAM pool as the KV caches. A
-  plan that fits only by overlapping them is refused, not accepted.
-- `requiredMemory()` and `loadModel()` answer the five questions in the brief:
-  how much PSRAM is free for experts, how much KV occupies, whether the
-  requested hot set fits, whether a reduced capacity would fit, and whether
-  inference can continue with the cache disabled.
+- In RESIDENT mode the term is the whole sidecar file size, as in v0.3.0.
+- In STREAMED mode the term is the header and router mapping
+  (`4096 + router_bytes`) plus `slots * expert_bytes`, not the whole file.
+- The arena is requested from the same PSRAM pool as the KV caches. A plan
+  that fits only by overlapping them is refused, not accepted.
+- A requested capacity below one expert block falls back to the whole-file
+  term, which is conservative rather than unsafe.
+
+`rt_plan_t` reports `kv_psram`, `kv_internal`, `moe_sidecar_psram`,
+`moe_cache_psram`, `moe_staging_psram` and `moe_cache_slots`, and
+`LlmRuntime::MemoryRequirements` mirrors them. `moe_staging_psram` is the one
+verified block kept under `DISABLED`, a subset of the arena rather than a
+second allocation.
+
+The five questions from the brief map to these fields and calls:
+
+| Question | Answer |
+|---|---|
+| How much PSRAM is free for experts? | `psramFree`, against the `psramLoad` the plan requests |
+| How much KV occupies? | `kvPsram` plus `kvInternal` |
+| Does the requested hot set fit? | `ok()`, or `psramLoad` against `psramFree` |
+| Would a reduced capacity fit? | re-plan with a smaller `Config::moeCacheBytes` |
+| Can inference continue with the cache disabled? | re-plan with `moePolicy = DISABLED`; the model stays dense until `bindMoe()` succeeds |
+
+`requiredMemory()` includes a declared sidecar, so one call answers the first
+three. `loadModel()` still plans only the dense model, because a sidecar that
+does not fit must leave the model usable; `bindMoe()`, `rebindMoe()` and
+`setMoeCache()` refresh the active plan afterwards. The resident and streamed
+rows are pinned by `make check-plan`, and the geometry the planner reads is
+pinned by `make check-manifest`.
 
 ## 4D: policy comparison
 
-Same model, prompts, top-k and backing storage for every arm:
+The comparison runs on the same model, prompt, top-k and sidecar for every
+arm. The sidecar is the published 4-expert file upgraded to version 3 by
+`tools/moe_upgrade_v3.py`, which copies the payload byte for byte, so the
+resident baseline and every streamed arm read identical weights. The sketch is
+`examples/moe_policy_bench`, the raw capture is
+`logs/hw/moe_policy_2026-11-29.log`, and every arm generates the same 24
+greedy tokens at top-k 2.
 
-| Arm | Source | Policy |
-|---|---|---|
-| 1 | RESIDENT | DISABLED (today's baseline) |
-| 2 | STREAMED | LRU |
-| 3 | STREAMED | ORDER_AWARE |
-| 4 | STREAMED | STATIC |
-| 5 | STREAMED | PREFETCH, once implemented |
+| Arm | Source | Policy | Slots | tok/s | Hit rate | Misses | Evictions | Bytes read | Read time |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| resident | RESIDENT | disabled | 0 | 122.18 | n/a | 0 | 0 | 0 | 0 |
+| stream_disabled | STREAMED | DISABLED | 1 | 1.86 | 10.3% | 260 | 259 | 45,385,600 | 13.04 s |
+| stream_lru_2 | STREAMED | LRU | 2 | 2.65 | 37.2% | 182 | 180 | 31,769,920 | 9.15 s |
+| stream_lru_4 | STREAMED | LRU | 4 | 121.81 | 98.6% | 4 | 0 | 698,240 | 0.20 s |
+| stream_order_2 | STREAMED | ORDER_AWARE | 2 | 2.76 | 39.3% | 176 | 174 | 30,722,560 | 8.86 s |
+| stream_static_3 | STREAMED | STATIC | 3 | 4.39 | 63.1% | 107 | 104 | 18,677,920 | 5.29 s |
 
-Record hit rate, misses, evictions, bytes fetched, fetch time, occupancy,
-peak occupancy, FFN time and end-to-end tok/s, plus exact output equality with
-the resident baseline. The existing trace record already carries `ek[]`,
-`gk[]`, `refills`, `retargets`, `bytes_copied`, `psram_bytes`, `copy_us`,
-`compute_us` and `ffn_us`, so the comparison needs no new instrumentation for
-the first four arms.
+Hit rate is `cacheHits / expertRequests` over 290 expert requests. The
+router's own top-1 rate is 0.307 in every arm, which shows the routing did not
+change. Every arm printed `MATCH` against the resident output and the frozen
+top-2 sequence (`checks=6 fails=0`).
 
-The earlier 16.6% FFN-time difference is a hypothesis to retest, not a result
-to assume. It came from a different model shape and access pattern.
+Findings:
+
+- The storage read is the cost. One 174,560 B expert block takes about 50 ms,
+  roughly 3.5 MB/s on this 1-bit 40 MHz SD setup. A policy only pays off when
+  it avoids those reads.
+- Four slots hold the whole 4-expert set, so `stream_lru_4` reads each block
+  once (4 misses, 0 evictions) and lands within 0.3% of the resident arm
+  (121.81 against 122.18 tok/s). That is the expected ceiling for this
+  sidecar.
+- Two slots cannot hold four experts, so the 2-slot arms thrash. Hit rates of
+  37% and 39% still cost 176 to 182 reads and 8.9 to 9.2 s of storage time.
+- ORDER_AWARE beats LRU slightly at two slots (39.3% against 37.2% hit rate,
+  2.76 against 2.65 tok/s) because it keeps the current and previous call's
+  experts. The margin is small and comes from one trace, so it is not a
+  general claim.
+- STATIC with three pinned slots reaches 63.1% and 4.39 tok/s. Pinning helps
+  only because the same experts recur; a workload that rotates experts would
+  do worse than LRU.
+- DISABLED keeps one verified block and re-reads it for almost every request,
+  so it is the slowest arm at 1.86 tok/s.
+
+The planner matches the runs. `psramLoad` equals a common base plus the
+sidecar term plus the arena term in every arm: 2,957,632 B resident,
+2,433,952 B for one slot, 2,608,512 B for two, 2,783,072 B for three and
+2,957,632 B for four. `psramFree` is the snapshot taken after the previous
+arm, so it drifts with fragmentation (6,119,028 B after `stream_lru_2` and
+5,595,348 B after `stream_order_2`, which have the same plan). The plan is
+deterministic; the free snapshot is not.
+
+The prefetch arm is not implemented, so the comparison covers resident plus
+the streamed arms that exist. A fetch is about 50 ms and a layer's FFN is
+about 1.6 ms, so overlapping a fetch with the previous layer's compute can
+hide only a small fraction of the read. The larger lever is capacity: four
+slots remove the reads entirely for this 4-expert sidecar.
 
 ## 4E: failure and lifecycle matrix
 
@@ -309,10 +370,22 @@ of internal SRAM and the optional 4,096-record trace grows by 147,456 bytes of
 PSRAM, from 327,680 to 475,136. The resident default and the hot path are
 unchanged.
 
-The planner is not yet streamed-aware. `rt_plan.c` still counts the whole
-sidecar file as resident, which overestimates PSRAM use in streamed mode and is
-therefore conservative rather than unsafe. The explicit cache term and the
-reduced-capacity answer belong to Stage 4C.
+The planner is streamed-aware as of Stage 4C. `rt_plan.c` counts the header and
+router mapping plus `slots * expert_bytes` for the hot set instead of the whole
+file, using the same capacity clamp as `cache_alloc()`. The plan separates
+`kv_psram`, `kv_internal`, `moe_sidecar_psram`, `moe_cache_psram`,
+`moe_staging_psram` and `moe_cache_slots`, so the caller can read how much KV
+occupies, how much the sidecar mapping and arena need, and whether the one
+block kept under `DISABLED` is in place. A requested capacity below one expert
+block falls back to the resident whole-file term, which is conservative rather
+than unsafe.
+
+`requiredMemory()` includes a sidecar when the model declares one. Passing a
+smaller `Config::moeCacheBytes`, or `moePolicy = DISABLED`, answers the
+reduced-capacity and cache-disabled questions by re-planning. `loadModel()`
+still plans only the dense model, because a sidecar that does not fit must
+leave the model usable; `bindMoe()` and `setMoeCache()` refresh the active plan
+after the source or arena changes.
 
 The host gate is `host/check_moe_cache.sh` (`make check-moe-cache`), 200 checks
 under ASan/UBSan. It compares resident and streamed logits bit for bit on
