@@ -118,7 +118,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [lifecycle_test, companion_probe, sd_install, model_switch_test]
+        example: [lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation]
     steps:
       - uses: actions/checkout@v4
 
