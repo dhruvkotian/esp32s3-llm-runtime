@@ -19,6 +19,22 @@
 
 #include "rt_core.h"
 #include "rt_manifest.h"
+#include "rt_plan.h"
+
+#include "core/bench_cfg.h"
+
+// The public status enum mirrors rt_plan_status_t. Keep the cast in
+// buildPlan() honest.
+static_assert((int)LlmRuntime::MemoryRequirements::SUPPORTED ==
+                  (int)RT_PLAN_SUPPORTED, "plan status drift");
+static_assert((int)LlmRuntime::MemoryRequirements::INSUFFICIENT_INTERNAL ==
+                  (int)RT_PLAN_INSUFFICIENT_INTERNAL, "plan status drift");
+static_assert((int)LlmRuntime::MemoryRequirements::INSUFFICIENT_PSRAM ==
+                  (int)RT_PLAN_INSUFFICIENT_PSRAM, "plan status drift");
+static_assert((int)LlmRuntime::MemoryRequirements::FRAGMENTATION_RISK ==
+                  (int)RT_PLAN_FRAGMENTATION_RISK, "plan status drift");
+static_assert((int)LlmRuntime::MemoryRequirements::INSUFFICIENT_SWITCH_MEMORY ==
+                  (int)RT_PLAN_INSUFFICIENT_SWITCH_MEMORY, "plan status drift");
 
 struct LlmRuntimeImpl {
   rt_core_t core;
@@ -30,6 +46,13 @@ struct LlmRuntimeImpl {
   bool sdMounted = false;
   sdmmc_card_t *card = nullptr;
   char modelPath[96] = {0};
+  // The plan the live model was loaded with. The switch check adds its
+  // working set back to the free bytes, because the runtime frees it before
+  // it commits a candidate. bindMoe() recomputes the plan so a bound sidecar
+  // is included.
+  bool haveActivePlan = false;
+  rt_plan_t activePlan;
+  LlmRuntime::ModelInfo activeInfo;
 };
 
 static const char *kModelCandidates[] = {
@@ -51,6 +74,11 @@ static const char *rtErrorString(int rc) {
     case RT_ERR_MANIFEST: return "bad or missing manifest";
     case RT_ERR_INTEGRITY: return "integrity check failed";
     case RT_ERR_NOTFOUND: return "no model with that id";
+    case RT_ERR_ROLLBACK: return "rollback failed";
+    case RT_ERR_PLAN_INTERNAL: return "insufficient internal SRAM";
+    case RT_ERR_PLAN_PSRAM: return "insufficient PSRAM";
+    case RT_ERR_PLAN_FRAGMENTED: return "no contiguous block";
+    case RT_ERR_PLAN_SWITCH: return "switch peak does not fit";
     default: return "unknown error";
   }
 }
@@ -85,6 +113,136 @@ static void clearError(LlmRuntimeImpl *impl) {
   }
   impl->lastError = RT_OK;
   impl->errBuf[0] = '\0';
+}
+
+const char *LlmRuntime::MemoryRequirements::statusName() const {
+  switch (status) {
+    case SUPPORTED: return "SUPPORTED";
+    case INSUFFICIENT_INTERNAL: return "INSUFFICIENT_INTERNAL";
+    case INSUFFICIENT_PSRAM: return "INSUFFICIENT_PSRAM";
+    case FRAGMENTATION_RISK: return "FRAGMENTATION_RISK";
+    case INSUFFICIENT_SWITCH_MEMORY: return "INSUFFICIENT_SWITCH_MEMORY";
+    default: return "UNKNOWN";
+  }
+}
+
+static int planErrorCode(const rt_plan_t &plan, const rt_mem_snapshot_t &snap) {
+  switch (plan.status) {
+    case RT_PLAN_SUPPORTED:
+      return RT_OK;
+    case RT_PLAN_INSUFFICIENT_INTERNAL:
+      return RT_ERR_PLAN_INTERNAL;
+    case RT_PLAN_INSUFFICIENT_PSRAM:
+      // Distinguish "there is no PSRAM" from "there is not enough".
+      return snap.psram.total ? RT_ERR_PLAN_PSRAM : RT_ERR_NO_PSRAM;
+    case RT_PLAN_FRAGMENTATION_RISK:
+      return RT_ERR_PLAN_FRAGMENTED;
+    case RT_PLAN_INSUFFICIENT_SWITCH_MEMORY:
+      return RT_ERR_PLAN_SWITCH;
+    default:
+      return RT_ERR_NO_MEMORY;
+  }
+}
+
+// Build the plan for `mi` against the live heap. `useActive` adds the model
+// that is already loaded, because a switch has to hold both. The function is
+// pure: rt_plan_compute() allocates nothing and touches no file.
+static int buildPlan(const LlmRuntimeImpl *impl, const LlmRuntime::ModelInfo &mi,
+                     const LlmRuntime::Config &cfg, uint32_t moeBytes,
+                     bool useActive, rt_plan_t *plan,
+                     LlmRuntime::MemoryRequirements *out) {
+  rt_plan_model_t m;
+  memset(&m, 0, sizeof(m));
+  m.dim = mi.dim;
+  m.hidden = mi.hidden;
+  m.layers = mi.layers;
+  m.heads = mi.heads;
+  m.kv_heads = mi.kvHeads;
+  m.vocab = mi.vocab;
+  m.seq = mi.seq;
+  m.ctx = mi.ctx;
+  m.container_bytes = mi.bytes;
+  m.tok_bytes = mi.tokBytes;
+  m.weights_bytes = mi.weightsBytes;
+  m.norm_bytes = mi.normBytes;
+  m.max_token_length = mi.maxTokenLength;
+  if (moeBytes > 0) {
+    m.moe = true;
+    m.moe_bytes = moeBytes;
+    m.moe_experts = mi.moeExperts;
+    m.moe_layers = 0;
+  }
+
+  rt_mem_snapshot_t snap;
+  if (rt_mem_snapshot(&snap) != 0) {
+    memset(&snap, 0, sizeof(snap));
+  }
+
+  rt_plan_config_t c;
+  memset(&c, 0, sizeof(c));
+  c.kv_int8 = KV_INT8 != 0;
+  c.dual_core = DUAL_CORE != 0;
+  c.dma_prefetch = DMA_PREFETCH != 0;
+  c.hot_pos = HOT_POS;
+  c.worker_stack = 4096;  // llm.c starts the attention worker with 4096 B
+  c.alloc_align = 4;
+  c.alloc_header = 0;
+  c.mem = snap;
+  c.stack_floor = cfg.stackFloor;
+  c.reserve_internal = cfg.reserveInternal;
+  c.reserve_psram = cfg.reservePsram;
+  // rt_core_load() drops the old working set before it commits the candidate
+  // and keeps the old blob for rollback. The planner models that path.
+  c.require_both_resident = false;
+  if (useActive && impl && impl->haveActivePlan) {
+    c.active.loaded = true;
+    c.active.working_internal = impl->activePlan.working_internal;
+    c.active.working_psram = impl->activePlan.working_psram;
+    c.active.blob_bytes = impl->activeInfo.bytes;
+  }
+
+  if (rt_plan_compute(&m, &c, plan, nullptr, 0) != 0) {
+    return -1;
+  }
+
+  if (out) {
+    memset(out, 0, sizeof(*out));
+    out->status = (LlmRuntime::MemoryRequirements::Status)plan->status;
+    out->error = planErrorCode(*plan, snap);
+    out->internalLoad = plan->phase_internal[RT_PHASE_I_LOAD];
+    out->psramLoad = plan->phase_psram[RT_PHASE_I_LOAD];
+    out->internalDecode = plan->phase_internal[RT_PHASE_I_DECODE];
+    out->psramDecode = plan->phase_psram[RT_PHASE_I_DECODE];
+    out->switchInternal = plan->switch_internal;
+    out->switchPsram = plan->switch_psram;
+    out->largestInternal = plan->largest_internal;
+    out->largestPsram = plan->largest_psram;
+    out->internalFree = snap.internal.free;
+    out->psramFree = snap.psram.free;
+    out->stackHeadroom = plan->stack_headroom;
+    out->stackFloor = plan->stack_floor;
+    out->stackOk = plan->stack_ok;
+    snprintf(out->failedItem, sizeof(out->failedItem), "%s",
+             plan->failed_name ? plan->failed_name : "");
+  }
+  return 0;
+}
+
+static void setPlanError(LlmRuntimeImpl *impl,
+                         const LlmRuntime::MemoryRequirements &r) {
+  if (!impl) {
+    return;
+  }
+  impl->lastError = r.error;
+  snprintf(impl->errBuf, sizeof(impl->errBuf),
+           "memory plan: %s at %s; needs int=%u psram=%u, free int=%u "
+           "psram=%u (%d)",
+           r.statusName(), r.failedItem[0] ? r.failedItem : "unknown",
+           (unsigned)r.internalLoad, (unsigned)r.psramLoad,
+           (unsigned)r.internalFree, (unsigned)r.psramFree, r.error);
+  if (impl->cfg.verbose) {
+    Serial.printf("[LlmRuntime] %s\n", impl->errBuf);
+  }
 }
 
 static void refreshMem(LlmRuntimeImpl *impl) {
@@ -226,6 +384,18 @@ bool LlmRuntime::begin(const Config &cfg) {
   return true;
 }
 
+LlmRuntime::MemoryRequirements LlmRuntime::requiredMemory(
+    const ModelInfo &model, const RuntimeConfig &config) const {
+  MemoryRequirements r;
+  rt_plan_t plan;
+  if (buildPlan(impl_, model, config, 0, impl_ != nullptr, &plan, &r) != 0) {
+    r.status = MemoryRequirements::INSUFFICIENT_INTERNAL;
+    r.error = RT_ERR_ARG;
+    snprintf(r.failedItem, sizeof(r.failedItem), "%s", "invalid model geometry");
+  }
+  return r;
+}
+
 bool LlmRuntime::loadModel(const char *path) {
   if (!impl_) {
     return false;
@@ -240,6 +410,38 @@ bool LlmRuntime::loadModel(const char *path) {
     return false;
   }
 
+  // Inspect first. It reads the header, tokenizer and manifest and frees its
+  // scratch, so a bad or unsupported model is refused before the working set
+  // is allocated and before the live model is touched.
+  ModelInfo mi;
+  if (!inspectModel(p, &mi, false)) {
+    return false;
+  }
+  if (!mi.supported) {
+    impl_->lastError = RT_ERR_UNSUPPORTED;
+    snprintf(impl_->errBuf, sizeof(impl_->errBuf),
+             "unsupported shape: %s (%d)",
+             mi.unsupportedReason[0] ? mi.unsupportedReason : "outside envelope",
+             RT_ERR_UNSUPPORTED);
+    if (impl_->cfg.verbose) {
+      Serial.printf("[LlmRuntime] %s\n", impl_->errBuf);
+    }
+    return false;
+  }
+
+  // Pre-allocation memory plan. A refusal here leaves the running model
+  // exactly as it was; nothing has been staged or freed.
+  rt_plan_t plan;
+  MemoryRequirements req;
+  if (buildPlan(impl_, mi, impl_->cfg, 0, true, &plan, &req) != 0) {
+    setError(impl_, RT_ERR_ARG, "loadModel: invalid geometry");
+    return false;
+  }
+  if (!req.ok()) {
+    setPlanError(impl_, req);
+    return false;
+  }
+
   int64_t t0 = esp_timer_get_time();
   int rc = rt_core_load(&impl_->core, p);
   impl_->stats.loadUs = (uint32_t)(esp_timer_get_time() - t0);
@@ -249,10 +451,16 @@ bool LlmRuntime::loadModel(const char *path) {
     impl_->state = impl_->core.model_loaded
                        ? (impl_->core.moe_bound ? MOE : MODEL)
                        : READY;
+    if (!impl_->core.model_loaded) {
+      impl_->haveActivePlan = false;
+    }
     setError(impl_, rc, "model");
     return false;
   }
 
+  impl_->activePlan = plan;
+  impl_->activeInfo = mi;
+  impl_->haveActivePlan = true;
   impl_->state = MODEL;
   clearError(impl_);
   if (rt_core_set_worker_core(&impl_->core, impl_->cfg.workerCore) != RT_OK) {
@@ -408,6 +616,23 @@ bool LlmRuntime::bindMoe(const char *path) {
     return false;
   }
   rt_core_reset_cache(&impl_->core);
+
+  // The sidecar is now part of the resident set. Recompute the active plan
+  // without treating the model itself as a switch, so a later candidate sees
+  // the sidecar's bytes in the peak.
+  if (impl_->haveActivePlan) {
+    struct stat sb;
+    uint32_t moeBytes = 0;
+    if (stat(p, &sb) == 0 && sb.st_size > 0) {
+      moeBytes = (uint32_t)sb.st_size;
+    }
+    rt_plan_t withMoe;
+    MemoryRequirements r;
+    if (buildPlan(impl_, impl_->activeInfo, impl_->cfg, moeBytes, false,
+                  &withMoe, &r) == 0) {
+      impl_->activePlan = withMoe;
+    }
+  }
 
   impl_->state = MOE;
   clearError(impl_);
@@ -659,6 +884,7 @@ void LlmRuntime::end() {
   impl_->state = UNINIT;
   impl_->stats = Stats();
   impl_->modelPath[0] = '\0';
+  impl_->haveActivePlan = false;
   clearError(impl_);
   refreshMem(impl_);
 }

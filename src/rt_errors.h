@@ -30,4 +30,12 @@ enum {
     // A failed switch could not restore the previous model. The context is
     // empty; this is the only outcome that loses the running model.
     RT_ERR_ROLLBACK = -111,
+
+    // Pre-allocation memory plan refusals. The working set was not allocated
+    // and any previously loaded model is still usable. The message names the
+    // largest allocation that did not fit.
+    RT_ERR_PLAN_INTERNAL = -112,   // internal SRAM cannot hold the model
+    RT_ERR_PLAN_PSRAM = -113,      // PSRAM cannot hold the model
+    RT_ERR_PLAN_FRAGMENTED = -114, // total free is enough, no block is
+    RT_ERR_PLAN_SWITCH = -115,     // the switch peak does not fit
 };

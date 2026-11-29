@@ -130,7 +130,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation, mem_bench]
+        example: [lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation, mem_bench, mem_plan]
     steps:
       - uses: actions/checkout@v4
 

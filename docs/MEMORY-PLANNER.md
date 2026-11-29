@@ -27,6 +27,37 @@ if (rc == 0 && plan.status == RT_PLAN_SUPPORTED) {
 `items` is optional. Pass `NULL, 0` when only the totals are needed; the
 verdict and the per-phase totals are identical.
 
+## Runtime API
+
+`LlmRuntime` exposes the same plan without the engine headers:
+
+```cpp
+LlmRuntime::ModelInfo model;
+rt.findModel("/sdcard/models", "stories260k-q8", &model);
+
+LlmRuntime::MemoryRequirements r = rt.requiredMemory(model, cfg);
+if (!r.ok()) {
+    Serial.println(r.statusName());   // INSUFFICIENT_INTERNAL, ...
+    Serial.println(r.failedItem);     // "int8 weights slab"
+}
+```
+
+`requiredMemory()` takes the live `rt_mem_snapshot()` and, when a model is
+loaded, the active model's working set, so the same call answers both "can this
+load?" and "can this switch?". It allocates nothing. `loadModel()` runs the
+check after inspection and before `rt_core_load()`, so a refusal leaves the
+running model exactly as it was and returns `RT_ERR_PLAN_INTERNAL`,
+`RT_ERR_PLAN_PSRAM`, `RT_ERR_PLAN_FRAGMENTED` or `RT_ERR_PLAN_SWITCH`.
+
+The error message names the largest allocation that did not fit and the tier's
+free bytes. A missing PSRAM part is `RT_ERR_NO_PSRAM`, not a capacity error.
+
+`Config::stackFloor` is the minimum calling-task headroom the caller accepts.
+The default is the 2,236 B measured in the Stage 1 stress run. The plan reports
+`stackHeadroom`, `stackFloor` and `stackOk` separately from the heap verdict,
+because the high-water mark is a lifetime minimum and a deep earlier phase does
+not mean the load itself is unsafe.
+
 ## What it computes
 
 The plan is built from the same expressions the runtime uses, in the order the
@@ -143,16 +174,17 @@ because the old working set is still live.
 
 ## Statuses
 
-| Status | Meaning |
-|---|---|
-| `SUPPORTED` | every phase fits, including the largest contiguous request |
-| `INSUFFICIENT_INTERNAL` | internal SRAM cannot supply the resident set |
-| `INSUFFICIENT_PSRAM` | PSRAM cannot supply the resident set, or is absent |
-| `FRAGMENTATION_RISK` | total free bytes suffice but no single block is large enough |
-| `INSUFFICIENT_SWITCH_MEMORY` | the switch peak does not fit next to the active model |
+| Status | Meaning | Runtime error |
+|---|---|---|
+| `SUPPORTED` | every phase fits, including the largest contiguous request | `RT_OK` |
+| `INSUFFICIENT_INTERNAL` | internal SRAM cannot supply the resident set | `RT_ERR_PLAN_INTERNAL` |
+| `INSUFFICIENT_PSRAM` | PSRAM cannot supply the resident set | `RT_ERR_PLAN_PSRAM`, or `RT_ERR_NO_PSRAM` when the part is absent |
+| `FRAGMENTATION_RISK` | total free bytes suffice but no single block is large enough | `RT_ERR_PLAN_FRAGMENTED` |
+| `INSUFFICIENT_SWITCH_MEMORY` | the switch peak does not fit next to the active model | `RT_ERR_PLAN_SWITCH` |
 
 `failed_item` points at the largest item in the tier that failed, so a caller
-can name the allocation that did not fit.
+can name the allocation that did not fit. `rt_plan_t.failed_name` carries the
+name even when the caller passed no item array.
 
 ## Agreement with the Stage 1 capture
 
@@ -203,6 +235,34 @@ the headroom it was given and keeps `stack_ok` separate from the heap verdict.
 Stage 6 should repeat the stress run with the inspect-first order and set the
 floor from that.
 
+## Board acceptance test
+
+`examples/mem_plan/` checks the parts that only the board can show. The
+capture is `logs/hw/mem_plan_2026-11-29.log` (3,064 bytes, SHA-256
+`56fbb0dd5e2b45956d710ae2073933bbe1ce6c1530ce0f2a962e0fbe7a392128`), 19
+checks, 0 failures:
+
+- `requiredMemory()` leaves both heaps byte-for-byte unchanged;
+- an oversized internal model returns `INSUFFICIENT_INTERNAL`, names `hot k
+  window`, and allocates nothing;
+- a long-context model returns `INSUFFICIENT_PSRAM` with `RT_ERR_PLAN_PSRAM`,
+  names `kv fp32 keys`, and allocates nothing;
+- the switch plan reports a peak larger than either model alone, and both
+  switches load;
+- 50 inspections return the same free counts;
+- a malformed manifest is refused with `RT_ERR_MANIFEST` before allocation,
+  and the active model still generates.
+
+The no-PSRAM status is covered by the host gate, because the board has an 8 MB
+OPI part. The largest-block refusal is also a host case: it needs a heap the
+sketch cannot create without changing the board.
+
+The existing switch regression also runs with the preflight in place:
+`logs/hw/model_switch_plan_2026-11-29.log` (1,248 bytes, SHA-256
+`76902df24a0ee253753c08701fef80aa0a846637641f36a09e70571ee010e765`), 23
+checks, 0 failures, including the truncated and missing candidate cases that
+prove a refused load leaves the active model usable.
+
 ## Edge cases in the host gate
 
 `host/plan_probe.c` covers:
@@ -214,7 +274,10 @@ floor from that.
 - a board with no PSRAM at all;
 - a fragmented internal heap that fails on the largest block, not the total;
 - an A to B switch that reports both working sets and both blobs;
+- a switch back whose candidate is larger than the free bytes alone, which the
+  destructive path must accept because the old working set is freed first;
 - a non-destructive switch that does not fit;
+- a failed switch naming the allocation even with no item array;
 - an invalid geometry that returns an error;
 - a short item array and a `NULL` item array that change no total;
 - the inspect phase using the largest transient, not the sum.

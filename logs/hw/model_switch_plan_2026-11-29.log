@@ -1,0 +1,26 @@
+d model integrity
+PASS  second model is not the reference
+PASS  load reference by id
+PASS  reference generates
+A ids: 378,432,383,286,261,376,298,315  text=" time, there was a little gir"
+PASS  reference ids match the published sequence
+MEM after_load_A internal_free=54804 internal_largest=31732 psram_free=5742820 psram_largest=5636084
+PASS  load second model by id
+PASS  second model generates
+B ids: 410,459,423,423,412,300,419,261  text=" Emma has a"
+PASS  second model ids match the host sequence
+PASS  second model is distinct from the reference
+STATS load=84190 us ttft=20751 us gen=13827 us tokens=8 578.58 tok/s
+MEM after_load_B internal_free=174824 internal_largest=131060 psram_free=7877916 psram_largest=5505012
+PASS  switch back to the reference
+PASS  reference generates after switch back
+PASS  switch back reproduces the reference ids
+PASS  make a truncated candidate
+size mismatch header=147456 actual=8192 payload=143360
+PASS  truncated candidate is rejected
+PASS  failed switch leaves the model usable
+PASS  missing candidate is rejected
+PASS  failed load leaves the model usable
+MEM after_failures internal_free=54192 internal_largest=31732 psram_free=5742820 psram_largest=5636084
+SWITCH checks=23 fails=0 pass=1
+SWITCH_DONE

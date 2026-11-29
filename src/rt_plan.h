@@ -134,6 +134,7 @@ typedef struct {
 typedef struct {
     rt_plan_status_t status;
     int              failed_item;    // index into items, -1 when supported
+    const char      *failed_name;    // name of failed_item, NULL when supported
 
     // Resident totals per phase, in bytes. `phase_*[i]` corresponds to
     // phase bit i in rt_plan_phase_t.

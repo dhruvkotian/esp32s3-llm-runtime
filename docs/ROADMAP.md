@@ -244,12 +244,12 @@ from different boards or power configurations are not comparable.
 - [x] `docs/MEMORY-BENCHMARKS.md` records internal SRAM, PSRAM, SD and flash
       measurements with median, p95 and worst latency, and the raw capture is
       committed.
-- [ ] The planner accounts for allocator alignment and metadata, stack and DMA
+- [x] The planner accounts for allocator alignment and metadata, stack and DMA
       reservations, KV cache growth, expert staging, fragmentation, and a
       safety reserve.
-- [ ] `requiredMemory()` is available before load and matches observed peak
+- [x] `requiredMemory()` is available before load and matches observed peak
       within a documented tolerance.
-- [ ] A model that cannot fit is refused before working-set allocation, with an
+- [x] A model that cannot fit is refused before working-set allocation, with an
       error that names the failing requirement.
 - [ ] KV management supports reset, context capping and prefix reuse.
 - [ ] Prefix reuse requires matching token ids, model identity, tokenizer,

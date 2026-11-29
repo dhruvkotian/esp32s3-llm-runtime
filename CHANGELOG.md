@@ -34,6 +34,15 @@ All notable changes to this project are documented here. The format follows
   stories260k load is planned within 2.4% of the measured heap delta, KV is
   exact, and the switch peak is a documented upper bound 12 to 14% above the
   low-water mark. The capture is `logs/hw/mem_bench_plan_2026-11-29.log`.
+- `LlmRuntime::requiredMemory()` (`docs/MEMORY-PLANNER.md`) returns the plan
+  before anything is allocated: per-phase internal and PSRAM totals, the
+  largest contiguous request, the switch peak and the stack headroom. It uses
+  the live heap snapshot and the active model, so the same call answers both a
+  first load and a switch. `loadModel()` runs the same check after inspection
+  and before `rt_core_load()`, and refuses with `RT_ERR_PLAN_INTERNAL`,
+  `RT_ERR_PLAN_PSRAM`, `RT_ERR_PLAN_FRAGMENTED` or `RT_ERR_PLAN_SWITCH` while
+  the running model stays usable. `examples/mem_plan/` is the board acceptance
+  test: 19 checks, 0 failures, `logs/hw/mem_plan_2026-11-29.log`.
 
 ## [0.3.0] - 2026-11-29
 

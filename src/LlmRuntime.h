@@ -48,7 +48,48 @@ class LlmRuntime {
     int sdClk = 39;
     int sdD0 = 40;
     int sdFreqKhz = 40000;  // SDMMC_FREQ_HIGHSPEED
+    // Memory plan inputs. `stackFloor` is the minimum free stack the calling
+    // task must keep; the default is the 2,236 B measured in the Stage 1
+    // stress run. Override it only from a repeated measurement on your board.
+    uint32_t stackFloor = 2236;
+    uint32_t reserveInternal = 0;  // optional headroom after the load
+    uint32_t reservePsram = 0;
   };
+
+  // The v0.4.0 memory plan, computed before any working-set allocation. The
+  // planner models the runtime's own allocation list, so the figures are not
+  // tensor sums: they include the retained blob, the fp32 and int8 KV caches,
+  // the worker stack, alignment and the sidecar.
+  struct MemoryRequirements {
+    enum Status {
+      SUPPORTED = 0,
+      INSUFFICIENT_INTERNAL,
+      INSUFFICIENT_PSRAM,
+      FRAGMENTATION_RISK,
+      INSUFFICIENT_SWITCH_MEMORY,
+    };
+    Status status = SUPPORTED;
+    int error = RT_OK;  // matching RT_ERR_* code
+    bool ok() const { return status == SUPPORTED; }
+    const char *statusName() const;
+
+    // Bytes each phase needs, split by tier.
+    uint32_t internalLoad = 0, psramLoad = 0;
+    uint32_t internalDecode = 0, psramDecode = 0;
+    // The conservative switch peak: both working sets and both blobs.
+    uint32_t switchInternal = 0, switchPsram = 0;
+    // Largest single allocation each tier has to place.
+    uint32_t largestInternal = 0, largestPsram = 0;
+    // The snapshot the plan was compared with.
+    uint32_t internalFree = 0, psramFree = 0;
+    // Stack is reported separately from the heap and never added to it.
+    uint32_t stackHeadroom = 0, stackFloor = 0;
+    bool stackOk = true;
+    // The largest allocation that did not fit, or empty when supported.
+    char failedItem[40] = {0};
+  };
+
+  using RuntimeConfig = Config;
 
   struct Stats {
     uint32_t loadUs = 0;
@@ -145,6 +186,13 @@ class LlmRuntime {
   // and hashes the whole container (and sidecar); leave it false on the boot
   // path. The current model is untouched on every path.
   bool inspectModel(const char *path, ModelInfo *out, bool verifyHash = false);
+
+  // Compute the memory plan for `model` against the live heap snapshot and,
+  // when a model is loaded, the switch peak next to it. Pure measurement: it
+  // allocates nothing and changes nothing. `loadModel()` runs the same check
+  // before it allocates and refuses with RT_ERR_PLAN_* on a failure.
+  MemoryRequirements requiredMemory(const ModelInfo &model,
+                                    const RuntimeConfig &config) const;
 
   // Find a manifest id under `dir` and inspect the matching model.
   bool findModel(const char *dir, const char *id, ModelInfo *out);

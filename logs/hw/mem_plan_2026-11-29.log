@@ -1,0 +1,46 @@
+[LlmRuntime] SD mounted in 60418 us
+Name: SK32G
+Type: SDHC
+Speed: 40.00 MHz (limit: 40.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+[LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
+[LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=337364 largest=278516
+PLAN stories260k status=SUPPORTED err=0 int_load=285476 psram_load=1360640 switch_i=0 switch_p=0 largest_i=58480 largest_p=327680 free_i=337256 free_p=8355008 stack=1004/2236 stack_ok=0 failed=-
+PLAN synthetic48 status=SUPPORTED err=0 int_load=169284 psram_load=460480 switch_i=0 switch_p=0 largest_i=135168 largest_p=147456 free_i=337256 free_p=8355008 stack=1004/2236 stack_ok=0 failed=-
+PASS  first-load plans are supported
+PASS  requiredMemory allocates nothing
+PASS  plan reports a largest internal block
+PASS  plan keeps stack separate
+PLAN big internal status=INSUFFICIENT_INTERNAL err=-112 int_load=4278676 psram_load=715528192 switch_i=0 switch_p=0 largest_i=2097152 largest_p=134742016 free_i=337256 free_p=8355008 stack=1004/2236 stack_ok=0 failed=hot k window
+PASS  oversized internal is refused
+PASS  oversized internal names the failing allocation
+PASS  refused plan allocates nothing
+PLAN big psram status=INSUFFICIENT_PSRAM err=-113 int_load=282036 psram_load=16923760 switch_i=0 switch_p=0 largest_i=58480 largest_p=5242880 free_i=337256 free_p=8355008 stack=1004/2236 stack_ok=0 failed=kv fp32 keys
+PASS  insufficient PSRAM is refused
+PASS  insufficient PSRAM has its own error
+PASS  refused PSRAM plan allocates nothing
+[LlmRuntime] loaded /sdcard/models/default.m8 in 243013 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=6960744 largest=6946804, internal free=56068 largest=31732
+PASS  model A loads after a supported plan
+PLAN switch A to B status=SUPPORTED err=0 int_load=39108 psram_load=590656 switch_i=324584 switch_p=1951296 largest_i=6740 largest_p=147456 free_i=56068 free_p=6960744 stack=1004/2236 stack_ok=0 failed=-
+PASS  switch plan is supported
+PASS  switch peak is larger than the candidate alone
+[LlmRuntime] loaded /sdcard/models/synthetic48-q8.m8 in 81039 us: dim=48 hidden=128 layers=4 heads=4 kv=2 vocab=512 ctx=256
+[LlmRuntime] psram free=7877916 largest=6684660, internal free=177408 largest=135156
+PASS  model B loads after a supported switch plan
+[LlmRuntime] loaded /sdcard/models/default.m8 in 240435 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=6960744 largest=6946804, internal free=56068 largest=31732
+PASS  model A loads again
+INSPECT free_before int=56068 psram=6960744 free_after int=56068 psram=6960744
+PASS  50 inspections do not leak
+manifest syntax error near offset 22
+[LlmRuntime] inspect: bad or missing manifest (-108)
+BADMANIFEST loaded=0 err=-108 msg=inspect: bad or missing manifest (-108)
+PASS  malformed manifest is refused
+PASS  malformed manifest allocates nothing
+PASS  active model still generates after a refused load
+MEM_PLAN checks=19 fails=0
+MEM_PLAN pass=1
+MEM_PLAN_DONE

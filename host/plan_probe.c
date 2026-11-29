@@ -319,6 +319,8 @@ static void test_failures(void)
     check(p.status == RT_PLAN_FRAGMENTATION_RISK,
           "small largest block reports FRAGMENTATION_RISK");
     check(p.failed_item >= 0, "fragmentation names the item that did not fit");
+    check(p.failed_name != NULL && p.failed_name[0] != '\0',
+          "fragmentation names the allocation even without an item array");
 
     rt_plan_model_t bad = stories260k();
     bad.dim = 0;

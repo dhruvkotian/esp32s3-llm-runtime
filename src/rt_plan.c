@@ -50,6 +50,8 @@ typedef struct {
     uint32_t                largest_ps;
     int                     largest_int_idx;
     int                     largest_ps_idx;
+    const char             *largest_int_name;
+    const char             *largest_ps_name;
     const rt_mem_snapshot_t *mem;
 } pc_t;
 
@@ -111,9 +113,11 @@ static void add(pc_t *p, const char *name, uint32_t phases,
         if (tier == RT_TIER_INTERNAL && actual > p->largest_int) {
             p->largest_int = actual;
             p->largest_int_idx = idx;
+            p->largest_int_name = name;
         } else if (tier == RT_TIER_PSRAM && actual > p->largest_ps) {
             p->largest_ps = actual;
             p->largest_ps_idx = idx;
+            p->largest_ps_name = name;
         }
     }
 }
@@ -418,8 +422,10 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
     if (cfg->active.loaded) {
         uint32_t saved_int = p.largest_int;
         int saved_int_idx = p.largest_int_idx;
+        const char *saved_int_name = p.largest_int_name;
         uint32_t saved_ps = p.largest_ps;
         int saved_ps_idx = p.largest_ps_idx;
+        const char *saved_ps_name = p.largest_ps_name;
         add(&p, "switch previous internal", RT_PHASE_SWITCH, RT_TIER_INTERNAL,
             cfg->active.working_internal, 0, true, false);
         add(&p, "switch previous psram", RT_PHASE_SWITCH, RT_TIER_PSRAM,
@@ -428,8 +434,10 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
             cfg->active.blob_bytes, 0, true, false);
         p.largest_int = saved_int;
         p.largest_int_idx = saved_int_idx;
+        p.largest_int_name = saved_int_name;
         p.largest_ps = saved_ps;
         p.largest_ps_idx = saved_ps_idx;
+        p.largest_ps_name = saved_ps_name;
     }
 
     // ---- optional caller reserve ------------------------------------------
@@ -507,10 +515,22 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
                               model->container_bytes;
             over = peak_i > cap_i || peak_p > cap_p;
         }
-        out->status = over ? RT_PLAN_INSUFFICIENT_SWITCH_MEMORY
-                           : RT_PLAN_SUPPORTED;
+        if (over) {
+            out->status = RT_PLAN_INSUFFICIENT_SWITCH_MEMORY;
+            out->failed_item = out->switch_internal > cap_i
+                                   ? p.largest_int_idx
+                                   : p.largest_ps_idx;
+        } else {
+            out->status = RT_PLAN_SUPPORTED;
+        }
     } else {
         out->status = RT_PLAN_SUPPORTED;
+    }
+
+    if (out->failed_item >= 0) {
+        out->failed_name = out->failed_item == p.largest_int_idx
+                               ? p.largest_int_name
+                               : p.largest_ps_name;
     }
 
     // `state_ps` is captured so the model stays symmetric if a later phase
