@@ -6,16 +6,14 @@ A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
-Status: **v0.2.0: model contract.** A model is now a manifest plus a
-container, and it can be inspected, selected by id, integrity-checked and
-loaded without rebuilding the firmware. Loading is atomic and rollback-safe:
-a failed model load leaves the previous model generating its expected tokens.
-A failed sidecar bind leaves the new dense model usable. The release ships a
-second, genuinely trained redistributable checkpoint with
-a different geometry, and fuzzes the manifest and `.m8` parsers under
-AddressSanitizer and UndefinedBehaviorSanitizer. The v0.1.0 reference ids and
-throughput are unchanged. See [`CHANGELOG.md`](CHANGELOG.md) and
-[`docs/MODEL2.md`](docs/MODEL2.md).
+Status: **v0.3.0: execution generalisation.** The runtime now states and
+enforces the model envelope it supports, instead of assuming one shape, while
+keeping the 64-dimensional fast path and the SIMD kernels behind explicit
+guards. MoE routing supports top-k from 1 to the expert count, a per-layer
+mask, deterministic tie-breaking and expert-cache statistics. A layer that is
+turned dense again reads the `.m8` FFN, not the last staged expert. The v0.1.0
+reference ids and the published throughput are unchanged. See
+[`CHANGELOG.md`](CHANGELOG.md) and [`docs/ENVELOPE.md`](docs/ENVELOPE.md).
 
 Every measured configuration is recorded in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
@@ -77,6 +75,7 @@ provenance record (`provenance/`), not a dependency.
 | `tools/sd_install.py`, `examples/sd_install/` | serial-to-SD installer |
 | `docs/MANIFEST.md` | the manifest contract |
 | `docs/ENVELOPE.md` | the supported shape envelope and kernel guards |
+| `docs/MOE.md` | the MoE sidecar, routing, masks and cache statistics |
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |
 | `examples/companion_probe/` | hardware regression: load, top-1, top-2, ids |
