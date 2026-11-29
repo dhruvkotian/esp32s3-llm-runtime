@@ -252,22 +252,27 @@ same rule keeps the published behaviour.
 
 `logs/runtime_phase2a_affinity_5.log` measures top-1 and top-2 in the same
 boot and then sweeps the affinity policy. `loopTask` is on core 1, so `auto`
-resolves to core 0.
+resolves to core 0. The definitive figures are:
 
-| Arm | topK | Worker core | tok/s |
-|---|---|---:|---:|
-| `t1A` | 1 | 0 (`auto`) | 211.25 |
-| `t2A` | 2 | 0 (`auto`) | 123.02 |
-| `auto` | 1 | 0 | 211.12 |
-| pinned 0 | 1 | 0 | 211.01 |
-| pinned 1 | 1 | 1 | 194.94 |
+| Configuration | tok/s |
+|---|---:|
+| INT8 top-1, automatic affinity | 211.12 |
+| INT8 top-1, measured best (`t1A`) | 211.25 |
+| INT8 top-2 | 123.02 |
+| INT8 top-1, pinned to the caller's core | 194.94 |
+
+Raw arms: `t1A` (top-1, 211.25), `t2A` (top-2, 123.02), `auto` (211.12),
+pinned 0 (211.01), pinned 1 (194.94). `211.12` and `211.25` are the same
+placement; the difference is run-to-run noise. `123.02` is top-2, never
+top-1.
 
 The default (opposite the caller) is the fastest of the three; pinning the
 worker onto the caller's core costs about 8% because the two halves
 time-slice. That is why the default stays opposite-caller and why
-`LLM_WORKER_SAME` is a testing tool, not a tuning knob. Placement under a real
-application load (camera, audio, SD reads) is still unmeasured, so the default
-is tested, not universal.
+`LLM_WORKER_SAME` is a testing tool, not a tuning knob. This is measured on
+the current configuration only; it is not guaranteed optimal for every
+ESP32-S3 application, and placement under a real application load (camera,
+audio, SD reads) is still unmeasured.
 
 `logs/runtime_phase2c_lifecycle.log` exercises the Layer 2 lifecycle: repeated
 `begin`, a missing and a corrupt model, a failed `bindMoe`, top-1 and top-2,

@@ -46,18 +46,24 @@ the same arithmetic and the same frozen ids as the research firmware.
 
 ### Measurements
 
-ESP32-S3, stories260K + MOE1 sidecar, INT8 weights and KV, context 512, worker
-on the core opposite the caller:
+ESP32-S3, stories260K + MOE1 sidecar, INT8 weights and KV, context 512. These
+are the definitive figures:
 
-| Mode | tok/s |
+| Configuration | Throughput |
 |---|---:|
-| top-1 | 211.25 |
-| top-2 | 123.02 |
-| top-1, worker pinned to the caller's core | 194.94 |
+| INT8 top-1, automatic affinity (`LLM_WORKER_AUTO`) | 211.12 tok/s |
+| INT8 top-1, measured best (the `t1A` arm) | 211.25 tok/s |
+| INT8 top-2 | 123.02 tok/s |
+| INT8 top-1, worker pinned to the caller's core | 194.94 tok/s |
 
-Earlier notes quoted 123 tok/s as top-1. That figure was the trailing `stats:`
-line of a probe whose last generation was the top-2 arm; the release records
-top-1 and top-2 separately.
+`211.12` and `211.25` are the same placement (worker on core 0, caller on
+core 1); the difference is run-to-run noise. `123.02` is **top-2**, never
+top-1. Earlier notes quoted 123 tok/s as top-1 because the probe's trailing
+`stats:` line described its last generation, which was the top-2 arm.
+
+The opposite-core default is measured on this configuration. It is not
+guaranteed optimal for every ESP32-S3 application, so benchmark under your own
+load before assuming it.
 
 ### Known limitations
 

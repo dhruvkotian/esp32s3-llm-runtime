@@ -4,6 +4,25 @@ Every performance number in this repository belongs to exactly one row here.
 A tok/s figure without its board, model, backend and configuration is not
 comparable to anything, so do not lift one out of this table.
 
+## Definitive figures (v0.1.0)
+
+Quote these four numbers. All come from `logs/runtime_phase2a_affinity_5.log`
+on the board in D5.
+
+| Configuration | Throughput |
+|---|---:|
+| INT8 top-1, automatic affinity (`LLM_WORKER_AUTO`) | 211.12 tok/s |
+| INT8 top-1, measured best (the `t1A` arm) | 211.25 tok/s |
+| INT8 top-2 | 123.02 tok/s |
+| INT8 top-1, worker pinned to the caller's core | 194.94 tok/s |
+
+`211.12` and `211.25` are the same placement (worker on core 0, caller on
+core 1); the difference is run-to-run noise, not a configuration change.
+`123.02` is **top-2** and must never be quoted as top-1. The opposite-core
+policy is measured on this exact configuration; it is not guaranteed optimal
+for every ESP32-S3 application, so benchmark under your own load before
+assuming it.
+
 ## Tested configurations
 
 | # | Board | PSRAM | Flash | Model | Quant | MoE | Context | SD | Dot-product backend | Throughput | Correctness | Evidence |
@@ -38,7 +57,8 @@ the Arduino `loopTask` is on core 1:
 `auto` and pinned 0 are the same placement and the same rate; pinning the
 worker onto the caller's core costs about 8% because the two halves time-slice.
 The default therefore stays opposite-caller. This is one board running an idle
-loop, so it is tested, not universal.
+loop: it is measured on the current configuration, not guaranteed optimal for
+every ESP32-S3 application, and should be re-benchmarked under a real load.
 
 ## How to add a row
 
