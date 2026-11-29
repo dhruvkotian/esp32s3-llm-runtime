@@ -1,6 +1,6 @@
 # Serving layer
 
-Status: **v0.6.0 stages 1 to 3.** This document describes the backend contract,
+Status: **v0.6.0 stages 1 to 5.** This document describes the backend contract,
 the single-worker queue and the ownership rules. It is the reference for an
 application that submits work instead of calling `generate()` directly.
 
