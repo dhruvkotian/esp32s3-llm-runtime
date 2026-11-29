@@ -309,10 +309,10 @@ a datasheet number.
       within a documented tolerance.
 - [x] A model that cannot fit is refused before working-set allocation, with an
       error that names the failing requirement.
-- [ ] KV management supports reset, context capping and prefix reuse.
-- [ ] Prefix reuse requires matching token ids, model identity, tokenizer,
+- [x] KV management supports reset, context capping and prefix reuse.
+- [x] Prefix reuse requires matching token ids, model identity, tokenizer,
       RoPE configuration and cache precision. A mismatch forces a reset.
-- [ ] Expert staging uses a hot set with an explicit eviction policy, and the
+- [x] Expert staging uses a hot set with an explicit eviction policy, and the
       policy is chosen from traces rather than assumed.
 - [x] Storage backends are benchmarked, not assumed:
 
@@ -338,6 +338,11 @@ agent memory, ParoClaw integration, arbitrary model architectures, a universal
 flash paging system before benchmarking, large-scale asynchronous expert
 loading, swap files, compression of expert weights, and multi-model residency
 beyond the documented cache slots.
+
+**Release review.** v0.4.0 is prepared on 2026-11-29. The full host gate, the
+board regression captures and provenance regeneration pass, and the release
+notes are in `docs/RELEASE_NOTES_v0.4.0.md`. The release commit stays local
+until explicit approval, and this review does not publish or create a tag.
 
 ### v0.5.0: Developer experience
 

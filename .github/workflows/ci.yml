@@ -146,7 +146,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation, mem_bench, mem_plan, kv_bench]
+        example: [lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation, mem_bench, mem_plan, kv_bench, storage_bench, moe_policy_bench, energy_bench]
     steps:
       - uses: actions/checkout@v4
 
@@ -176,3 +176,36 @@ jobs:
             --warnings all \
             examples/${{ matrix.example }} \
             --output-dir /tmp/arduino-out
+
+  arduino-no-psram:
+    name: Arduino no-PSRAM example build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: 1.5.1
+
+      - name: Cache the ESP32 core
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino15-esp32-3.3.12-${{ runner.os }}
+
+      - name: Install the pinned ESP32 core
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls \
+            https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.12
+
+      - name: Compile no_psram_bench without PSRAM
+        run: |
+          arduino-cli compile \
+            --fqbn "esp32:esp32:esp32s3:PSRAM=disabled,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240" \
+            --library . \
+            --warnings all \
+            examples/no_psram_bench \
+            --output-dir /tmp/arduino-no-psram-out

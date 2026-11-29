@@ -89,6 +89,33 @@ decode rate is higher than D5 because it runs at positions 48 to 64, where
 attention is cheap; it is not a replacement for the definitive 211.12 tok/s.
 The exact bytes and latencies are tabulated in `docs/KV-BENCH.md`.
 
+D11 is the v0.4.0 Stage 4D row. It compares RESIDENT with the four streamed
+policies on one sidecar and one 24-token trace. The resident and LRU-4 rates
+are within noise, which is the expected ceiling when the whole four-expert set
+fits; the small-cache arms show the cost of a miss. RESIDENT remains the
+default, so the published D5 throughput is unchanged.
+
+D12 is the v0.4.0 Stage 5 row. It streams the same 707,456 B sidecar and the
+same 24-token trace from a file, a raw flash partition and a read-only
+mapping, with two and four cache slots. SD remains the default. Partition
+reads are the best simple card-less backend, mapped mode A removes most of the
+miss latency, and mapped mode B lowers average fetch time but loses about 14
+percent of steady-state throughput. The full analysis and the shipping
+partition recommendation are in `docs/STORAGE-BACKEND-COMPARISON.md`.
+
+D13 is the v0.4.0 Stage 6 no-PSRAM row. It is a `PSRAM=disabled` build on a
+board that still has the part fitted, so it proves the allocator fallback and
+the planner retier, not the behaviour of a board without the part. A 14,280 B
+synthetic model plans, loads and generates with zero PSRAM bytes; the 290,816 B
+model is refused with `INSUFFICIENT_INTERNAL` and the small model stays usable.
+See `docs/NO-PSRAM.md`.
+
+D14 is the v0.4.0 Stage 6 energy row. It records the timing half only: a
+5.000 s idle window, 0.506 s of prefill and 0.881 s of decode at 145.31 tok/s.
+Energy per token is not measured because no current-sense instrument is
+attached. The roadmap permits this, and `docs/ENERGY.md` records the blocker
+and the arithmetic for a meter trace.
+
 ## Kernel shape constraints
 
 The INT8 K cache packs two 8-wide heads into one 16-byte record, so one

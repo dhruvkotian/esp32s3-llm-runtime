@@ -6,18 +6,14 @@ A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
-Status: **v0.3.0: execution generalisation.** The runtime now states and
-enforces the model envelope it supports, instead of assuming one shape, while
-keeping the 64-dimensional fast path and the SIMD kernels behind explicit
-guards. MoE routing supports top-k from 1 to the expert count, a per-layer
-mask, deterministic tie-breaking and expert-cache statistics. A layer that is
-turned dense again reads the `.m8` FFN, not the last staged expert. The v0.1.0
-reference ids and the published throughput are unchanged. See
-[`CHANGELOG.md`](CHANGELOG.md) and [`docs/ENVELOPE.md`](docs/ENVELOPE.md).
-
-v0.4.0 development is in progress. Stage 1, the memory and storage baseline,
-is recorded in [`docs/MEMORY-BENCHMARKS.md`](docs/MEMORY-BENCHMARKS.md), and
-Stage 2, the pre-allocation memory planner, is in
+Status: **v0.4.0: memory engineering.** The runtime now answers what a model
+needs before it allocates, gives KV and expert memory a defined owner and
+lifetime, and chooses a storage backend from measurements. A streamed expert
+source keeps a bounded PSRAM hot set, a `PSRAM=disabled` build can run a small
+model entirely from internal SRAM, and the storage comparison keeps SD as the
+default while documenting the card-less alternatives. The v0.1.0 reference ids
+and the published throughput are unchanged. See [`CHANGELOG.md`](CHANGELOG.md),
+[`docs/RELEASE_NOTES_v0.4.0.md`](docs/RELEASE_NOTES_v0.4.0.md) and
 [`docs/MEMORY-PLANNER.md`](docs/MEMORY-PLANNER.md).
 
 Every measured configuration is recorded in

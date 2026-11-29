@@ -1,0 +1,97 @@
+
+STORAGE begin
+arduino_core=3.3.12
+DOT_S8_BACKEND=XTENSA_PIE_ASM
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+exp/silu tables built in 2577 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 262132 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+MEM begin int_free=60624 int_largest=31732 psram_free=6960744 psram_largest=6946804
+IMAGE bytes=707472 prefix=16 expert_bytes=174560
+PART label=ffat addr=0x610000 size=10354688 image=707472 headroom=9647216
+INSTALL label=ffat part_bytes=10354688 image=707472 erase_write_us=6872848 readback=1
+MEM after_install int_free=60624 int_largest=31732 psram_free=6253256 psram_largest=6160372
+MAPSETUP sidecar=707456 us=114 ok=1 aligned=1 int_free_delta=104 psram_free_delta=0
+MAPWIN bytes=262144 us=46 ok=1 int_free_delta=104 psram_free_delta=0
+MAPWIN bytes=524288 us=47 ok=1 int_free_delta=104 psram_free_delta=0
+MAPWIN bytes=1048576 us=48 ok=1 int_free_delta=104 psram_free_delta=0
+MAPWIN bytes=2097152 us=48 ok=1 int_free_delta=104 psram_free_delta=0
+MAPWIN bytes=4194304 us=50 ok=1 int_free_delta=104 psram_free_delta=0
+MAPWIN bytes=8388608 us=54 ok=1 int_free_delta=104 psram_free_delta=0
+MAPWIN bytes=10354688 us=61 ok=1 int_free_delta=104 psram_free_delta=0
+MEM after_map int_free=60624 int_largest=31732 psram_free=6253256 psram_largest=6160372
+sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+  version 3, layer_mask 0x0000001f
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+source streamed, policy 1, hot set 2 x 174560 B = 349120 B
+ARM sd_lru2 kind=0 policy=1 access=1 generated=24 us=11142374 tok_s=2.63
+STATS sd_lru2 source=1 policy=1 slots=2 cap=349120 hits=108 misses=182 evict=180 occ=2 fetch=182 bytes=31769920 read_us=9228978 mean_read_us=50708.7 io_err=0
+sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+  version 3, layer_mask 0x0000001f
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+source streamed, policy 1, hot set 4 x 174560 B = 698240 B
+ARM sd_lru4 kind=0 policy=1 access=1 generated=24 us=488543 tok_s=121.81
+STATS sd_lru4 source=1 policy=1 slots=4 cap=698240 hits=286 misses=4 evict=0 occ=4 fetch=4 bytes=698240 read_us=204371 mean_read_us=51092.8 io_err=0
+sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+  version 3, layer_mask 0x0000001f
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+source streamed, policy 1, hot set 4 x 174560 B = 698240 B
+ARM partread_lru2 kind=1 policy=1 access=1 generated=24 us=6071897 tok_s=4.83
+STATS partread_lru2 source=1 policy=1 slots=2 cap=349120 hits=108 misses=182 evict=180 occ=2 fetch=182 bytes=31769920 read_us=4174447 mean_read_us=22936.5 io_err=0
+sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+  version 3, layer_mask 0x0000001f
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+source streamed, policy 1, hot set 2 x 174560 B = 349120 B
+ARM partread_lru4 kind=1 policy=1 access=1 generated=24 us=375910 tok_s=121.88
+STATS partread_lru4 source=1 policy=1 slots=4 cap=698240 hits=286 misses=4 evict=0 occ=4 fetch=4 bytes=698240 read_us=92108 mean_read_us=23027.0 io_err=0
+sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+  version 3, layer_mask 0x0000001f
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+source streamed, policy 1, hot set 4 x 174560 B = 698240 B
+ARM partmap_lru2_a kind=2 policy=1 access=1 generated=24 us=4782016 tok_s=6.14
+STATS partmap_lru2_a source=1 policy=1 slots=2 cap=349120 hits=108 misses=182 evict=180 occ=2 fetch=182 bytes=31769920 read_us=2890043 mean_read_us=15879.4 io_err=0
+sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+  version 3, layer_mask 0x0000001f
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+source streamed, policy 1, hot set 2 x 174560 B = 349120 B
+ARM partmap_lru2_b kind=2 policy=1 access=2 generated=24 us=4690708 tok_s=6.25
+STATS partmap_lru2_b source=1 policy=1 slots=2 cap=349120 hits=113 misses=177 evict=175 occ=2 fetch=177 bytes=30897120 read_us=2810524 mean_read_us=15878.7 io_err=0
+sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+  version 3, layer_mask 0x0000001f
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+source streamed, policy 1, hot set 2 x 174560 B = 349120 B
+ARM partmap_lru4_a kind=2 policy=1 access=1 generated=24 us=347520 tok_s=121.90
+STATS partmap_lru4_a source=1 policy=1 slots=4 cap=698240 hits=286 misses=4 evict=0 occ=4 fetch=4 bytes=698240 read_us=63835 mean_read_us=15958.8 io_err=0
+sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+  version 3, layer_mask 0x0000001f
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+source streamed, policy 1, hot set 4 x 174560 B = 698240 B
+ARM partmap_lru4_b kind=2 policy=1 access=2 generated=24 us=385586 tok_s=104.69
+STATS partmap_lru4_b source=1 policy=1 slots=4 cap=698240 hits=286 misses=4 evict=0 occ=4 fetch=4 bytes=698240 read_us=63835 mean_read_us=15958.8 io_err=0
+MEM end int_free=55744 int_largest=31732 psram_free=5595348 psram_largest=4849652
+STORAGE checks=26 fails=0
+STORAGE pass=1
+STORAGE_DONE

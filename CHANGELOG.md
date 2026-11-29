@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-11-29
 
 ### Added
 
@@ -192,6 +192,34 @@ All notable changes to this project are documented here. The format follows
   `RT_ERR_PLAN_PSRAM`, `RT_ERR_PLAN_FRAGMENTED` or `RT_ERR_PLAN_SWITCH` while
   the running model stays usable. `examples/mem_plan/` is the board acceptance
   test: 19 checks, 0 failures, `logs/hw/mem_plan_2026-11-29.log`.
+
+### Fixed
+
+- A streamed expert entry becomes valid only after the complete block has been
+  read and its CRC verified. A short read or a bad CRC leaves the previous
+  entry in place, so a partial block never hits and a failed fetch never
+  advances the KV cache or emits a token.
+- The streamed loader no longer requires a 16-byte-aligned mapping. Every fetch
+  stages the whole block into the aligned PSRAM hot set, so aligned and skewed
+  mappings work in both access modes. `moe_direct_aligned()` was removed and
+  `setAccess(2)` no longer refuses a skewed mapping.
+- A model identity change invalidates every expert-cache entry, including the
+  entries that a rebind to the same file would otherwise reuse.
+
+### Known limitations
+
+- Energy per token is not measured. There is no current-sense instrument in
+  this environment; the timing half is committed and the missing power
+  measurement is stated as the blocker in `docs/ENERGY.md`.
+- The no-PSRAM profile is tested with a 14,280 B synthetic model on a
+  `PSRAM=disabled` build. The board still has the part fitted, and the profile
+  disables only the firmware's use of it.
+- The storage comparison is one board, one card, one sidecar geometry and one
+  24-token trace. Its absolute rates are not portable.
+- The Stage 2 preflight is a prediction, not a guarantee against a later
+  allocation failure. The runtime still checks every allocation.
+- The 2,236-byte Stage 1 stack floor is retained until repeated stress testing
+  establishes a safer minimum.
 
 ## [0.3.0] - 2026-11-29
 
@@ -454,5 +482,7 @@ load before assuming it.
 - No model cache or multi-model switching yet.
 - Affinity is measured on an idle loop, not under an application load.
 
+[0.4.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.4.0
+[0.3.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.2.0
 [0.1.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.1.0

@@ -150,7 +150,14 @@ void setup() {
 
   // --- valid bind and top-1 / top-2 --------------------------------------
   check("bind_ok", rt.bindMoe() && rt.state() == LlmRuntime::MOE);
-  check("topk_bad", !rt.setTopK(3));
+  // The sidecar has four experts, so top-k 3 is valid and must be accepted.
+  // The rejected value is one past the expert count; the failed call must
+  // leave top-k at the bound default so the next arm is still top-1.
+  check("topk_valid", rt.setTopK(3) && rt.setTopK(1));
+  LlmRuntime::MoeStats ms;
+  bool topk_rejected = !rt.setTopK(5);
+  rt.moeStats(&ms);
+  check("topk_bad", topk_rejected && ms.topK == 1);
   check("access_bad", !rt.setAccess(0));
   check("worker_bad", !rt.setWorkerCore(5));
 
