@@ -260,12 +260,23 @@ lever that removes it.
 
 #### Stage 5: SD versus flash paging experiment
 
-Compare PSRAM, SD and memory-mapped flash as weight sources for the expert
-access pattern: random reads, access latency, sustained throughput, capacity,
-paging overhead and cache effectiveness. SD remains the deployment and
-bulk-storage backend. Flash is not adopted as the primary paging source until
-the measurements justify it, and mapping capacity is shared with the
-application and read-only.
+Status: complete. `docs/STORAGE-BACKEND-COMPARISON.md` compares SD, raw
+partition reads and a read-only mapping with the same 707,456 B sidecar and
+the same 24-token trace. The loader now has a partition source behind the
+existing platform boundary, with a 16-byte prefix that keeps expert blocks
+aligned for mode B. With four slots the whole 4-expert set fits and all three
+backends reach about 121.6 tok/s decode, though the 24-token call is 487 ms on
+SD against 348 ms on the mapped source because the reads land in the first
+token. With two slots the set thrashes and mapped mode A reaches 6.14 tok/s
+against SD's 2.65.
+Mapped mode B cuts the average fetch from 50.2 ms to 15.9 ms but is 14 percent
+slower in the steady state, because the kernels read the PSRAM block directly
+instead of a layer slice staged in internal SRAM. Mapping costs about 50 us and
+104 B of internal heap, uses no PSRAM, and the whole 9.875 MiB `ffat` area
+maps. SD remains the default; the partition
+backend is an optional card-less path, and flash is not adopted as the primary
+paging source. A shipping design carves a 1 MiB (4 experts) or 2 MiB (8
+experts) weights partition from the unused FAT area, never from an OTA slot.
 
 #### Stage 6: no-PSRAM profile and energy
 
@@ -295,7 +306,7 @@ from different boards or power configurations are not comparable.
       RoPE configuration and cache precision. A mismatch forces a reset.
 - [ ] Expert staging uses a hot set with an explicit eviction policy, and the
       policy is chosen from traces rather than assumed.
-- [ ] Storage backends are benchmarked, not assumed:
+- [x] Storage backends are benchmarked, not assumed:
 
       | Backend | Role |
       |---|---|
@@ -303,9 +314,9 @@ from different boards or power configurations are not comparable.
       | Main flash partition, memory-mapped | read access candidate |
       | SD card | model deployment and cold storage |
 
-- [ ] The storage benchmark measures random-access latency, sustained reads,
+- [x] The storage benchmark measures random-access latency, sustained reads,
       cache misses, mapping overhead and available mapping capacity.
-- [ ] Flash is not adopted as the primary paging source until those
+- [x] Flash is not adopted as the primary paging source until those
       measurements exist.
 - [ ] A no-PSRAM profile is tested, or the limitation is stated explicitly.
 - [ ] Energy per token is recorded in the compatibility matrix, or the missing

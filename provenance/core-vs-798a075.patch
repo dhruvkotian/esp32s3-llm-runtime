@@ -2167,7 +2167,7 @@
                   (unsigned)st->router_bytes, (unsigned)st->expert_bytes,
                   experts, (unsigned)st->w1q_bytes, (unsigned)st->w2q_bytes,
                   (unsigned)st->w3q_bytes);
-@@ -279,13 +335,45 @@
+@@ -279,13 +335,51 @@
      return MOE_OK;
  }
  
@@ -2184,9 +2184,15 @@
 +        memcpy(dst, st->blob + off, n);
 +        return 0;
 +    }
++    if (st->mapped) {
++        // The mapping is read-only and owns the bytes; a copy is the only
++        // transfer. Bounds were checked against file_bytes above.
++        memcpy(dst, st->map + off, n);
++        return 0;
++    }
 +    if (st->from_partition) {
-+        // The partition stores a 4-byte length before the sidecar image.
-+        return rt_partition_read(st->partition, 4 + off, dst, n);
++        // The partition stores a 16-byte aligned prefix before the image.
++        return rt_partition_read(st->partition, MOE_PART_PREFIX + off, dst, n);
 +    }
 +    if (st->fd < 0) {
 +        return -1;
@@ -2215,7 +2221,7 @@
          return MOE_ERR_IO;
      }
      struct stat sb;
-@@ -295,70 +383,175 @@
+@@ -295,70 +389,221 @@
          return MOE_ERR_SIZE;
      }
      size_t sz = (size_t)sb.st_size;
@@ -2298,7 +2304,8 @@
 +    if (!blob) {
 +        moe_stage_free(st);
 +        return MOE_ERR_NOMEM;
-+    }
+     }
+-    return rc;
 +    memcpy(blob, hdr, MOE_HEADER_BYTES);
 +    free(hdr);
 +    st->blob = blob;
@@ -2308,8 +2315,7 @@
 +        RT_LOGE(TAG, "streamed router read failed");
 +        moe_stage_free(st);
 +        return MOE_ERR_IO;
-     }
--    return rc;
++    }
 +    st->router = blob + MOE_HEADER_BYTES;
 +    return MOE_OK;
  }
@@ -2320,79 +2326,24 @@
 +    return moe_stage_file_ex(path, st, false);
 +}
 +
-+int moe_stage_partition_ex(const char *label, moe_stage_t *st, bool streamed)
- {
-     memset(st, 0, sizeof(*st));
-+    st->fd = -1;
-+    st->from_partition = true;
-     snprintf(st->path, sizeof(st->path), "partition:%s", label);
--    const esp_partition_t *p = esp_partition_find_first(
--        ESP_PARTITION_TYPE_DATA, 0x40, label);
--    if (!p || p->size < 4) {
--        ESP_LOGW(TAG, "partition %s not found", label);
-+    snprintf(st->partition, sizeof(st->partition), "%s", label);
-+    size_t psize = 0;
-+    if (rt_partition_size(label, &psize) != 0 || psize < 4) {
-+        RT_LOGW(TAG, "partition %s not found", label);
-         return MOE_ERR_IO;
-     }
-     uint32_t len = 0;
--    if (esp_partition_read(p, 0, &len, sizeof(len)) != ESP_OK) {
-+    if (rt_partition_read(label, 0, &len, sizeof(len)) != 0) {
-         return MOE_ERR_IO;
-     }
--    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES || len > p->size - 4) {
--        ESP_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
-+    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES || len > psize - 4) {
-+        RT_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
-         return MOE_ERR_SIZE;
-     }
--    uint8_t *blob = heap_caps_aligned_alloc(16, len,
--                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
--    if (!blob) {
-+    if (!streamed) {
-+        uint8_t *blob = rt_alloc_aligned(16, len,
-+                                        RT_MEM_SPIRAM | RT_MEM_8BIT);
-+        if (!blob) {
-+            return MOE_ERR_NOMEM;
-+        }
-+        if (rt_partition_read(label, 4, blob, len) != 0) {
-+            free(blob);
-+            return MOE_ERR_IO;
-+        }
-+        st->blob = blob;
-+        st->blob_bytes = len;
-+        st->file_bytes = len;
-+        int rc = parse_sidecar(st, true, true);
-+        if (rc != MOE_OK) {
-+            moe_stage_free(st);
-+            return rc;
-+        }
-+        st->router = st->blob + MOE_HEADER_BYTES + st->router_off;
-+        return MOE_OK;
-+    }
-+
-+    st->streamed = true;
-+    st->file_bytes = len;
++// Read and validate the header and router for a stage that does not own the
++// whole sidecar. The caller has set file_bytes and the read backend.
++static int stage_streamed_meta(moe_stage_t *st)
++{
 +    uint8_t *hdr = rt_alloc_aligned(16, MOE_HEADER_BYTES,
 +                                    RT_MEM_SPIRAM | RT_MEM_8BIT);
 +    if (!hdr) {
-         return MOE_ERR_NOMEM;
-     }
--    if (esp_partition_read(p, 4, blob, len) != ESP_OK) {
--        free(blob);
++        return MOE_ERR_NOMEM;
++    }
 +    st->blob = hdr;
 +    st->blob_bytes = MOE_HEADER_BYTES;
 +    if (source_read(st, 0, hdr, MOE_HEADER_BYTES) != 0) {
 +        moe_stage_free(st);
-         return MOE_ERR_IO;
-     }
--    st->blob = blob;
--    st->file_bytes = len;
--    int rc = parse_sidecar(st, true, true);
++        return MOE_ERR_IO;
++    }
 +    int rc = parse_sidecar(st, false, true);
-     if (rc != MOE_OK) {
-         moe_stage_free(st);
++    if (rc != MOE_OK) {
++        moe_stage_free(st);
 +        return rc;
 +    }
 +    size_t need = MOE_HEADER_BYTES + st->router_bytes;
@@ -2410,19 +2361,123 @@
 +        RT_LOGE(TAG, "streamed router read failed");
 +        moe_stage_free(st);
 +        return MOE_ERR_IO;
-     }
--    return rc;
++    }
 +    st->router = blob + MOE_HEADER_BYTES;
 +    return MOE_OK;
++}
++
++int moe_stage_partition_ex(const char *label, moe_stage_t *st, bool streamed)
+ {
+     memset(st, 0, sizeof(*st));
++    st->fd = -1;
++    st->from_partition = true;
+     snprintf(st->path, sizeof(st->path), "partition:%s", label);
+-    const esp_partition_t *p = esp_partition_find_first(
+-        ESP_PARTITION_TYPE_DATA, 0x40, label);
+-    if (!p || p->size < 4) {
+-        ESP_LOGW(TAG, "partition %s not found", label);
++    snprintf(st->partition, sizeof(st->partition), "%s", label);
++    size_t psize = 0;
++    if (rt_partition_size(label, &psize) != 0 || psize < MOE_PART_PREFIX) {
++        RT_LOGW(TAG, "partition %s not found", label);
+         return MOE_ERR_IO;
+     }
+     uint32_t len = 0;
+-    if (esp_partition_read(p, 0, &len, sizeof(len)) != ESP_OK) {
++    if (rt_partition_read(label, 0, &len, sizeof(len)) != 0) {
+         return MOE_ERR_IO;
+     }
+-    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES || len > p->size - 4) {
+-        ESP_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
++    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES ||
++        len > psize - MOE_PART_PREFIX) {
++        RT_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
+         return MOE_ERR_SIZE;
+     }
+-    uint8_t *blob = heap_caps_aligned_alloc(16, len,
+-                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+-    if (!blob) {
+-        return MOE_ERR_NOMEM;
++    if (!streamed) {
++        uint8_t *blob = rt_alloc_aligned(16, len,
++                                        RT_MEM_SPIRAM | RT_MEM_8BIT);
++        if (!blob) {
++            return MOE_ERR_NOMEM;
++        }
++        if (rt_partition_read(label, MOE_PART_PREFIX, blob, len) != 0) {
++            free(blob);
++            return MOE_ERR_IO;
++        }
++        st->blob = blob;
++        st->blob_bytes = len;
++        st->file_bytes = len;
++        int rc = parse_sidecar(st, true, true);
++        if (rc != MOE_OK) {
++            moe_stage_free(st);
++            return rc;
++        }
++        st->router = st->blob + MOE_HEADER_BYTES + st->router_off;
++        return MOE_OK;
++    }
++
++    st->streamed = true;
++    st->file_bytes = len;
++    return stage_streamed_meta(st);
 +}
 +
 +int moe_stage_partition(const char *label, moe_stage_t *st)
 +{
 +    return moe_stage_partition_ex(label, st, false);
++}
++
++int moe_stage_partition_map(const char *label, moe_stage_t *st)
++{
++    memset(st, 0, sizeof(*st));
++    st->fd = -1;
++    st->streamed = true;
++    st->from_partition = true;
++    st->mapped = true;
++    snprintf(st->path, sizeof(st->path), "partition:%s", label);
++    snprintf(st->partition, sizeof(st->partition), "%s", label);
++    size_t psize = 0;
++    if (rt_partition_size(label, &psize) != 0 || psize < MOE_PART_PREFIX) {
++        RT_LOGW(TAG, "partition %s not found", label);
++        return MOE_ERR_IO;
+     }
+-    if (esp_partition_read(p, 4, blob, len) != ESP_OK) {
+-        free(blob);
++    uint32_t len = 0;
++    if (rt_partition_read(label, 0, &len, sizeof(len)) != 0) {
+         return MOE_ERR_IO;
+     }
+-    st->blob = blob;
+-    st->file_bytes = len;
+-    int rc = parse_sidecar(st, true, true);
+-    if (rc != MOE_OK) {
+-        moe_stage_free(st);
++    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES ||
++        len > psize - MOE_PART_PREFIX) {
++        RT_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
++        return MOE_ERR_SIZE;
+     }
+-    return rc;
++    const void *ptr = NULL;
++    void *handle = NULL;
++    if (rt_partition_map(label, MOE_PART_PREFIX, len, &ptr, &handle) != 0 ||
++        !ptr) {
++        RT_LOGW(TAG, "partition %s: map %u bytes failed", label,
++                (unsigned)len);
++        return MOE_ERR_IO;
++    }
++    st->map = (const uint8_t *)ptr;
++    st->map_bytes = len;
++    st->map_handle = handle;
++    st->file_bytes = len;
++    return stage_streamed_meta(st);
  }
  
  int moe_stage_save(const moe_stage_t *st, const char *path)
-@@ -366,9 +559,14 @@
+@@ -366,9 +611,14 @@
      if (!st || !st->blob) {
          return MOE_ERR_UNBOUND;
      }
@@ -2438,7 +2493,7 @@
          return MOE_ERR_IO;
      }
      size_t off = 0;
-@@ -379,7 +577,7 @@
+@@ -379,7 +629,7 @@
          }
          ssize_t n = write(fd, st->blob + off, want);
          if (n <= 0) {
@@ -2447,12 +2502,15 @@
                       (unsigned)st->file_bytes);
              close(fd);
              return MOE_ERR_IO;
-@@ -395,8 +593,12 @@
+@@ -395,8 +645,15 @@
      if (!st) {
          return;
      }
 +    if (st->fd >= 0) {
 +        close(st->fd);
++    }
++    if (st->map_handle) {
++        rt_partition_unmap(st->map_handle);
 +    }
      free(st->blob);
      memset(st, 0, sizeof(*st));
@@ -2460,7 +2518,7 @@
  }
  
  // All expert logits for one layer, using the same sequential float32 dot as the
-@@ -405,8 +607,7 @@
+@@ -405,8 +662,7 @@
                           float *out)
  {
      const int experts = c->st.experts, dim = c->st.dim;
@@ -2470,7 +2528,7 @@
                       (size_t)layer * experts * dim;
      for (int i = 0; i < experts; i++) {
          const float *ri = r + (size_t)i * dim;
-@@ -418,30 +619,374 @@
+@@ -418,30 +674,374 @@
      }
  }
  
@@ -2850,7 +2908,7 @@
          m->w1.q = (int8_t *)(blk + c->st.w1q_off);
          m->w1.scale = (float *)(blk + c->st.w1s_off);
          m->w3.q = (int8_t *)(blk + c->st.w3q_off);
-@@ -450,7 +995,10 @@
+@@ -450,7 +1050,10 @@
          m->w2.scale = (float *)(blk + c->st.w2s_off);
          c->ptr_expert = e;
          c->stats.direct_calls++;
@@ -2862,7 +2920,7 @@
          return false;
      }
  
-@@ -458,6 +1006,9 @@
+@@ -458,6 +1061,9 @@
      if (c->cur[layer] == e) {
          return true;
      }
@@ -2872,7 +2930,7 @@
      memcpy(m->w1.q + r1 * s1, blk + c->st.w1q_off + r1 * s1,
             (size_t)hid * s1);
      memcpy(m->w3.q + r1 * s1, blk + c->st.w3q_off + r1 * s1,
-@@ -473,8 +1024,9 @@
+@@ -473,8 +1079,9 @@
      c->cur[layer] = e;
      c->stats.copies++;
      c->stats.copy_bytes += c->layer_bytes;
@@ -2883,7 +2941,7 @@
      return false;
  }
  
-@@ -485,6 +1037,61 @@
+@@ -485,6 +1092,61 @@
      }
  }
  
@@ -2945,7 +3003,7 @@
  // MoE FFN callback. Runs inside llm_forward_int8(), so it must not allocate,
  // log, or take a lock. `xb` is read-only; `out` receives the contribution and
  // the caller adds the residual.
-@@ -496,194 +1103,205 @@
+@@ -496,194 +1158,205 @@
      }
      const int experts = c->st.experts;
      const int dim = c->st.dim;
@@ -3288,7 +3346,7 @@
      trace_push(c, &rec);
  }
  
-@@ -695,11 +1313,11 @@
+@@ -695,11 +1368,11 @@
      if (!c || layer < 0 || layer >= c->st.layers) {
          return;
      }
@@ -3302,7 +3360,7 @@
  {
      if (!m || !st || !st->blob) {
          if (st) {
-@@ -711,10 +1329,34 @@
+@@ -711,10 +1384,34 @@
          moe_stage_free(st);
          return MOE_ERR_UNBOUND;
      }
@@ -3338,7 +3396,7 @@
                   dim, hid, layers, m->dim, m->hidden_dim, m->n_layers);
          moe_stage_free(st);
          return MOE_ERR_SHAPE;
-@@ -725,7 +1367,7 @@
+@@ -725,7 +1422,7 @@
      // blob must be 16-byte aligned (vld.128 requirement). Mode A hid this by
      // copying into the aligned arena.
      if (((uintptr_t)st->blob & 15) != 0) {
@@ -3347,7 +3405,7 @@
          moe_stage_free(st);
          return MOE_ERR_SHAPE;
      }
-@@ -736,44 +1378,97 @@
+@@ -736,44 +1433,97 @@
          m->w2.stride != stride2 ||
          !m->w1.q || !m->w1.scale || !m->w2.q || !m->w2.scale ||
          !m->w3.q || !m->w3.scale) {
@@ -3454,7 +3512,7 @@
      c->arena_q[0] = m->w1.q;
      c->arena_q[1] = m->w2.q;
      c->arena_q[2] = m->w3.q;
-@@ -786,20 +1481,44 @@
+@@ -786,20 +1536,44 @@
      c->stats.experts = experts;
      c->stats.layers = layers;
      c->stats.mode = MOE_ACCESS_MODE;
@@ -3501,7 +3559,7 @@
  void moe_unbind(llm_t *m)
  {
      if (!m) {
-@@ -809,20 +1528,26 @@
+@@ -809,20 +1583,26 @@
      m->moe_ffn = NULL;
      m->moe_ffn_done = NULL;
      m->moe = NULL;
@@ -3535,7 +3593,7 @@
      moe_stage_free(&c->st);
      free(c);
  }
-@@ -851,14 +1576,100 @@
+@@ -851,14 +1631,100 @@
      }
  }
  
@@ -3639,7 +3697,7 @@
  }
  
  void moe_set_access(llm_t *m, int mode)
-@@ -870,19 +1681,72 @@
+@@ -870,19 +1736,78 @@
      if (mode == 1) {
          // Leaving direct PSRAM: put the arena pointers back before Mode A
          // writes into them, and invalidate the per-layer resident slots.
@@ -3708,6 +3766,12 @@
 +    return c ? c->cfg.source : MOE_SOURCE_RESIDENT;
 +}
 +
++size_t moe_sidecar_bytes(const llm_t *m)
++{
++    const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
++    return c ? c->st.file_bytes : 0;
++}
++
 +int moe_get_policy(const llm_t *m)
 +{
 +    const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
@@ -3721,7 +3785,7 @@
  }
  
  int moe_get_top_k(const llm_t *m)
-@@ -942,6 +1806,35 @@
+@@ -942,6 +1867,35 @@
          return;
      }
      *out = c->stats;
@@ -3757,7 +3821,7 @@
  }
  
  void moe_reset_stats(llm_t *m)
-@@ -954,8 +1847,27 @@
+@@ -954,8 +1908,27 @@
      c->stats.experts = c->st.experts;
      c->stats.layers = c->st.layers;
      c->stats.mode = c->access;
@@ -3785,7 +3849,7 @@
  }
  
  // Drop the resident state so the next forward starts cold. Used between
-@@ -971,7 +1883,22 @@
+@@ -971,7 +1944,22 @@
      }
      c->ptr_expert = -1;
      c->prev_expert = -1;
@@ -3808,7 +3872,7 @@
  
  const char *moe_strerror(int rc)
  {
-@@ -986,6 +1913,8 @@
+@@ -986,6 +1974,8 @@
      case MOE_ERR_SHAPE:     return "shape";
      case MOE_ERR_NOMEM:     return "nomem";
      case MOE_ERR_UNBOUND:   return "unbound";
@@ -3824,7 +3888,7 @@
  #pragma once
  
  #include <stdbool.h>
-@@ -46,16 +47,31 @@
+@@ -46,18 +47,40 @@
  //   112  u32 w2_s_off; 116 w2_s_bytes
  //   120  u32 w3_q_off; 124 w3_q_bytes
  //   128  u32 w3_s_off; 132 w3_s_bytes
@@ -3858,8 +3922,17 @@
 +#define MOE_MAX_LAYERS   32
  #define MOE_MAX_BYTES    (4 * 1024 * 1024)
  
++// A sidecar image stored in a raw partition starts with a 16-byte prefix: a
++// little-endian length followed by 12 reserved bytes. The prefix keeps the
++// image and its 16-byte expert blocks aligned. The loader still stages each
++// block into the PSRAM hot set, so the prefix is padding rather than a
++// correctness requirement today; it leaves room for a future zero-copy path.
++#define MOE_PART_PREFIX 16
++
  // How the selected expert's weights reach the matrix kernels.
-@@ -90,21 +106,67 @@
+ //
+ //   1  Mode A (control): copy this layer's w1/w2/w3 rows from the PSRAM
+@@ -90,21 +113,71 @@
      MOE_ERR_SHAPE = -7,
      MOE_ERR_NOMEM = -8,
      MOE_ERR_UNBOUND = -9,
@@ -3925,11 +3998,15 @@
 +    bool streamed;          // no whole-file copy is owned
 +    int fd;                 // open file for streamed reads, -1 otherwise
 +    bool from_partition;    // streamed reads use rt_partition_read()
++    bool mapped;            // streamed reads copy from a read-only mapping
++    const uint8_t *map;     // sidecar image start inside the mapping
++    size_t map_bytes;       // bytes mapped for the sidecar image
++    void *map_handle;       // platform handle for rt_partition_unmap()
 +    char partition[16];
  } moe_stage_t;
  
  typedef struct {
-@@ -118,25 +180,56 @@
+@@ -118,25 +191,56 @@
      uint32_t repeats;           // consecutive route calls that kept the expert
      uint32_t direct_calls;      // mode B: pointer retargets to an expert block
      uint64_t direct_bytes;      // mode B: expert FFN weight bytes addressed
@@ -3992,7 +4069,7 @@
  } moe_stats_t;
  
  // One record per layer per forward token. Written during the timed pass and
-@@ -157,6 +250,11 @@
+@@ -157,6 +261,11 @@
      uint8_t retargets;          // 0/1/2 (mode B)
      uint8_t top_k;
      uint8_t access;             // 1 = A, 2 = B
@@ -4004,7 +4081,7 @@
      uint32_t bytes_copied;
      uint32_t psram_bytes;
      uint32_t copy_us;
-@@ -165,10 +263,15 @@
+@@ -165,12 +274,22 @@
      float router[MOE_MAX_EXPERTS];
  } moe_trace_rec_t;
  
@@ -4021,8 +4098,15 @@
 +int moe_stage_partition_ex(const char *label, moe_stage_t *st, bool streamed);
  int moe_stage_partition(const char *label, moe_stage_t *st);
  
++// Map the prefixed sidecar image read-only and fetch blocks from the mapping.
++// The mapping must outlive the bound context. Mode B needs a 16-byte-aligned
++// block pointer; use mode A when it is not aligned.
++int moe_stage_partition_map(const char *label, moe_stage_t *st);
++
  // Write a staged sidecar to FATFS. Used by the test provisioning path.
-@@ -179,11 +282,30 @@
+ int moe_stage_save(const moe_stage_t *st, const char *path);
+ 
+@@ -179,11 +298,33 @@
  // Attach a validated sidecar to a live int8 model and install the per-layer
  // hook. Consumes *st on success and on failure. Returns MOE_ERR_SHAPE if the
  // sidecar geometry or arena layout does not match the model.
@@ -4042,6 +4126,9 @@
 +int moe_get_source(const llm_t *m);
 +int moe_get_policy(const llm_t *m);
 +uint32_t moe_cache_capacity(const llm_t *m);
++// Bytes in the bound sidecar image. Used to plan a partition-backed source,
++// which has no file to stat.
++size_t moe_sidecar_bytes(const llm_t *m);
 +
  // Remove the hook and free the sidecar and its state.
  void moe_unbind(llm_t *m);
@@ -4053,7 +4140,7 @@
  // expert = -1 uses the router dot product; 0..E-1 pins one expert and disables
  // round-robin. moe_set_round_robin() alternates per layer on every call, which
  // is the worst case for copy traffic.
-@@ -192,13 +314,22 @@
+@@ -192,13 +333,22 @@
  
  // Runtime experiment controls. The compile-time MOE_ACCESS_MODE remains the
  // published default; these only change the current bound context, so one image

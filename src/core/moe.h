@@ -74,6 +74,13 @@
 #define MOE_MAX_LAYERS   32
 #define MOE_MAX_BYTES    (4 * 1024 * 1024)
 
+// A sidecar image stored in a raw partition starts with a 16-byte prefix: a
+// little-endian length followed by 12 reserved bytes. The prefix keeps the
+// image and its 16-byte expert blocks aligned. The loader still stages each
+// block into the PSRAM hot set, so the prefix is padding rather than a
+// correctness requirement today; it leaves room for a future zero-copy path.
+#define MOE_PART_PREFIX 16
+
 // How the selected expert's weights reach the matrix kernels.
 //
 //   1  Mode A (control): copy this layer's w1/w2/w3 rows from the PSRAM
@@ -166,6 +173,10 @@ typedef struct {
     bool streamed;          // no whole-file copy is owned
     int fd;                 // open file for streamed reads, -1 otherwise
     bool from_partition;    // streamed reads use rt_partition_read()
+    bool mapped;            // streamed reads copy from a read-only mapping
+    const uint8_t *map;     // sidecar image start inside the mapping
+    size_t map_bytes;       // bytes mapped for the sidecar image
+    void *map_handle;       // platform handle for rt_partition_unmap()
     char partition[16];
 } moe_stage_t;
 
@@ -274,6 +285,11 @@ int moe_stage_file(const char *path, moe_stage_t *st);
 int moe_stage_partition_ex(const char *label, moe_stage_t *st, bool streamed);
 int moe_stage_partition(const char *label, moe_stage_t *st);
 
+// Map the prefixed sidecar image read-only and fetch blocks from the mapping.
+// The mapping must outlive the bound context. Mode B needs a 16-byte-aligned
+// block pointer; use mode A when it is not aligned.
+int moe_stage_partition_map(const char *label, moe_stage_t *st);
+
 // Write a staged sidecar to FATFS. Used by the test provisioning path.
 int moe_stage_save(const moe_stage_t *st, const char *path);
 
@@ -298,6 +314,9 @@ int moe_set_cache_policy(llm_t *m, int policy, uint32_t capacity_bytes,
 int moe_get_source(const llm_t *m);
 int moe_get_policy(const llm_t *m);
 uint32_t moe_cache_capacity(const llm_t *m);
+// Bytes in the bound sidecar image. Used to plan a partition-backed source,
+// which has no file to stat.
+size_t moe_sidecar_bytes(const llm_t *m);
 
 // Remove the hook and free the sidecar and its state.
 void moe_unbind(llm_t *m);

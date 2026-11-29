@@ -270,6 +270,14 @@ class LlmRuntime {
   // Config::accessMode was out of range.
   bool bindMoe(const char *path = nullptr);
 
+  // Stage and bind an MOE1 sidecar from a named flash partition instead of a
+  // file. `mapped` maps the image read-only and copies blocks from the
+  // mapping; otherwise each block is read with the partition driver. Both
+  // forms stream, so the policy and capacity from Config apply. Every block is
+  // staged into the PSRAM hot set, so mapping alignment does not affect the
+  // kernels. The label is stored so a failed model switch can restore it.
+  bool bindMoePartition(const char *label, bool mapped);
+
   // Rebind the sidecar with a new source, policy and capacity without
   // reloading the model or remounting storage. The old sidecar is freed first,
   // so a failed rebind leaves the model dense and usable. This is the control

@@ -59,6 +59,8 @@ typedef struct {
     tokenizer_t tok;
     model_stage_t active;
     char moe_path[64];      // last bound sidecar, for rollback
+    char moe_partition[16]; // last bound partition label, for rollback
+    bool moe_partition_mapped;  // the partition was bound through a mapping
     rt_moe_config_t moe_cfg;  // last bound source and policy, for rollback
     int ctx;                // effective context of the live model
     // Identity of the weights, so a retained prefix is never reused after a
@@ -110,6 +112,14 @@ int rt_core_bind_moe(rt_core_t *c, const char *moe_path);
 // with RT_ERR_UNSUPPORTED rather than silently ignored.
 int rt_core_bind_moe_ex(rt_core_t *c, const char *moe_path,
                         const rt_moe_config_t *cfg);
+
+// As rt_core_bind_moe_ex(), with a 16-byte-prefixed sidecar image in a named
+// partition. `mapped` maps the image read-only and copies blocks from the
+// mapping; otherwise each block is read with rt_partition_read(). The source
+// must be STREAMED (1). The mapping is read-only and every block is staged
+// into the PSRAM hot set, so mapping alignment does not affect the kernels.
+int rt_core_bind_moe_partition_ex(rt_core_t *c, const char *label,
+                                  const rt_moe_config_t *cfg, bool mapped);
 
 // Change the streamed hot-set policy without rebinding. The arena is resized
 // and invalidated. Returns RT_ERR_UNSUPPORTED for a resident source and

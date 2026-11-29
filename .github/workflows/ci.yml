@@ -57,6 +57,10 @@ jobs:
         working-directory: host
         run: make check-moe-faults
 
+      - name: Storage backends
+        working-directory: host
+        run: make check-storage
+
       - name: Benchmark summariser
         working-directory: host
         run: make check-tools

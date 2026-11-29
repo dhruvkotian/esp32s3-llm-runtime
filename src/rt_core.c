@@ -96,6 +96,9 @@ static void drop_live_model(rt_core_t *c)
     c->prefix_len = 0;
     c->weights_crc = 0;
     c->prefix_fp = 0;
+    c->moe_path[0] = '\0';
+    c->moe_partition[0] = '\0';
+    c->moe_partition_mapped = false;
 }
 
 int rt_core_load(rt_core_t *c, const char *m8_path)
@@ -155,6 +158,9 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
     int saved_ctx = c->ctx;
     char saved_moe[64];
     snprintf(saved_moe, sizeof(saved_moe), "%s", c->moe_path);
+    char saved_partition[16];
+    snprintf(saved_partition, sizeof(saved_partition), "%s", c->moe_partition);
+    bool saved_mapped = c->moe_partition_mapped;
     int saved_top_k = had_moe ? rt_core_top_k(c) : 1;
     int saved_access = had_moe ? rt_core_access(c) : 1;
     rt_moe_config_t saved_cfg = c->moe_cfg;
@@ -181,6 +187,8 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
         c->prefix_len = 0;
         c->prefix_fp = prefix_fingerprint(c);
         c->moe_path[0] = '\0';
+        c->moe_partition[0] = '\0';
+        c->moe_partition_mapped = false;
         return RT_OK;
     }
 
@@ -207,8 +215,12 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
         c->weights_crc = rt_crc32(0, c->active.payload, c->active.tok_off);
         c->prefix_len = 0;
         c->prefix_fp = prefix_fingerprint(c);
-        if (had_moe && saved_moe[0]) {
-            int mr = rt_core_bind_moe_ex(c, saved_moe, &saved_cfg);
+        if (had_moe && (saved_partition[0] || saved_moe[0])) {
+            int mr = saved_partition[0]
+                         ? rt_core_bind_moe_partition_ex(c, saved_partition,
+                                                         &saved_cfg,
+                                                         saved_mapped)
+                         : rt_core_bind_moe_ex(c, saved_moe, &saved_cfg);
             if (mr == RT_OK) {
                 moe_set_top_k(&c->llm, saved_top_k);
                 moe_set_access(&c->llm, saved_access);
@@ -266,6 +278,53 @@ int rt_core_bind_moe(rt_core_t *c, const char *moe_path)
     return rt_core_bind_moe_ex(c, moe_path, NULL);
 }
 
+// Drop the live sidecar before staging a new one, so the new mapping and arena
+// are planned against the memory the old sidecar is about to release.
+static void unbind_before_bind(rt_core_t *c)
+{
+    if (c->moe_bound) {
+        moe_unbind(&c->llm);
+        c->moe_bound = false;
+        // The model is dense again. A prefix computed with the sidecar must
+        // not be reused, even if the new sidecar fails to stage.
+        c->prefix_len = 0;
+    }
+    c->moe_partition[0] = '\0';
+    c->moe_partition_mapped = false;
+}
+
+// Shared tail of a successful stage. `moe_bind_ex()` consumes *st on success
+// and on failure, so this never frees it.
+static int finish_bind(rt_core_t *c, moe_stage_t *st,
+                       const rt_moe_config_t *cfg, const char *path,
+                       const char *partition, bool mapped)
+{
+    moe_config_t mc;
+    mc.source = cfg->source;
+    mc.policy = cfg->policy;
+    mc.capacity_bytes = cfg->capacity_bytes;
+    mc.static_mask = cfg->static_mask;
+    int rc = moe_bind_ex(&c->llm, st, &mc);
+    if (rc != MOE_OK) {
+        return rc;
+    }
+    c->moe_bound = true;
+    c->moe_cfg = *cfg;
+    // The FFN path changed, so keys and values computed before the bind are
+    // not reusable.
+    c->prefix_len = 0;
+    if (partition) {
+        snprintf(c->moe_partition, sizeof(c->moe_partition), "%s", partition);
+        c->moe_partition_mapped = mapped;
+        c->moe_path[0] = '\0';
+    } else {
+        snprintf(c->moe_path, sizeof(c->moe_path), "%s", path);
+        c->moe_partition[0] = '\0';
+        c->moe_partition_mapped = false;
+    }
+    return RT_OK;
+}
+
 int rt_core_bind_moe_ex(rt_core_t *c, const char *moe_path,
                         const rt_moe_config_t *cfg_in)
 {
@@ -282,13 +341,7 @@ int rt_core_bind_moe_ex(rt_core_t *c, const char *moe_path,
     if (cfg.policy < 0 || cfg.policy > 3) {
         return RT_ERR_ARG;
     }
-    if (c->moe_bound) {
-        moe_unbind(&c->llm);
-        c->moe_bound = false;
-        // The model is dense again. A prefix computed with the sidecar must
-        // not be reused, even if the new sidecar fails to stage.
-        c->prefix_len = 0;
-    }
+    unbind_before_bind(c);
 
     moe_stage_t st;
     memset(&st, 0, sizeof(st));
@@ -296,23 +349,37 @@ int rt_core_bind_moe_ex(rt_core_t *c, const char *moe_path,
     if (rc != MOE_OK) {
         return rc;
     }
-    moe_config_t mc;
-    mc.source = cfg.source;
-    mc.policy = cfg.policy;
-    mc.capacity_bytes = cfg.capacity_bytes;
-    mc.static_mask = cfg.static_mask;
-    // moe_bind_ex() takes ownership and zeroes *st on success or failure.
-    rc = moe_bind_ex(&c->llm, &st, &mc);
+    return finish_bind(c, &st, &cfg, moe_path, NULL, false);
+}
+
+int rt_core_bind_moe_partition_ex(rt_core_t *c, const char *label,
+                                  const rt_moe_config_t *cfg_in, bool mapped)
+{
+    if (!c || !label) {
+        return RT_ERR_ARG;
+    }
+    if (!c->model_loaded) {
+        return RT_ERR_NO_MODEL;
+    }
+    rt_moe_config_t cfg = cfg_in ? *cfg_in : (rt_moe_config_t)RT_MOE_CONFIG_DEFAULT;
+    // A partition image is always fetched in blocks. A resident source would
+    // copy the whole partition into PSRAM and defeat the comparison.
+    if (cfg.source != 1) {
+        return RT_ERR_ARG;
+    }
+    if (cfg.policy < 0 || cfg.policy > 3) {
+        return RT_ERR_ARG;
+    }
+    unbind_before_bind(c);
+
+    moe_stage_t st;
+    memset(&st, 0, sizeof(st));
+    int rc = mapped ? moe_stage_partition_map(label, &st)
+                    : moe_stage_partition_ex(label, &st, true);
     if (rc != MOE_OK) {
         return rc;
     }
-    c->moe_bound = true;
-    c->moe_cfg = cfg;
-    // The FFN path changed, so keys and values computed before the bind are
-    // not reusable.
-    c->prefix_len = 0;
-    snprintf(c->moe_path, sizeof(c->moe_path), "%s", moe_path);
-    return RT_OK;
+    return finish_bind(c, &st, &cfg, NULL, label, mapped);
 }
 
 int rt_core_set_moe_cache(rt_core_t *c, int policy, uint32_t capacity_bytes,

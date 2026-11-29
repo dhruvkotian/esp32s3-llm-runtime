@@ -36,7 +36,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-moe-cache \
-        check-moe-faults check-tools check-alloc check-plan check-kv atomicity clean
+        check-moe-faults check-storage check-tools check-alloc check-plan check-kv atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -71,6 +71,12 @@ check-moe-cache:
 # sidecar and allocation fault injection. It runs under ASan/UBSan.
 check-moe-faults:
 	./check_moe_faults.sh
+
+# The storage backend comparison needs the same sidecar read three ways:
+# resident, partition reads and a read-only mapping. The host registry stores
+# the same 16-byte prefix the on-board partition image uses.
+check-storage:
+	./check_storage.sh
 
 # The benchmark summariser is host tooling, but a silent parsing regression
 # would corrupt every published memory table. Its self-test is part of the

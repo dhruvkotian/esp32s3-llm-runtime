@@ -733,6 +733,63 @@ bool LlmRuntime::bindMoe(const char *path) {
   return true;
 }
 
+bool LlmRuntime::bindMoePartition(const char *label, bool mapped) {
+  if (!impl_ || (impl_->state != MODEL && impl_->state != MOE)) {
+    setError(impl_, RT_ERR_NOT_READY, "bindMoePartition");
+    return false;
+  }
+  if (!label || !*label) {
+    setError(impl_, RT_ERR_ARG, "bindMoePartition: no label");
+    return false;
+  }
+
+  rt_moe_config_t mc;
+  // A partition image is fetched in blocks, so the source is always streamed.
+  mc.source = 1;
+  mc.policy = impl_->cfg.moePolicy;
+  mc.capacity_bytes = impl_->cfg.moeCacheBytes;
+  mc.static_mask = impl_->cfg.moeStaticMask;
+  int rc = rt_core_bind_moe_partition_ex(&impl_->core, label, &mc, mapped);
+  if (rc != RT_OK) {
+    impl_->state = impl_->core.moe_bound ? MOE : MODEL;
+    if (!impl_->core.moe_bound) {
+      impl_->activeMoeBytes = 0;
+    }
+    setError(impl_, rc, "moe");
+    return false;
+  }
+
+  rc = rt_core_set_top_k(&impl_->core, impl_->cfg.topK);
+  if (rc == RT_OK) {
+    rc = rt_core_set_access(&impl_->core, impl_->cfg.accessMode);
+  }
+  if (rc != RT_OK) {
+    // The sidecar is bound but the requested access mode is not usable for
+    // this mapping. Report it and keep the engine's current mode.
+    setError(impl_, rc, "moe");
+    impl_->state = MOE;
+    return false;
+  }
+  rt_core_reset_cache(&impl_->core);
+
+  uint32_t moeBytes = (uint32_t)moe_sidecar_bytes(&impl_->core.llm);
+  impl_->activeMoeBytes = moeBytes;
+  replanMoe(impl_, moeBytes);
+
+  impl_->state = MOE;
+  clearError(impl_);
+  refreshMem(impl_);
+  if (impl_->cfg.verbose) {
+    Serial.printf("[LlmRuntime] MoE bound: part=%s mapped=%d topK=%d "
+                  "access=%d policy=%d cache=%u B\n",
+                  label, mapped ? 1 : 0, rt_core_top_k(&impl_->core),
+                  rt_core_access(&impl_->core),
+                  rt_core_moe_policy(&impl_->core),
+                  (unsigned)rt_core_moe_cache_capacity(&impl_->core));
+  }
+  return true;
+}
+
 bool LlmRuntime::rebindMoe(int source, int policy, uint32_t capacityBytes,
                            uint32_t staticMask, const char *path) {
   if (!impl_ || (impl_->state != MODEL && impl_->state != MOE)) {

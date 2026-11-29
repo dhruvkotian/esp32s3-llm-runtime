@@ -127,6 +127,11 @@ int rt_partition_read(const char *label, uint32_t off, void *dst,
   const esp_partition_t *p = esp_partition_find_first(
       ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, label);
   if (!p) {
+    // A benchmark may reserve an unused application slot as a weights area.
+    p = esp_partition_find_first(ESP_PARTITION_TYPE_APP,
+                                 ESP_PARTITION_SUBTYPE_ANY, label);
+  }
+  if (!p) {
     return -1;
   }
   return esp_partition_read(p, off, dst, bytes) == ESP_OK ? 0 : -1;
@@ -135,11 +140,46 @@ int rt_partition_read(const char *label, uint32_t off, void *dst,
 int rt_partition_size(const char *label, size_t *out) {
   const esp_partition_t *p = esp_partition_find_first(
       ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, label);
+  if (!p) {
+    p = esp_partition_find_first(ESP_PARTITION_TYPE_APP,
+                                 ESP_PARTITION_SUBTYPE_ANY, label);
+  }
   if (!p || !out) {
     return -1;
   }
   *out = p->size;
   return 0;
+}
+
+int rt_partition_map(const char *label, uint32_t off, size_t bytes,
+                     const void **ptr, void **handle) {
+  if (!ptr || !handle || bytes == 0) {
+    return -1;
+  }
+  const esp_partition_t *p = esp_partition_find_first(
+      ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, label);
+  if (!p) {
+    p = esp_partition_find_first(ESP_PARTITION_TYPE_APP,
+                                 ESP_PARTITION_SUBTYPE_ANY, label);
+  }
+  if (!p || (uint64_t)off + bytes > p->size) {
+    return -1;
+  }
+  esp_partition_mmap_handle_t mh = 0;
+  const void *base = NULL;
+  if (esp_partition_mmap(p, off, bytes, ESP_PARTITION_MMAP_DATA, &base,
+                         &mh) != ESP_OK || !base) {
+    return -1;
+  }
+  *ptr = base;
+  *handle = (void *)(uintptr_t)mh;
+  return 0;
+}
+
+void rt_partition_unmap(void *handle) {
+  if (handle) {
+    esp_partition_munmap((esp_partition_mmap_handle_t)(uintptr_t)handle);
+  }
 }
 
 int rt_task_start(void (*fn)(void *), void *arg, const char *name, int core,

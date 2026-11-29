@@ -262,21 +262,80 @@ int rt_sha256(const void *data, size_t bytes, uint8_t out[32]) {
 }
 
 // ------------------------------------------------------------- partition ----
+//
+// A host has no data partitions, so a probe can register an in-memory region
+// under a label. With no registration the calls fail exactly as before, and
+// the file loaders are used.
+
+#define RT_HOST_PART_MAX 4
+
+typedef struct {
+  char label[32];
+  const uint8_t *data;
+  size_t size;
+} host_part_t;
+
+static host_part_t g_host_parts[RT_HOST_PART_MAX];
+static int g_host_part_count;
+
+int rt_host_partition_register(const char *label, const void *data,
+                               size_t size) {
+  if (!label || !data || size == 0 || g_host_part_count >= RT_HOST_PART_MAX) {
+    return -1;
+  }
+  host_part_t *p = &g_host_parts[g_host_part_count++];
+  snprintf(p->label, sizeof(p->label), "%s", label);
+  p->data = (const uint8_t *)data;
+  p->size = size;
+  return 0;
+}
+
+void rt_host_partition_clear(void) {
+  memset(g_host_parts, 0, sizeof(g_host_parts));
+  g_host_part_count = 0;
+}
+
+static const host_part_t *host_part_find(const char *label) {
+  for (int i = 0; i < g_host_part_count; i++) {
+    if (strcmp(g_host_parts[i].label, label) == 0) {
+      return &g_host_parts[i];
+    }
+  }
+  return NULL;
+}
 
 int rt_partition_read(const char *label, uint32_t off, void *dst,
                       size_t bytes) {
-  (void)label;
-  (void)off;
-  (void)dst;
-  (void)bytes;
-  return -1;
+  const host_part_t *p = host_part_find(label);
+  if (!p || !dst || (uint64_t)off + bytes > p->size) {
+    return -1;
+  }
+  memcpy(dst, p->data + off, bytes);
+  return 0;
 }
 
 int rt_partition_size(const char *label, size_t *out) {
-  (void)label;
-  (void)out;
-  return -1;
+  const host_part_t *p = host_part_find(label);
+  if (!p || !out) {
+    return -1;
+  }
+  *out = p->size;
+  return 0;
 }
+
+int rt_partition_map(const char *label, uint32_t off, size_t bytes,
+                     const void **ptr, void **handle) {
+  const host_part_t *p = host_part_find(label);
+  if (!p || !ptr || !handle || bytes == 0 ||
+      (uint64_t)off + bytes > p->size) {
+    return -1;
+  }
+  *ptr = p->data + off;
+  *handle = (void *)p->data;
+  return 0;
+}
+
+void rt_partition_unmap(void *handle) { (void)handle; }
 
 // ---------------------------------------------------------------- tasks -----
 

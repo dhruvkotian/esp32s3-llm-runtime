@@ -117,6 +117,29 @@ All notable changes to this project are documented here. The format follows
   ASan/UBSan with allocation fault injection. A fragmented PSRAM heap is not
   reproducible on a host, so its observable allocation failure is injected
   instead.
+- v0.4.0 Stage 5 storage backend comparison
+  (`docs/STORAGE-BACKEND-COMPARISON.md`): the expert loader can now stream the
+  same sidecar from a file, from a raw flash partition, or from a read-only
+  mapping of that partition. `rt_partition_map()` and
+  `rt_partition_unmap()` extend the platform boundary, and
+  `rt_core_bind_moe_partition_ex()` and `LlmRuntime::bindMoePartition()` bind
+  the new sources. Partition images use a 16-byte prefix so the image stays
+  aligned; the loader stages every block into the PSRAM hot set, so a skewed
+  mapping still works in both access modes. The board comparison runs the same
+  707,456 B
+  sidecar and the same 24-token trace three ways. With four slots the whole
+  4-expert set fits and SD, partition reads and mapped mode A all reach about
+  121.6 tok/s decode, though the 24-token call is 487 ms on SD against 348 ms
+  on the mapped source because the reads land in the first token. With two
+  slots the set thrashes and mapped mode A reaches 6.14 tok/s against SD's
+  2.65. Mapped mode B lowers the average fetch from 50.2 ms on SD to 15.9 ms,
+  but it is 14 percent slower in the steady state (104.52 against 121.72
+  tok/s) because the kernels read the PSRAM block directly instead of a layer
+  slice staged in internal SRAM. Mapping setup is about 50 us, uses 104 B of
+  internal heap and no PSRAM, and the whole 9.875 MiB `ffat` area maps
+  successfully. The raw capture is `logs/hw/storage_2026-11-29.log`.
+  `make check-storage` adds 108 host checks for all three backends, alignment
+  and backend switching.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

@@ -86,6 +86,7 @@ provenance record (`provenance/`), not a dependency.
 | `docs/KV-CACHE.md` | v0.4.0 Stage 3: the KV-cache manager, its buffers and lifecycle |
 | `docs/KV-BENCH.md` | v0.4.0 Stage 3E: KV memory, prefill, decode and prefix reuse on the board |
 | `docs/EXPERT-CACHE.md` | v0.4.0 Stage 4: expert-cache audit and the streamed hot set |
+| `docs/STORAGE-BACKEND-COMPARISON.md` | v0.4.0 Stage 5: SD, partition reads and mapped flash for the expert loader |
 | `docs/ALLOCATIONS.md` | every runtime allocation, with its expression, tier and lifetime |
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |

@@ -96,6 +96,21 @@ int rt_partition_read(const char *label, uint32_t off, void *dst,
 // Size of a named data partition. Returns 0 on success.
 int rt_partition_size(const char *label, size_t *out);
 
+// Map `bytes` at `off` from a named partition read-only. Returns 0 and writes
+// the mapped pointer and an opaque handle. The pointer is adjusted to the
+// requested offset. Release it with rt_partition_unmap().
+int rt_partition_map(const char *label, uint32_t off, size_t bytes,
+                     const void **ptr, void **handle);
+void rt_partition_unmap(void *handle);
+
+#ifdef RT_HOST_BUILD
+// Host test hook: register an in-memory region under a partition label. The
+// region must outlive every stage bound to it. Returns 0 on success.
+int rt_host_partition_register(const char *label, const void *data,
+                               size_t size);
+void rt_host_partition_clear(void);
+#endif
+
 // Attention-worker primitives. rt_task_wait() waits on the calling task's own
 // notification; rt_task_notify() targets another task. rt_task_core() reports
 // the calling task's core so the engine can put the worker on the other one.

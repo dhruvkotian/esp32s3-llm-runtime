@@ -347,9 +347,15 @@ static int source_read(const moe_stage_t *st, uint32_t off, void *dst, size_t n)
         memcpy(dst, st->blob + off, n);
         return 0;
     }
+    if (st->mapped) {
+        // The mapping is read-only and owns the bytes; a copy is the only
+        // transfer. Bounds were checked against file_bytes above.
+        memcpy(dst, st->map + off, n);
+        return 0;
+    }
     if (st->from_partition) {
-        // The partition stores a 4-byte length before the sidecar image.
-        return rt_partition_read(st->partition, 4 + off, dst, n);
+        // The partition stores a 16-byte aligned prefix before the image.
+        return rt_partition_read(st->partition, MOE_PART_PREFIX + off, dst, n);
     }
     if (st->fd < 0) {
         return -1;
@@ -469,50 +475,10 @@ int moe_stage_file(const char *path, moe_stage_t *st)
     return moe_stage_file_ex(path, st, false);
 }
 
-int moe_stage_partition_ex(const char *label, moe_stage_t *st, bool streamed)
+// Read and validate the header and router for a stage that does not own the
+// whole sidecar. The caller has set file_bytes and the read backend.
+static int stage_streamed_meta(moe_stage_t *st)
 {
-    memset(st, 0, sizeof(*st));
-    st->fd = -1;
-    st->from_partition = true;
-    snprintf(st->path, sizeof(st->path), "partition:%s", label);
-    snprintf(st->partition, sizeof(st->partition), "%s", label);
-    size_t psize = 0;
-    if (rt_partition_size(label, &psize) != 0 || psize < 4) {
-        RT_LOGW(TAG, "partition %s not found", label);
-        return MOE_ERR_IO;
-    }
-    uint32_t len = 0;
-    if (rt_partition_read(label, 0, &len, sizeof(len)) != 0) {
-        return MOE_ERR_IO;
-    }
-    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES || len > psize - 4) {
-        RT_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
-        return MOE_ERR_SIZE;
-    }
-    if (!streamed) {
-        uint8_t *blob = rt_alloc_aligned(16, len,
-                                        RT_MEM_SPIRAM | RT_MEM_8BIT);
-        if (!blob) {
-            return MOE_ERR_NOMEM;
-        }
-        if (rt_partition_read(label, 4, blob, len) != 0) {
-            free(blob);
-            return MOE_ERR_IO;
-        }
-        st->blob = blob;
-        st->blob_bytes = len;
-        st->file_bytes = len;
-        int rc = parse_sidecar(st, true, true);
-        if (rc != MOE_OK) {
-            moe_stage_free(st);
-            return rc;
-        }
-        st->router = st->blob + MOE_HEADER_BYTES + st->router_off;
-        return MOE_OK;
-    }
-
-    st->streamed = true;
-    st->file_bytes = len;
     uint8_t *hdr = rt_alloc_aligned(16, MOE_HEADER_BYTES,
                                     RT_MEM_SPIRAM | RT_MEM_8BIT);
     if (!hdr) {
@@ -549,9 +515,95 @@ int moe_stage_partition_ex(const char *label, moe_stage_t *st, bool streamed)
     return MOE_OK;
 }
 
+int moe_stage_partition_ex(const char *label, moe_stage_t *st, bool streamed)
+{
+    memset(st, 0, sizeof(*st));
+    st->fd = -1;
+    st->from_partition = true;
+    snprintf(st->path, sizeof(st->path), "partition:%s", label);
+    snprintf(st->partition, sizeof(st->partition), "%s", label);
+    size_t psize = 0;
+    if (rt_partition_size(label, &psize) != 0 || psize < MOE_PART_PREFIX) {
+        RT_LOGW(TAG, "partition %s not found", label);
+        return MOE_ERR_IO;
+    }
+    uint32_t len = 0;
+    if (rt_partition_read(label, 0, &len, sizeof(len)) != 0) {
+        return MOE_ERR_IO;
+    }
+    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES ||
+        len > psize - MOE_PART_PREFIX) {
+        RT_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
+        return MOE_ERR_SIZE;
+    }
+    if (!streamed) {
+        uint8_t *blob = rt_alloc_aligned(16, len,
+                                        RT_MEM_SPIRAM | RT_MEM_8BIT);
+        if (!blob) {
+            return MOE_ERR_NOMEM;
+        }
+        if (rt_partition_read(label, MOE_PART_PREFIX, blob, len) != 0) {
+            free(blob);
+            return MOE_ERR_IO;
+        }
+        st->blob = blob;
+        st->blob_bytes = len;
+        st->file_bytes = len;
+        int rc = parse_sidecar(st, true, true);
+        if (rc != MOE_OK) {
+            moe_stage_free(st);
+            return rc;
+        }
+        st->router = st->blob + MOE_HEADER_BYTES + st->router_off;
+        return MOE_OK;
+    }
+
+    st->streamed = true;
+    st->file_bytes = len;
+    return stage_streamed_meta(st);
+}
+
 int moe_stage_partition(const char *label, moe_stage_t *st)
 {
     return moe_stage_partition_ex(label, st, false);
+}
+
+int moe_stage_partition_map(const char *label, moe_stage_t *st)
+{
+    memset(st, 0, sizeof(*st));
+    st->fd = -1;
+    st->streamed = true;
+    st->from_partition = true;
+    st->mapped = true;
+    snprintf(st->path, sizeof(st->path), "partition:%s", label);
+    snprintf(st->partition, sizeof(st->partition), "%s", label);
+    size_t psize = 0;
+    if (rt_partition_size(label, &psize) != 0 || psize < MOE_PART_PREFIX) {
+        RT_LOGW(TAG, "partition %s not found", label);
+        return MOE_ERR_IO;
+    }
+    uint32_t len = 0;
+    if (rt_partition_read(label, 0, &len, sizeof(len)) != 0) {
+        return MOE_ERR_IO;
+    }
+    if (len < MOE_HEADER_BYTES || len > MOE_MAX_BYTES ||
+        len > psize - MOE_PART_PREFIX) {
+        RT_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
+        return MOE_ERR_SIZE;
+    }
+    const void *ptr = NULL;
+    void *handle = NULL;
+    if (rt_partition_map(label, MOE_PART_PREFIX, len, &ptr, &handle) != 0 ||
+        !ptr) {
+        RT_LOGW(TAG, "partition %s: map %u bytes failed", label,
+                (unsigned)len);
+        return MOE_ERR_IO;
+    }
+    st->map = (const uint8_t *)ptr;
+    st->map_bytes = len;
+    st->map_handle = handle;
+    st->file_bytes = len;
+    return stage_streamed_meta(st);
 }
 
 int moe_stage_save(const moe_stage_t *st, const char *path)
@@ -595,6 +647,9 @@ void moe_stage_free(moe_stage_t *st)
     }
     if (st->fd >= 0) {
         close(st->fd);
+    }
+    if (st->map_handle) {
+        rt_partition_unmap(st->map_handle);
     }
     free(st->blob);
     memset(st, 0, sizeof(*st));
@@ -1735,6 +1790,12 @@ int moe_get_source(const llm_t *m)
 {
     const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
     return c ? c->cfg.source : MOE_SOURCE_RESIDENT;
+}
+
+size_t moe_sidecar_bytes(const llm_t *m)
+{
+    const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
+    return c ? c->st.file_bytes : 0;
 }
 
 int moe_get_policy(const llm_t *m)
