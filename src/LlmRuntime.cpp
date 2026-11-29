@@ -20,6 +20,7 @@
 #include "rt_core.h"
 #include "rt_manifest.h"
 #include "rt_plan.h"
+#include "rt_serve.h"
 
 #include "core/bench_cfg.h"
 
@@ -96,6 +97,8 @@ static const char *rtErrorString(int rc) {
     case RT_ERR_PLAN_FRAGMENTED: return "no contiguous block";
     case RT_ERR_PLAN_SWITCH: return "switch peak does not fit";
     case RT_ERR_CTX: return "context exhausted";
+    case RT_ERR_CANCELLED: return "cancelled";
+    case RT_ERR_TIMEOUT: return "timeout";
     default: return "unknown error";
   }
 }
@@ -1032,20 +1035,36 @@ int LlmRuntime::generateTokens(const int *ids, int count,
 
   int64_t t0 = esp_timer_get_time();
   float *lg = impl_->core.llm.logits;
+  int stopRc = RT_OK;
+  int prefilled = start;
   for (int i = start; i < count; i++) {
+    stopRc = rt_serve_stop(esp_timer_get_time(), t0, opt.timeoutMs,
+                           opt.cancelFlag);
+    if (stopRc != RT_OK) {
+      break;
+    }
     int frc = rt_core_forward(&impl_->core, ids[i], i, lg);
     if (frc != 0) {
       setError(impl_, RT_ERR_NOT_READY, "generateTokens: prompt forward");
       return RT_ERR_NOT_READY;
     }
+    prefilled++;
   }
-  rt_core_end_prompt(&impl_->core, ids, count);
+  const bool prefillDone = (stopRc == RT_OK);
+  if (prefillDone) {
+    rt_core_end_prompt(&impl_->core, ids, count);
+  }
   int64_t ttft = esp_timer_get_time() - t0;
 
   int pos = count;
   int prev = ids[count - 1];
   int produced = 0;
-  while (produced < maxTok) {
+  while (stopRc == RT_OK && produced < maxTok) {
+    stopRc = rt_serve_stop(esp_timer_get_time(), t0, opt.timeoutMs,
+                           opt.cancelFlag);
+    if (stopRc != RT_OK) {
+      break;
+    }
     int tok = rt_core_argmax(lg, impl_->core.llm.vocab_size);
     if (tok < 0) {
       break;
@@ -1067,15 +1086,26 @@ int LlmRuntime::generateTokens(const int *ids, int count,
   }
 
   int64_t total = esp_timer_get_time() - t0;
-  int64_t genUs = total - ttft;
-  impl_->stats.promptTokens = (uint32_t)count;
+  int64_t genUs = prefillDone ? total - ttft : 0;
+  impl_->stats.promptTokens = (uint32_t)prefilled;
   impl_->stats.genTokens = (uint32_t)produced;
-  impl_->stats.ttftUs = (uint32_t)ttft;
+  impl_->stats.ttftUs = prefillDone ? (uint32_t)ttft : 0;
   impl_->stats.genUs = genUs > 0 ? (uint32_t)genUs : 0;
   impl_->stats.contextLimited = limited && produced == maxTok;
   impl_->stats.prefixReused = (uint32_t)start;
   impl_->stats.tokensPerSecond =
       genUs > 0 ? (float)((double)produced * 1e6 / (double)genUs) : 0.0f;
+
+  if (stopRc != RT_OK) {
+    // A cancelled or timed-out request leaves a defined context: the KV cache
+    // and the retained prefix are cleared, the model stays loaded. The next
+    // call starts clean rather than resuming a half-written sequence.
+    rt_core_reset_cache(&impl_->core);
+    setError(impl_, stopRc,
+             stopRc == RT_ERR_CANCELLED ? "generateTokens: cancelled"
+                                        : "generateTokens: timeout");
+    return stopRc;
+  }
 
   clearError(impl_);
   return produced;

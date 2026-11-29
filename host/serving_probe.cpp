@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "rt_manifest.h"
+#include "rt_serve.h"
 
 static int failures = 0;
 
@@ -174,6 +175,20 @@ int main() {
   CHECK(backend.submit(bad, &rejected) == 0);
   CHECK(rejected.tokens == 0 && rejected.doneTokens == -1);
   CHECK(backend.stats().rejected == 1);
+
+  // The stop predicate is shared with the serving worker. Check the edges:
+  // zero timeout never fires, the exact boundary fires, cancel wins.
+  volatile bool cancel = false;
+  CHECK(rt_serve_stop(1000000, 0, 0, nullptr) == RT_OK);
+  CHECK(rt_serve_stop(1000000, 0, 0, &cancel) == RT_OK);
+  CHECK(rt_serve_stop(999, 0, 1, &cancel) == RT_OK);        // 999 us
+  CHECK(rt_serve_stop(1000, 0, 1, &cancel) == RT_ERR_TIMEOUT);  // 1 ms
+  CHECK(rt_serve_stop(1001, 0, 1, &cancel) == RT_ERR_TIMEOUT);
+  CHECK(rt_serve_stop(500, 1000, 1, &cancel) == RT_OK);  // clock did not advance
+  cancel = true;
+  CHECK(rt_serve_stop(0, 0, 0, &cancel) == RT_ERR_CANCELLED);
+  CHECK(rt_serve_stop(5000000, 0, 1, &cancel) == RT_ERR_CANCELLED);
+  cancel = false;
 
   if (failures != 0) {
     fprintf(stderr, "serving contract: %d failure(s)\n", failures);

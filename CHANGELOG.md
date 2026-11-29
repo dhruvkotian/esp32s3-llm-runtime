@@ -17,6 +17,13 @@ All notable changes to this project are documented here. The format follows
   header plus a synchronous fake backend. It proves the feature bits match
   `RT_FEAT_*`, that the interface needs no board headers, and that a token
   sink returning false is reported as a cancel.
+- v0.6.0 Stage 2 cancellation and timeouts: `GenerateOptions::cancelFlag` and
+  `GenerateOptions::timeoutMs`, polled before each prompt forward and each
+  generated token, so the overshoot is at most one forward pass.
+  `RT_ERR_CANCELLED` (-117) and `RT_ERR_TIMEOUT` (-118) are new. Either stop
+  clears the KV cache and the retained prefix, keeps the model loaded and
+  records the partial statistics. The shared predicate is
+  `src/rt_serve.h`, tested at its boundaries by `make check-serving`.
 
 ## [0.5.0] - 2026-11-29
 

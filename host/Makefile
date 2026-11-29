@@ -132,7 +132,7 @@ check-kv: $(BUILD)/kv_probe
 # The serving contract is a header, so its gate is a C++ compile and a fake
 # backend. It must not need Arduino.h, FreeRTOS or the engine sources.
 $(BUILD)/serving_probe: serving_probe.cpp ../src/LlmBackend.h \
-                        ../src/rt_manifest.h
+                        ../src/rt_manifest.h ../src/rt_serve.h ../src/rt_errors.h
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -o $@ serving_probe.cpp
 

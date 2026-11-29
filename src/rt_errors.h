@@ -43,4 +43,11 @@ enum {
     // context. Nothing was written; reduce the prompt or raise
     // Config::contextLength (up to the model's seq).
     RT_ERR_CTX = -116,
+
+    // v0.6.0 serving. The caller's cancel flag was set. The KV cache and the
+    // retained prefix were cleared; the model stays loaded and usable.
+    RT_ERR_CANCELLED = -117,
+    // v0.6.0 serving. The request's timeoutMs expired. Same context state as
+    // RT_ERR_CANCELLED.
+    RT_ERR_TIMEOUT = -118,
 };

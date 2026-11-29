@@ -188,6 +188,14 @@ class LlmRuntime {
     float temperature = 1.0f;  // reserved; non-greedy returns RT_ERR_UNSUPPORTED
     int topP = 0;              // reserved
     uint32_t seed = 1;         // reserved
+    // v0.6.0 serving. Polled before each prompt forward and before each
+    // generated token, so the overshoot is at most one forward pass. A non-null
+    // flag that becomes true stops the call with RT_ERR_CANCELLED. The caller
+    // owns the flag and may set it from another task.
+    const volatile bool *cancelFlag = nullptr;
+    // Whole-call wall-clock budget, prefill included. 0 means no timeout. On
+    // expiry the call stops with RT_ERR_TIMEOUT at the same checkpoints.
+    uint32_t timeoutMs = 0;
   };
 
   // What inspectModel()/findModel() report. Deliberately flat: Layer 3 should

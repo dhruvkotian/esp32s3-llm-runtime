@@ -235,9 +235,11 @@ UNINIT --begin()--> READY --loadModel()--> MODEL --bindMoe()--> MOE
    current router policy in place.
 6. `inspectModel()`, `findModel()` and `requiredMemory()` do not change the
    loaded model or the lifecycle state.
-7. A failed `generate()` or `generateTokens()` leaves the model loaded. The
-   context is not guaranteed to be reusable. Call `resetContext()` before the
-   next sequence after a negative return.
+7. A failed `generate()` or `generateTokens()` leaves the model loaded. After
+   `RT_ERR_CANCELLED` or `RT_ERR_TIMEOUT` the runtime has already cleared the
+   KV cache and the retained prefix. For any other negative return the context
+   is not guaranteed to be reusable, so call `resetContext()` before the next
+   sequence.
 8. `resetContext()` clears the KV cache, the expert hot set and the retained
    prefix. It does not unload the model.
 9. `end()` is idempotent. It frees the model and unmounts the card only if this
@@ -251,6 +253,10 @@ The public API is not thread-safe and not reentrant. Call every method from one
 task, normally the Arduino `loopTask`. `generate()` blocks until it returns.
 The token callback runs on the calling task. The internal attention worker is
 created and joined inside the core and is not exposed.
+
+The one exception is `GenerateOptions::cancelFlag`. The caller may set it from
+another task or an ISR; the runtime only reads it, at the checkpoints described
+below. Do not call any other method while a generation runs.
 
 ## Error model
 
@@ -278,10 +284,40 @@ message. A successful call clears the previous error.
 | `RT_ERR_PLAN_FRAGMENTED` | -114 | Total free is enough, no block is large enough |
 | `RT_ERR_PLAN_SWITCH` | -115 | The switch peak does not fit |
 | `RT_ERR_CTX` | -116 | Prompt or generation does not fit the context |
+| `RT_ERR_CANCELLED` | -117 | `cancelFlag` was set; context cleared, model kept |
+| `RT_ERR_TIMEOUT` | -118 | `timeoutMs` expired; context cleared, model kept |
 
 `generate()` and `generateTokens()` return the number of tokens produced, which
 is zero or positive, or a negative code. A callback that returns `false` stops
 generation and the token that triggered the stop is counted.
+
+### Cancellation and timeouts
+
+`GenerateOptions` carries two v0.6.0 fields:
+
+| Field | Meaning |
+|---|---|
+| `const volatile bool *cancelFlag` | Non-null and true stops the call with `RT_ERR_CANCELLED` |
+| `uint32_t timeoutMs` | Whole-call budget, prefill included; 0 means none |
+
+Both are polled at two points only: before each prompt forward and before each
+generated token. The worst-case latency after the flag is set or the budget
+expires is therefore one forward pass, not one token. A long prompt is not
+interruptible inside a single forward. That is the prefill granularity the
+serving layer documents to its callers.
+
+When either stops a call, the runtime clears the KV cache and the retained
+prefix, leaves the model loaded, records the partial statistics, and returns
+the negative code. The next call starts a clean sequence. If both conditions
+are true, cancellation wins.
+
+A token callback returning `false` is a normal stop, not `RT_ERR_CANCELLED`:
+the call returns the number produced. The serving layer maps a sink cancel to
+`llm::Result::kCancelled` on its own.
+
+The predicate is `rt_serve_stop()` in `src/rt_serve.h`, a pure function shared
+by the direct path and the serving worker and covered by
+`make check-serving`.
 
 ## Memory ownership
 
