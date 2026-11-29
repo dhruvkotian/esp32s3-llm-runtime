@@ -146,7 +146,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation, mem_bench, mem_plan, kv_bench, storage_bench, moe_policy_bench, energy_bench]
+        example: [minimal_generate, lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation, mem_bench, mem_plan, kv_bench, storage_bench, moe_policy_bench, energy_bench]
     steps:
       - uses: actions/checkout@v4
 

@@ -344,33 +344,105 @@ board regression captures and provenance regeneration pass, and the release
 notes are in `docs/RELEASE_NOTES_v0.4.0.md`. The release commit stays local
 until explicit approval, and this review does not publish or create a tag.
 
-### v0.5.0: Developer experience
+### v0.5.0: Developer experience and deployment
 
-**Objective.** Make the stable API easy to build, convert, deploy and measure.
+**Objective.** Make the runtime straightforward for a developer who has not
+seen the research repositories: install the library, obtain or convert a
+compatible model, inspect it, deploy it to SD or a flash partition, load it
+from an Arduino sketch, generate text and benchmark the result.
 
 **Contract.** The public API is frozen for the 0.x line, with a documented
 deprecation policy. Tooling is versioned and tested.
 
-**Acceptance criteria.**
+The work is sequenced. A later stage does not start until the earlier one has a
+reproducible artifact in the tree.
 
-- [ ] CI runs the host build, `check-backend`, `check-affinity`, the host
-      regression, provenance verification and the Arduino example build on
-      every push.
-- [ ] Reproducible builds are documented and checked where the toolchain
-      allows.
-- [ ] A multi-configuration CI matrix covers the supported envelope.
-- [ ] Conversion and deployment tooling supports SD and the flash partition.
-- [ ] A benchmark harness emits machine-readable results.
-- [ ] Examples cover minimal generation, streaming, cancellation, model
-      switching and error handling.
-- [ ] The API freeze and semver policy are published.
-- [ ] Distribution workflows (Arduino Library Manager and PlatformIO) are
-      prepared, if the licensing and fixture questions are settled.
+#### Stage 1: public API review and freeze
+
+Status: complete. `docs/API.md` records the core, advanced and diagnostic
+tiers, the compatibility policy, the lifecycle guarantees and the ownership
+rules. `begin()` and `generate()` gained default-argument overloads, and
+`examples/minimal_generate/` is compiled in CI.
+
+- [x] Document the supported public API and its tiers.
+- [x] Publish the API compatibility and deprecation policy.
+- [x] Document the lifecycle guarantees and the error model.
+- [x] Compile-test a minimal example that uses only the core API.
+
+#### Stage 2: model conversion and deployment tooling
+
+Grow `tools/m8_manifest.py` into `tools/model_tool.py` with `convert`,
+`inspect`, `verify`, `deploy` and `benchmark` subcommands. Support the existing
+`.m8` container, the version 3 `MOE1` sidecar, the committed synthetic models
+and checkpoints within the documented architecture. Do not add arbitrary
+Hugging Face support.
+
+- [ ] `convert` produces a valid `.m8` and manifest from a supported checkpoint.
+- [ ] `inspect` prints geometry, quantisation, tokenizer identity and memory
+      requirements.
+- [ ] `verify` checks the manifest, container and sidecar hashes.
+- [ ] `deploy` writes to SD and to a flash partition.
+- [ ] Host fixtures prove the tool output matches the firmware parser.
+
+#### Stage 3: PC-side model inspector
+
+Add a PC-side inspector that prints model id, architecture, dense or MoE
+configuration, quantisation, tokenizer identity, context, tensor sizes and
+checksums, required SRAM and PSRAM, storage requirements and compatibility
+status. It must use the same manifest rules as the firmware, through shared
+parser logic or cross-checked fixtures.
+
+- [ ] Inspect a model without a board or an SD card.
+- [ ] Report `SUPPORTED` or the named envelope or memory failure.
+- [ ] Cross-check every verdict against the firmware parser on host fixtures.
+
+#### Stage 4: machine-readable benchmarking
+
+Standardise the benchmark output as a complete JSON report with the firmware
+version, model hash, architecture, quantisation, board, context, top-k, tokens
+per second, memory, cache conditions and correctness. Keep the existing raw
+UART captures as the primary evidence.
+
+- [ ] One JSON schema covers dense, MoE and storage benchmarks.
+- [ ] Every report names the firmware version and the model hash.
+- [ ] A correctness field is required, not optional.
+- [ ] The tool validates a report before it is committed.
+
+#### Stage 5: CI and installation experience
+
+Extend the existing CI rather than rebuilding it. Add `arduino-lint`, a
+reproducible source archive, deployment and packaging tests, and a
+multi-configuration matrix where the toolchain allows. Keep the Arduino IDE as
+the primary route and consider PlatformIO as a second route.
+
+- [ ] `arduino-lint` runs on the library.
+- [ ] The release archive is reproducible and its checksum is verified.
+- [ ] Deployment tests cover SD and the flash partition.
+- [ ] The host, sanitizer, fuzz, provenance, backend, lifecycle, planner and
+      Arduino gates keep running on every push.
+- [ ] `check-affinity` runs where the research weights are available, and the
+      gap is stated explicitly where they are not.
+
+#### Stage 6: documentation and public release
+
+Prepare the installation guide, first inference tutorial, model conversion
+guide, supported model compatibility table, hardware requirements, dense
+inference example, MoE inference example, memory configuration example and
+benchmark reproduction instructions. Submit to Arduino Library Manager and
+consider the PlatformIO Registry.
+
+- [ ] A new developer can go from install to generated text with the published
+      guides.
+- [ ] Every example in the guides is compile-tested.
+- [ ] The compatibility table is generated from the same data as
+      `docs/COMPATIBILITY.md`.
+- [ ] The library is submitted to Arduino Library Manager.
+- [ ] PlatformIO distribution is decided, not assumed.
 
 **Dependencies.** v0.4.0 memory API.
 
-**Out of scope.** Hosted model hosting, and any change that breaks the frozen
-API without a major-version decision.
+**Out of scope.** Hosted model hosting, arbitrary Hugging Face support, and any
+change that breaks the frozen API without a major-version decision.
 
 ### v0.6.0: Serving and integration
 

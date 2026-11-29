@@ -16,6 +16,9 @@ and the published throughput are unchanged. See [`CHANGELOG.md`](CHANGELOG.md),
 [`docs/RELEASE_NOTES_v0.4.0.md`](docs/RELEASE_NOTES_v0.4.0.md) and
 [`docs/MEMORY-PLANNER.md`](docs/MEMORY-PLANNER.md).
 
+v0.5.0 development is in progress on the `v0.5` branch. Stage 1, the public API
+review and freeze, is documented in [`docs/API.md`](docs/API.md).
+
 Every measured configuration is recorded in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
 
@@ -85,6 +88,7 @@ provenance record (`provenance/`), not a dependency.
 | `docs/STORAGE-BACKEND-COMPARISON.md` | v0.4.0 Stage 5: SD, partition reads and mapped flash for the expert loader |
 | `docs/NO-PSRAM.md` | v0.4.0 Stage 6: the no-PSRAM build, allocator fallback and planner retier |
 | `docs/ENERGY.md` | v0.4.0 Stage 6: the energy harness, timing capture and the missing-instrument blocker |
+| `docs/API.md` | v0.5.0 Stage 1: public API tiers, compatibility policy and lifecycle contract |
 | `docs/ALLOCATIONS.md` | every runtime allocation, with its expression, tier and lifetime |
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |
@@ -96,6 +100,7 @@ provenance record (`provenance/`), not a dependency.
 | `examples/storage_bench/` | hardware comparison: SD, partition reads and mapped flash |
 | `examples/no_psram_bench/` | hardware acceptance: no-PSRAM build, small model, named refusal |
 | `examples/energy_bench/` | hardware harness: timestamped idle, prefill and decode windows |
+| `examples/minimal_generate/` | smallest core-API sketch: begin, load, generate, end |
 | `examples/model_switch_test/` | hardware acceptance: discovery, integrity, switching, rollback |
 | `tools/bench_summary.py` | summarise a `mem_bench` capture (median, p95, worst) |
 | `tools/capture_gate.py` | start a gated benchmark and capture the raw UART log |

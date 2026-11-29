@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- v0.5.0 Stage 1 public API freeze (`docs/API.md`): the core, advanced and
+  diagnostic tiers, the compatibility and deprecation policy, the lifecycle
+  guarantees, the error model and the ownership rules. `begin()` and the
+  `generate()` and `generateTokens()` families gain default-argument overloads,
+  and `examples/minimal_generate/` is the smallest core-API sketch. No
+  behavior changes.
+
 ## [0.4.0] - 2026-11-29
 
 ### Added

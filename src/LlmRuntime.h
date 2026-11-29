@@ -242,6 +242,14 @@ class LlmRuntime {
   // here, but loadModel() will fail with a clear error.
   bool begin(const Config &cfg);
 
+  // Convenience overload for the default configuration. Equivalent to
+  // begin(Config()): require PSRAM, mount SD, search the default model paths,
+  // top-k 1, the model's own context and automatic worker affinity.
+  bool begin() {
+    Config cfg;
+    return begin(cfg);
+  }
+
   // Load an .m8 model. nullptr uses Config::modelPath or the default search.
   bool loadModel(const char *path = nullptr);
 
@@ -316,11 +324,25 @@ class LlmRuntime {
   // Returns the number of tokens generated, or a negative code.
   int generate(const char *prompt, const GenerateOptions &opt,
                TokenCallback cb = nullptr, void *user = nullptr);
+  // Convenience overload for greedy generation with only a token limit.
+  int generate(const char *prompt, int maxTokens,
+               TokenCallback cb = nullptr, void *user = nullptr) {
+    GenerateOptions opt;
+    opt.maxTokens = maxTokens;
+    return generate(prompt, opt, cb, user);
+  }
   // Starts a sequence, reusing the longest verified prefix from the previous
   // call, then prefills the rest. Returns RT_ERR_CTX when the prompt does not
   // fit the configured context. stats().prefixReused reports the saving.
   int generateTokens(const int *ids, int count, const GenerateOptions &opt,
                      TokenCallback cb = nullptr, void *user = nullptr);
+  // Convenience overload for greedy token generation with only a token limit.
+  int generateTokens(const int *ids, int count, int maxTokens,
+                     TokenCallback cb = nullptr, void *user = nullptr) {
+    GenerateOptions opt;
+    opt.maxTokens = maxTokens;
+    return generateTokens(ids, count, opt, cb, user);
+  }
 
   // Clear the active sequence: KV cache, MoE cache and the retained prefix.
   // Safe between generate() calls and after a failed generate(). Does not
