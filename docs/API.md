@@ -17,6 +17,7 @@ is:
 |---|---|
 | `src/LlmRuntime.h` | Layer 2 Arduino runtime and every type an application needs |
 | `src/LlmBackend.h` | v0.6.0 serving contract; no Arduino or engine headers |
+| `src/LlmService.h` | v0.6.0 Arduino single-worker backend; includes `LlmRuntime.h` |
 | `src/rt_errors.h` | Stable negative error codes shared by both layers |
 
 The Layer 1 headers `rt_core.h`, `rt_manifest.h`, `rt_plan.h` and
@@ -110,11 +111,16 @@ rather than calling `generate()` directly. It defines `llm::Backend`,
 engine header. An adapter implements `Backend`; a consumer such as ParoClaw
 includes only this header.
 
-`LlmRuntime::capabilities()` reports the same feature bits for the loaded
-model, so a caller can feature-detect before it submits. The bits are additive:
-the first five match `RT_FEAT_*` in `src/rt_manifest.h`, and the serving bits
-(`kFeatureCancel`, `kFeatureTimeout`, `kFeatureQueue`) stay clear until the
-serving layer ships. Do not infer a capability from the header's presence.
+`LlmRuntime::capabilities()` reports the feature bits for the loaded model, so
+a caller can feature-detect before it submits. The first five match `RT_FEAT_*`
+in `src/rt_manifest.h`. The serving bits (`kFeatureCancel`, `kFeatureTimeout`,
+`kFeatureQueue`) are added by `LlmService`, not by the direct runtime, so the
+direct path does not claim them. Do not infer a capability from the header's
+presence.
+
+`LlmService` is the Arduino implementation of the contract: one pinned worker
+task, a bounded FIFO and one active context. See `docs/SERVING.md` for the
+queue, cancellation, timeout and ownership rules.
 
 The interface is source-compatible for the 0.x line. It may gain methods in a
 minor release; a pure-virtual addition that breaks an existing implementation

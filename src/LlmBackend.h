@@ -97,6 +97,10 @@ struct ServiceStats {
   uint32_t queueDepth = 0;
   uint32_t queueHighWater = 0;
   uint64_t tokens = 0;
+  // Prefill tokens skipped because a request repeated the previous prompt
+  // prefix. The runtime retains the longest verified prefix; a cancel or
+  // timeout drops it.
+  uint64_t prefixReusedTokens = 0;
 };
 
 // A serving backend. `begin()` prepares the backend once; `capabilities()` is

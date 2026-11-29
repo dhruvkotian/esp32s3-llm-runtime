@@ -88,6 +88,7 @@ provenance record (`provenance/`), not a dependency.
 | `docs/NO-PSRAM.md` | v0.4.0 Stage 6: the no-PSRAM build, allocator fallback and planner retier |
 | `docs/ENERGY.md` | v0.4.0 Stage 6: the energy harness, timing capture and the missing-instrument blocker |
 | `docs/API.md` | v0.5.0 Stage 1: public API tiers, compatibility policy and lifecycle contract |
+| `docs/SERVING.md` | v0.6.0: backend contract, one-worker queue, cancellation and ownership |
 | `docs/INSTALL.md` | v0.5.0 Stage 6: install, board settings, SD layout and the error codes |
 | `docs/TUTORIAL.md` | v0.5.0 Stage 6: first generation, ids, planning, context, MoE and benchmarking |
 | `docs/CONVERSION.md` | v0.5.0 Stage 6: checkpoint and container conversion, verify, deploy |

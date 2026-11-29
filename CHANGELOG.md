@@ -24,6 +24,23 @@ All notable changes to this project are documented here. The format follows
   clears the KV cache and the retained prefix, keeps the model loaded and
   records the partial statistics. The shared predicate is
   `src/rt_serve.h`, tested at its boundaries by `make check-serving`.
+- v0.6.0 Stage 3 single-worker queue: `src/LlmService.h` implements
+  `llm::Backend` with one pinned FreeRTOS task and a bounded FIFO (default
+  depth 4, maximum 8). `submit()` copies the prompt or ids and never blocks;
+  a full queue returns 0 and counts as rejected. `cancel()` works for a queued
+  or a running id, `wait()` reports `kBusy` on its own budget, and every
+  accepted request gets `onDone()` on the worker task. `examples/serve_demo`
+  and `docs/SERVING.md` cover the behaviour and the ownership rules.
+- v0.6.0 Stage 4 session and context ownership: `LlmService::activeRequest()`
+  names the request that owns the one inference context, and `idle()` reports
+  when it is reusable. The context returns to the pool when `onDone()` fires;
+  a cancel or timeout clears it, a success keeps the prefix. The rules are in
+  `docs/SERVING.md`.
+- v0.6.0 Stage 5 prefix reuse across requests: the worker does not reset
+  between successful requests, so the runtime's verified prefix reuse applies
+  to the queue. `llm::ServiceStats::prefixReusedTokens` reports the skipped
+  prefill tokens since `begin()`. A model switch, policy change, cancel or
+  timeout drops the prefix.
 
 ## [0.5.0] - 2026-11-29
 
