@@ -6,4 +6,4 @@ provenance/*.patch -whitespace
 # Raw UART captures are stored byte-for-byte, including their CRLF line
 # endings. Rewriting them to satisfy the whitespace check would corrupt the
 # record, so exempt them instead.
-logs/*.log -whitespace
+logs/**/*.log -whitespace
