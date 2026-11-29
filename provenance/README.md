@@ -144,6 +144,11 @@ KV cache manager (v0.4.0 Stage 3A), `kv_cache.c`, `kv_cache.h`, `llm.c` and
   buffers; every read is bounded by the valid length, so stale bytes are not
   observable.
 - `kv_cache.h` and `kv_cache.c` are new files with no base counterpart.
+- `model_lib.c`, `model_lib.h`, `rt_core.c` and `rt_core.h` gain `_ctx`
+  variants: `model_commit_ctx()`, `rt_core_load_ctx()` and
+  `rt_core_load_id_ctx()`. They pass the requested context to the unchanged
+  `llm_init_config()`. The no-argument forms keep the old behaviour, and
+  `rt_core_t.ctx` records the effective value so a rollback restores it.
 
 Lookup-table fix, `llm.c`:
 

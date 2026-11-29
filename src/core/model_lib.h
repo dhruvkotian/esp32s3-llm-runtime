@@ -134,6 +134,11 @@ int model_scan_dir(const char *dir, model_info_t *out, size_t cap,
 // and run the sanity fingerprint. On failure *m and *tk are left empty.
 int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk);
 
+// As model_commit(), with an explicit context length. `ctx` is 0 for the
+// stage's own ctx, or a value in 16..seq. The loader uses this so a caller can
+// reserve less KV memory than the model's maximum.
+int model_commit_ctx(model_stage_t *st, llm_t *m, tokenizer_t *tk, int ctx);
+
 // model_stage_file() + model_commit() + model_stage_free().
 int model_load_m8(const char *path, llm_t *m, tokenizer_t *tk);
 

@@ -37,6 +37,12 @@ class LlmRuntime {
     // default; the maximum is the sidecar's expert count.
     int topK = 1;        // 1..experts
     int accessMode = 1;  // 1 (arena) or 2 (direct PSRAM)
+    // Requested context length. 0 = the model's own ctx. A value up to the
+    // model's seq is accepted; below 16 is refused because the loader's
+    // sanity fingerprint needs that many positions. The KV caches, rotary
+    // table and attention scratch are sized to this value, so a short context
+    // costs less memory and the planner reports the smaller requirement.
+    int contextLength = 0;
     // Board setup.
     bool mountSd = true;
     bool requirePsram = true;
@@ -236,6 +242,9 @@ class LlmRuntime {
 
   const Stats &stats() const;
   State state() const;
+  // Effective context of the loaded model, or 0 when none is loaded. This is
+  // Config::contextLength when it was set, otherwise the model's own ctx.
+  int contextLength() const;
   int lastError() const;
   const char *lastErrorString() const;
 

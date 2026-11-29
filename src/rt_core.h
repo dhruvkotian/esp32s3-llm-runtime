@@ -41,9 +41,14 @@ typedef struct {
     tokenizer_t tok;
     model_stage_t active;
     char moe_path[64];      // last bound sidecar, for rollback
+    int ctx;                // effective context of the live model
     bool model_loaded;
     bool moe_bound;
 } rt_core_t;
+
+// The loader's sanity fingerprint walks up to 16 positions. A requested
+// context below this cannot run it, so the loader refuses the request.
+#define RT_CTX_MIN 16
 
 // Zero the context. Safe to call on an already-zeroed struct.
 void rt_core_init(rt_core_t *c);
@@ -53,12 +58,21 @@ void rt_core_init(rt_core_t *c);
 // Only a failed rollback empties the context (RT_ERR_ROLLBACK).
 int rt_core_load(rt_core_t *c, const char *m8_path);
 
+// Load with an explicit context length. `ctx` is 0 for the model's own ctx,
+// or a value in RT_CTX_MIN..seq. The KV caches and the rotary table are sized
+// to it, so a shorter context needs less memory. A value outside that range
+// is refused with RT_ERR_ARG before the live model is touched.
+int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx);
+
 // Load by manifest id from a directory. The model is inspected first, so an
 // incompatible or corrupt blob never disturbs a running model. On success the
 // declared sidecar is bound and top-k is left at 1.
 //
 // A failed load leaves the previous model usable, as with rt_core_load().
 int rt_core_load_id(rt_core_t *c, const char *dir, const char *id);
+
+// As rt_core_load_id(), with the explicit context length from rt_core_load_ctx().
+int rt_core_load_id_ctx(rt_core_t *c, const char *dir, const char *id, int ctx);
 
 // Stage and bind an MOE1 sidecar. Requires a loaded model. moe_bind() consumes
 // the stage, so this function never frees it twice.

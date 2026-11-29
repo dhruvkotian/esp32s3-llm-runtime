@@ -12,6 +12,35 @@ length, without changing a single arithmetic operation.
 - Allocation inventory: `docs/ALLOCATIONS.md`
 - Planner: `docs/MEMORY-PLANNER.md`
 
+## Configured context length
+
+`LlmRuntime::Config::contextLength` selects the number of positions to
+reserve. `0` keeps the model's own `ctx`; a value from `RT_CTX_MIN` (16) to the
+model's `seq` is accepted.
+
+```cpp
+LlmRuntime::Config cfg;
+cfg.contextLength = 128;   // reserve 128 positions, not the model maximum
+rt.begin(cfg);
+```
+
+The loader passes the value through `rt_core_load_ctx()` to
+`model_commit_ctx()`, so `llm_init_config()` sizes the KV manager and the
+rotary table to it. The model's weights and the arithmetic do not depend on
+the capacity: the first `n` positions produce the same logits at any capacity
+at or above `n`, which `host/kv_probe.c` checks bit for bit.
+
+The lower bound is the loader's sanity fingerprint, which walks up to 16
+positions. A request outside `16..seq` is refused with `RT_ERR_ARG` before the
+live model is touched. The effective context is recorded in `rt_core_t.ctx`
+and restored if a later switch fails and the old model is re-committed.
+
+`requiredMemory()` applies the same rule, so the plan for a 128-position
+context is smaller than the plan for the model's 512-position maximum. The
+reduction is exactly the buffers that scale with capacity: fp32 K/V, int8 K/V,
+scales, rotary table and the attention scratch. The hot window and the fixed
+staging do not change.
+
 ## What the manager owns
 
 Every buffer that scales with the context length, plus the fixed-size staging

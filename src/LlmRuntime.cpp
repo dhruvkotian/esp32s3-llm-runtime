@@ -384,11 +384,38 @@ bool LlmRuntime::begin(const Config &cfg) {
   return true;
 }
 
+// Resolve Config::contextLength against the model. 0 means the model's own
+// ctx, clamped to seq the same way the loader clamps it. A requested value
+// must be at least RT_CTX_MIN (the sanity fingerprint needs that many
+// positions) and no larger than the model's declared sequence.
+static int effectiveContext(const LlmRuntime::ModelInfo &m, int requested,
+                            int *out) {
+  if (requested == 0) {
+    *out = (m.ctx > 0 && m.ctx < m.seq) ? m.ctx : m.seq;
+    return RT_OK;
+  }
+  if (requested < RT_CTX_MIN || requested > m.seq) {
+    return RT_ERR_ARG;
+  }
+  *out = requested;
+  return RT_OK;
+}
+
 LlmRuntime::MemoryRequirements LlmRuntime::requiredMemory(
     const ModelInfo &model, const RuntimeConfig &config) const {
   MemoryRequirements r;
+  ModelInfo m = model;
+  int eff = 0;
+  if (effectiveContext(m, config.contextLength, &eff) != RT_OK) {
+    r.status = MemoryRequirements::INSUFFICIENT_INTERNAL;
+    r.error = RT_ERR_ARG;
+    snprintf(r.failedItem, sizeof(r.failedItem), "%s",
+             "contextLength outside the model's range");
+    return r;
+  }
+  m.ctx = eff;
   rt_plan_t plan;
-  if (buildPlan(impl_, model, config, 0, impl_ != nullptr, &plan, &r) != 0) {
+  if (buildPlan(impl_, m, config, 0, impl_ != nullptr, &plan, &r) != 0) {
     r.status = MemoryRequirements::INSUFFICIENT_INTERNAL;
     r.error = RT_ERR_ARG;
     snprintf(r.failedItem, sizeof(r.failedItem), "%s", "invalid model geometry");
@@ -431,6 +458,12 @@ bool LlmRuntime::loadModel(const char *path) {
 
   // Pre-allocation memory plan. A refusal here leaves the running model
   // exactly as it was; nothing has been staged or freed.
+  int eff = 0;
+  if (effectiveContext(mi, impl_->cfg.contextLength, &eff) != RT_OK) {
+    setError(impl_, RT_ERR_ARG, "loadModel: contextLength outside the model");
+    return false;
+  }
+  mi.ctx = eff;
   rt_plan_t plan;
   MemoryRequirements req;
   if (buildPlan(impl_, mi, impl_->cfg, 0, true, &plan, &req) != 0) {
@@ -443,7 +476,7 @@ bool LlmRuntime::loadModel(const char *path) {
   }
 
   int64_t t0 = esp_timer_get_time();
-  int rc = rt_core_load(&impl_->core, p);
+  int rc = rt_core_load_ctx(&impl_->core, p, eff);
   impl_->stats.loadUs = (uint32_t)(esp_timer_get_time() - t0);
   if (rc != RT_OK) {
     // rt_core_load stages and validates before replacing anything, so a bad
@@ -859,6 +892,13 @@ const LlmRuntime::Stats &LlmRuntime::stats() const {
 
 LlmRuntime::State LlmRuntime::state() const {
   return impl_ ? impl_->state : UNINIT;
+}
+
+int LlmRuntime::contextLength() const {
+  if (!impl_ || !impl_->core.model_loaded) {
+    return 0;
+  }
+  return impl_->core.llm.ctx;
 }
 
 int LlmRuntime::lastError() const {

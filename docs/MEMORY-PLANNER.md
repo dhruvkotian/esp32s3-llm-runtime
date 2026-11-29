@@ -44,8 +44,10 @@ if (!r.ok()) {
 
 `requiredMemory()` takes the live `rt_mem_snapshot()` and, when a model is
 loaded, the active model's working set, so the same call answers both "can this
-load?" and "can this switch?". It allocates nothing. `loadModel()` runs the
-check after inspection and before `rt_core_load()`, so a refusal leaves the
+load?" and "can this switch?" It allocates nothing. `Config::contextLength`
+is applied first: 0 keeps the model's ctx, and a value from 16 to `seq` sizes
+the KV caches and rotary table to that capacity. `loadModel()` runs the check
+after inspection and before `rt_core_load_ctx()`, so a refusal leaves the
 running model exactly as it was and returns `RT_ERR_PLAN_INTERNAL`,
 `RT_ERR_PLAN_PSRAM`, `RT_ERR_PLAN_FRAGMENTED` or `RT_ERR_PLAN_SWITCH`.
 

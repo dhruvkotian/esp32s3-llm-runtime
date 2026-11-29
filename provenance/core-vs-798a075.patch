@@ -1676,9 +1676,29 @@
                  return MODEL_ERR_SHAPE;
              }
              memcpy(q->q, st->payload + t->data_offset, t->data_bytes);
-@@ -775,18 +802,20 @@
+@@ -771,22 +798,39 @@
+ 
+ int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk)
+ {
++    return model_commit_ctx(st, m, tk, 0);
++}
++
++int model_commit_ctx(model_stage_t *st, llm_t *m, tokenizer_t *tk, int ctx)
++{
+     memset(tk, 0, sizeof(*tk));
++    // The model's own ctx is the default. A caller may request a smaller one,
++    // but never more than the sequence the container declares, and never so
++    // small that the sanity fingerprint cannot run.
++    int eff = ctx;
++    if (eff <= 0) {
++        eff = (st->ctx > 0 && st->ctx < st->seq) ? st->ctx : st->seq;
++    }
++    if (eff > st->seq) {
++        return MODEL_ERR_SHAPE;
++    }
      int rc = llm_init_config(m, st->dim, st->hidden, st->layers, st->heads,
-                              st->kv_heads, st->vocab, st->seq, st->ctx);
+-                             st->kv_heads, st->vocab, st->seq, st->ctx);
++                             st->kv_heads, st->vocab, st->seq, eff);
      if (rc != 0) {
 -        ESP_LOGE(TAG, "llm_init_config rc=%d", rc);
 -        return MODEL_ERR_NOMEM;
@@ -1702,7 +1722,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -795,7 +824,7 @@
+@@ -795,7 +839,7 @@
      m->f_rms_final = m->rms_store + (size_t)2 * st->layers * st->dim;
  
      if (llm_int8_alloc(m, true) != 0) {
@@ -1711,7 +1731,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -808,20 +837,26 @@
+@@ -808,20 +852,26 @@
      llm_int8_report(m);
  
      if (tok_parse(tk, st->payload + st->tok_off, st->tok_bytes, st->vocab) != 0) {
@@ -1740,7 +1760,7 @@
      return MODEL_OK;
  }
  
-@@ -940,7 +975,7 @@
+@@ -940,7 +990,7 @@
              return MODEL_ERR_NOMEM;
          }
          if (ctx->cache[i].blob) {
@@ -1749,7 +1769,7 @@
                       (unsigned)ctx->cache[i].file_bytes);
              model_stage_free(&ctx->cache[i]);
          }
-@@ -950,7 +985,7 @@
+@@ -950,7 +1000,7 @@
      ctx->cache[i] = *st;
      memset(st, 0, sizeof(*st));
      ctx->cache_tick[i] = ++ctx->tick;
@@ -1758,7 +1778,7 @@
               (unsigned)ctx->cache[i].file_bytes, model_cache_count(ctx),
               MODEL_CACHE_SLOTS);
      return MODEL_OK;
-@@ -1056,15 +1091,15 @@
+@@ -1056,15 +1106,15 @@
  
      int rc = model_compat(ctx, st);
      if (rc != MODEL_OK) {
@@ -1777,7 +1797,7 @@
      if (rc != MODEL_OK) {
          // Unreachable after model_compat, but never leave a half-copied arena.
          copy_stage_into_llm(&ctx->active, ctx->m);
-@@ -1072,21 +1107,21 @@
+@@ -1072,21 +1122,21 @@
          return rc;
      }
  
@@ -1805,7 +1825,7 @@
                       model_strerror(rr));
              return MODEL_ERR_ROLLBACK;
          }
-@@ -1105,7 +1140,7 @@
+@@ -1105,7 +1155,7 @@
              model_stage_free(&old);
          }
      }
@@ -1835,6 +1855,18 @@
 +    int32_t max_token_length;
      uint16_t dim, hidden, layers, heads, kv_heads, vocab, seq, ctx;
  } model_info_t;
+ 
+@@ -125,6 +134,11 @@
+ // and run the sanity fingerprint. On failure *m and *tk are left empty.
+ int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk);
+ 
++// As model_commit(), with an explicit context length. `ctx` is 0 for the
++// stage's own ctx, or a value in 16..seq. The loader uses this so a caller can
++// reserve less KV memory than the model's maximum.
++int model_commit_ctx(model_stage_t *st, llm_t *m, tokenizer_t *tk, int ctx);
++
+ // model_stage_file() + model_commit() + model_stage_free().
+ int model_load_m8(const char *path, llm_t *m, tokenizer_t *tk);
  
 --- a/src/core/moe.c
 +++ b/src/core/moe.c

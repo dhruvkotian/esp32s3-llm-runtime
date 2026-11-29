@@ -140,14 +140,62 @@ int main(int argc, char **argv)
     check(same_logits(ref, m->logits, m->vocab_size),
           "truncate plus replay reproduces the logits bit for bit");
 
-    // 5. Commit order is enforced at the manager boundary too.
+    // 5. A configured context sizes the caches and changes nothing else. The
+    // arithmetic for the first n positions must be identical to the full
+    // context run above.
+    size_t full_fp32 = kv_cache_fp32_bytes(kv);
+    rt_core_free(&core);
+    rt_core_init(&core);
+    rc = rt_core_load_ctx(&core, model, 64);
+    check(rc == RT_OK, "load with a 64-position context");
+    if (rc != RT_OK) {
+        printf("kv checks=%d fails=%d\n", g_checks, g_fails);
+        return 1;
+    }
+    m = &core.llm;
+    kv = &m->kv;
+    check(m->ctx == 64, "configured context is applied");
+    check(kv->capacity == 64, "KV capacity follows the configured context");
+    check(kv_cache_fp32_bytes(kv) < full_fp32,
+          "a short context allocates fewer KV bytes");
+    forwarded = true;
+    for (int i = 0; i < n; i++) {
+        if (rt_core_forward(&core, ids[i], i, m->logits) != 0) {
+            forwarded = false;
+            break;
+        }
+    }
+    check(forwarded, "prefill inside the configured context");
+    check(same_logits(ref, m->logits, m->vocab_size),
+          "a short context reproduces the full-context logits");
+
+    // A context below the sanity floor or above seq is refused, and the live
+    // model is untouched.
+    check(rt_core_load_ctx(&core, model, RT_CTX_MIN - 1) == RT_ERR_ARG,
+          "a context below the sanity floor is refused");
+    check(rt_core_load_ctx(&core, model, m->seq_len + 1) == RT_ERR_ARG,
+          "a context above the model sequence is refused");
+    check(core.model_loaded && core.llm.ctx == 64,
+          "a refused context leaves the live model in place");
+    rt_core_reset_cache(&core);
+    forwarded = true;
+    for (int i = 0; i < n; i++) {
+        if (rt_core_forward(&core, ids[i], i, m->logits) != 0) {
+            forwarded = false;
+            break;
+        }
+    }
+    check(forwarded && same_logits(ref, m->logits, m->vocab_size),
+          "the live model still generates after a refused context");
+
+    // 6. Commit order is enforced at the manager boundary too.
     check(kv_cache_commit(kv, n + 1) != 0, "commit refuses a gap");
     check(kv_cache_commit(kv, -1) != 0, "commit refuses a negative position");
     kv_cache_truncate(kv, 0);
     check(kv_cache_commit(kv, 0) == 0, "commit accepts the next position");
     check(kv->length == 1, "commit advances the length");
 
-    // 6. Free zeroes the struct.
+    // 7. Free zeroes the struct.
     kv_cache_free(kv);
     check(kv->k == NULL && kv->v == NULL && kv->capacity == 0 &&
               kv->length == 0,

@@ -369,10 +369,60 @@ static void test_inspect(void)
     check(p.phase_psram[RT_PHASE_I_INSPECT] == m.container_bytes,
           "full hash sets the inspect peak to the file size");}
 
+// A shorter configured context must shrink exactly the buffers that scale with
+// it: fp32 K/V, int8 K/V, scales, rotary table and the capacity-sized
+// attention scratch. The hot window and the fixed staging do not change.
+static void test_context(void)
+{
+    rt_plan_model_t full = stories260k();
+    rt_plan_model_t shortm = stories260k();
+    shortm.ctx = 128;
+    rt_plan_config_t c = board();
+    rt_plan_t pf, ps;
+    check(rt_plan_compute(&full, &c, &pf, NULL, 0) == 0, "full context plans");
+    check(rt_plan_compute(&shortm, &c, &ps, NULL, 0) == 0, "short context plans");
+    check(pf.status == RT_PLAN_SUPPORTED && ps.status == RT_PLAN_SUPPORTED,
+          "both contexts are supported");
+
+    int dropped = full.ctx - shortm.ctx;
+    int kv_dim = full.dim * full.kv_heads / full.heads;
+    uint32_t expect_ps =
+        2u * (uint32_t)full.layers * (uint32_t)dropped * (uint32_t)kv_dim * 4u;
+    expect_ps +=
+        2u * (uint32_t)full.layers * (uint32_t)dropped * (uint32_t)kv_dim;
+    expect_ps += 2u * (uint32_t)full.layers * (uint32_t)dropped *
+                 (uint32_t)full.kv_heads * 4u;
+    expect_ps += 2u * (uint32_t)dropped * (uint32_t)(full.dim / 2) * 4u;
+    uint32_t got_ps = pf.phase_psram[RT_PHASE_I_LOAD] -
+                      ps.phase_psram[RT_PHASE_I_LOAD];
+    check(got_ps == expect_ps, "short context drops the expected PSRAM bytes");
+
+    uint32_t expect_int = 2u * (uint32_t)dropped * 4u +   // att, att2
+                          2u * (uint32_t)dropped;         // a8, a8_2
+    uint32_t got_int = pf.phase_internal[RT_PHASE_I_LOAD] -
+                       ps.phase_internal[RT_PHASE_I_LOAD];
+    check(got_int == expect_int,
+          "short context drops the expected internal scratch");
+
+    rt_plan_model_t zero = stories260k();
+    zero.ctx = 0;
+    rt_plan_t pz;
+    check(rt_plan_compute(&zero, &c, &pz, NULL, 0) == 0, "zero ctx plans");
+    check(pz.phase_psram[RT_PHASE_I_LOAD] == pf.phase_psram[RT_PHASE_I_LOAD],
+          "zero ctx uses the model sequence");
+
+    rt_plan_model_t tiny = stories260k();
+    tiny.ctx = 16;
+    rt_plan_t pt;
+    check(rt_plan_compute(&tiny, &c, &pt, NULL, 0) == 0, "ctx 16 plans");
+    check(pt.status == RT_PLAN_SUPPORTED, "ctx 16 is supported on this board");
+}
+
 int main(void)
 {
     test_stories();
     test_synthetic48();
+    test_context();
     test_switch();
     test_failures();
     test_item_capacity();

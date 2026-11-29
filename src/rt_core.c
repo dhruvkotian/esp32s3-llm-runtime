@@ -56,9 +56,15 @@ static void drop_live_model(rt_core_t *c)
     llm_free_state(&c->llm);
     tok_free(&c->tok);
     c->model_loaded = false;
+    c->ctx = 0;
 }
 
 int rt_core_load(rt_core_t *c, const char *m8_path)
+{
+    return rt_core_load_ctx(c, m8_path, 0);
+}
+
+int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
 {
     if (!c || !m8_path) {
         return RT_ERR_ARG;
@@ -86,12 +92,22 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
         model_stage_free(&st);
         return erc;
     }
+    if (ctx > 0 && (ctx < RT_CTX_MIN || ctx > st.seq)) {
+        RT_LOGE("core", "%s: ctx %d outside %d..%d", m8_path, ctx, RT_CTX_MIN,
+                st.seq);
+        model_stage_free(&st);
+        return RT_ERR_ARG;
+    }
+    int eff = ctx > 0 ? ctx
+                      : ((st.ctx > 0 && st.ctx < st.seq) ? st.ctx : st.seq);
 
     bool can_roll_back = c->model_loaded;
 
     // Remember the full active configuration, not just the weights: a failed
-    // switch must not silently downgrade a MoE model to dense.
+    // switch must not silently downgrade a MoE model to dense, and a rollback
+    // must restore the context the old model was loaded with.
     bool had_moe = c->moe_bound;
+    int saved_ctx = c->ctx;
     char saved_moe[64];
     snprintf(saved_moe, sizeof(saved_moe), "%s", c->moe_path);
     int saved_top_k = had_moe ? rt_core_top_k(c) : 1;
@@ -101,7 +117,7 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
     // Its blob stays in c->active as the rollback source.
     drop_live_model(c);
 
-    rc = model_commit(&st, &c->llm, &c->tok);
+    rc = model_commit_ctx(&st, &c->llm, &c->tok, eff);
 #ifdef RT_TEST_FAULTS
     if (rc == MODEL_OK && test_commit_should_fail()) {
         drop_live_model(c);
@@ -114,6 +130,7 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
         memset(&st, 0, sizeof(st));
         c->model_loaded = true;
         c->moe_bound = false;
+        c->ctx = eff;
         c->moe_path[0] = '\0';
         return RT_OK;
     }
@@ -127,7 +144,7 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
 
     // Re-commit the previous model from its retained blob. The candidate's
     // partial allocations were already released by model_commit().
-    int rr = model_commit(&c->active, &c->llm, &c->tok);
+    int rr = model_commit_ctx(&c->active, &c->llm, &c->tok, saved_ctx);
 #ifdef RT_TEST_FAULTS
     if (rr == MODEL_OK && test_fail_rollback) {
         drop_live_model(c);
@@ -137,6 +154,7 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
     if (rr == MODEL_OK) {
         c->model_loaded = true;
         c->moe_bound = false;
+        c->ctx = saved_ctx;
         if (had_moe && saved_moe[0]) {
             int mr = rt_core_bind_moe(c, saved_moe);
             if (mr == RT_OK) {
@@ -161,6 +179,11 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
 
 int rt_core_load_id(rt_core_t *c, const char *dir, const char *id)
 {
+    return rt_core_load_id_ctx(c, dir, id, 0);
+}
+
+int rt_core_load_id_ctx(rt_core_t *c, const char *dir, const char *id, int ctx)
+{
     if (!c || !dir || !id) {
         return RT_ERR_ARG;
     }
@@ -172,7 +195,7 @@ int rt_core_load_id(rt_core_t *c, const char *dir, const char *id)
     if (!info.manifest_present) {
         return RT_ERR_MANIFEST;
     }
-    rc = rt_core_load(c, info.model_path);
+    rc = rt_core_load_ctx(c, info.model_path, ctx);
     if (rc != RT_OK) {
         return rc;
     }

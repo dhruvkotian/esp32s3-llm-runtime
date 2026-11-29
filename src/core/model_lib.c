@@ -798,9 +798,24 @@ static int copy_stage_into_llm(const model_stage_t *st, llm_t *m)
 
 int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk)
 {
+    return model_commit_ctx(st, m, tk, 0);
+}
+
+int model_commit_ctx(model_stage_t *st, llm_t *m, tokenizer_t *tk, int ctx)
+{
     memset(tk, 0, sizeof(*tk));
+    // The model's own ctx is the default. A caller may request a smaller one,
+    // but never more than the sequence the container declares, and never so
+    // small that the sanity fingerprint cannot run.
+    int eff = ctx;
+    if (eff <= 0) {
+        eff = (st->ctx > 0 && st->ctx < st->seq) ? st->ctx : st->seq;
+    }
+    if (eff > st->seq) {
+        return MODEL_ERR_SHAPE;
+    }
     int rc = llm_init_config(m, st->dim, st->hidden, st->layers, st->heads,
-                             st->kv_heads, st->vocab, st->seq, st->ctx);
+                             st->kv_heads, st->vocab, st->seq, eff);
     if (rc != 0) {
         RT_LOGE(TAG, "llm_init_config rc=%d", rc);
         // -5 is the shape envelope, -2 is bad geometry; both are shape errors.

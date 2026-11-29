@@ -17,6 +17,13 @@ All notable changes to this project are documented here. The format follows
   stale keys and values are never observable. `make check-kv` pins the byte
   formulas and the reset, truncate and replay paths against the committed
   fixture. The golden top-1 and top-2 sequences are unchanged.
+- v0.4.0 Stage 3B configured context length: `LlmRuntime::Config::contextLength`
+  reserves a shorter context than the model maximum. `rt_core_load_ctx()` and
+  `model_commit_ctx()` size the KV caches and rotary table to it, the effective
+  context is restored on a failed switch, and `requiredMemory()` plans the
+  smaller requirement. Values outside 16..seq are refused before the live
+  model is touched. `host/kv_probe.c` proves a short context reproduces the
+  full-context logits bit for bit.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD
