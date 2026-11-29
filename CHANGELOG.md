@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
+  `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
+  across load, MoE bind, three model-switch round trips and teardown, plus SD
+  and memory-mapped flash at 4, 16 and 64 KiB. `tools/bench_summary.py`
+  reports median, p95 and worst latency from the raw capture, and
+  `tools/capture_gate.py` starts the sketch only after the host attaches.
+- `make check-tools` and a CI step for the summariser self-test.
+- The Stage 1 capture records that the KV footprint is the fp32 caches plus
+  the int8 copies, scales, rotary table and internal hot window, not the int8
+  part alone. On stories260k that is 1,052,672 B, about 4x the int8-only
+  estimate.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

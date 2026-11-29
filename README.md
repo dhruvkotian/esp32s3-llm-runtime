@@ -15,6 +15,9 @@ turned dense again reads the `.m8` FFN, not the last staged expert. The v0.1.0
 reference ids and the published throughput are unchanged. See
 [`CHANGELOG.md`](CHANGELOG.md) and [`docs/ENVELOPE.md`](docs/ENVELOPE.md).
 
+v0.4.0 development is in progress. Stage 1, the memory and storage baseline,
+is recorded in [`docs/MEMORY-BENCHMARKS.md`](docs/MEMORY-BENCHMARKS.md).
+
 Every measured configuration is recorded in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
 
@@ -76,11 +79,15 @@ provenance record (`provenance/`), not a dependency.
 | `docs/MANIFEST.md` | the manifest contract |
 | `docs/ENVELOPE.md` | the supported shape envelope and kernel guards |
 | `docs/MOE.md` | the MoE sidecar, routing, masks and cache statistics |
+| `docs/MEMORY-BENCHMARKS.md` | v0.4.0 Stage 1: internal SRAM, PSRAM, SD and mapped flash measurements |
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |
 | `examples/companion_probe/` | hardware regression: load, top-1, top-2, ids |
 | `examples/moe_generalisation/` | hardware regression: top-k, per-layer mask, MoE stats |
+| `examples/mem_bench/` | hardware benchmark: memory phases, SD and mapped flash |
 | `examples/model_switch_test/` | hardware acceptance: discovery, integrity, switching, rollback |
+| `tools/bench_summary.py` | summarise a `mem_bench` capture (median, p95, worst) |
+| `tools/capture_gate.py` | start a gated benchmark and capture the raw UART log |
 | `host/` | x86-64 build of the same core with a POSIX platform backend |
 | `host/atomicity_test.c` | failure-injection harness for the load/rollback contract |
 | `host/untrusted_probe.c` | deterministic malformed-input suite under ASan/UBSan |

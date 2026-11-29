@@ -144,17 +144,118 @@ larger-than-PSRAM models possible without pretending the storage is free.
 before allocation. KV and expert memory have defined lifetimes and ownership.
 Storage backends are selected from measurements, not assumptions.
 
+The work is sequenced. A later stage does not start until the earlier one has a
+reproducible artifact in the tree.
+
+#### Stage 1: memory and storage characterisation
+
+Measure the current runtime before changing the allocator, the KV cache or the
+expert cache. The measurements cover:
+
+- Internal SRAM: free before init, largest free block, peak allocation, stack
+  high-water mark and DMA-capable memory.
+- PSRAM: capacity, largest block, peak allocation, expert staging occupancy,
+  KV occupancy and fragmentation after repeated model loads.
+- SD: sequential and random reads at 4, 16 and 64 KiB, aligned and unaligned
+  offsets, first pass and repeated pass. Report median, p95 and worst latency,
+  not only throughput.
+- Flash: partition inventory, mapped read latency and throughput, and the
+  mapping capacity available to the application. The mapped benchmark is a
+  proxy until a dedicated read-only weight partition exists.
+
+Deliverables: `docs/MEMORY-BENCHMARKS.md`, `examples/mem_bench/`,
+`tools/bench_summary.py` and raw captures under `logs/hw/`. The benchmark must
+be re-runnable and must print its configuration with every result.
+
+#### Stage 2: memory planner
+
+Add a planner that answers before allocation, not after a failed `malloc`:
+
+```
+MemoryRequirements requiredMemory(const ModelInfo &model,
+                                  const RuntimeConfig &config);
+```
+
+The plan covers internal SRAM (runtime workspace, kernel workspace, stack
+reservation, DMA buffers), PSRAM (model staging, KV cache, expert cache,
+working buffers), alignment, allocator metadata, fragmentation margin and a
+safety reserve. It reports peak internal and PSRAM, available memory, and
+`SUPPORTED` or `INSUFFICIENT_MEMORY` with the failing requirement named.
+
+Add `LlmRuntime::requiredMemory()` before load and `LlmRuntime::stats()` for
+actual allocations. A model that passes manifest validation but cannot fit must
+be refused before the working set is allocated.
+
+#### Stage 3: KV-cache manager
+
+Make the KV cache an independent subsystem with:
+
+| Feature | Purpose |
+|---|---|
+| Context limit | runtime-selected maximum context within the model capability |
+| Cache reset | cleanly reset the active sequence |
+| Prefix reuse | reuse computed attention state for a matching prefix |
+
+Prefix reuse requires the model identity, tokenizer, token ids, attention
+configuration, positional encoding and cache precision to match. Matching the
+visible text is not sufficient. Tests cover empty, short, maximum and
+overflowing contexts, reset and reuse, prefix reuse, model switching and
+multiple independent sessions.
+
+#### Stage 4: expert staging and cache management
+
+Make the expert cache configurable and compare policies against traces:
+
+| Policy | What it tests |
+|---|---|
+| No cache | baseline external fetch cost |
+| LRU | general-purpose replacement |
+| Order-aware | uses expert execution order |
+| Predictive prefetch | loads likely upcoming experts |
+| Static hot set | keeps frequent experts resident |
+
+PSRAM is the default hot set; internal SRAM stays reserved for execution
+buffers. Record hit rate, misses, evictions, bytes fetched, fetch latency,
+prefetch usefulness, peak occupancy and FFN time. The acceptance test is a
+measurable improvement over the uncached baseline with identical model output.
+
+#### Stage 5: SD versus flash paging experiment
+
+Compare PSRAM, SD and memory-mapped flash as weight sources for the expert
+access pattern: random reads, access latency, sustained throughput, capacity,
+paging overhead and cache effectiveness. SD remains the deployment and
+bulk-storage backend. Flash is not adopted as the primary paging source until
+the measurements justify it, and mapping capacity is shared with the
+application and read-only.
+
+#### Stage 6: no-PSRAM profile and energy
+
+Add a no-PSRAM row to the compatibility matrix. This does not require every
+model to run without PSRAM. It requires the allocator to handle absent PSRAM,
+unsupported configurations to be detected, a sufficiently small synthetic model
+to use the internal-memory path where feasible, and errors instead of crashes.
+
+Record idle power, generation power, total energy, generated tokens and energy
+per token at fixed clocks and consistent peripheral activity. Energy numbers
+from different boards or power configurations are not comparable.
+
 **Acceptance criteria.**
 
+- [x] `docs/MEMORY-BENCHMARKS.md` records internal SRAM, PSRAM, SD and flash
+      measurements with median, p95 and worst latency, and the raw capture is
+      committed.
 - [ ] The planner accounts for allocator alignment and metadata, stack and DMA
-      reservations, camera or audio buffers when enabled, KV cache growth,
-      expert staging, fragmentation, and a safety reserve.
+      reservations, KV cache growth, expert staging, fragmentation, and a
+      safety reserve.
 - [ ] `requiredMemory()` is available before load and matches observed peak
       within a documented tolerance.
+- [ ] A model that cannot fit is refused before working-set allocation, with an
+      error that names the failing requirement.
 - [ ] KV management supports reset, context capping and prefix reuse.
 - [ ] Prefix reuse requires matching token ids, model identity, tokenizer,
       RoPE configuration and cache precision. A mismatch forces a reset.
-- [ ] Expert staging uses a hot set with an explicit eviction policy.
+- [ ] Expert staging uses a hot set with an explicit eviction policy, and the
+      policy is chosen from traces rather than assumed.
 - [ ] Storage backends are benchmarked, not assumed:
 
       | Backend | Role |
@@ -166,16 +267,19 @@ Storage backends are selected from measurements, not assumptions.
 - [ ] The storage benchmark measures random-access latency, sustained reads,
       cache misses, mapping overhead and available mapping capacity.
 - [ ] Flash is not adopted as the primary paging source until those
-      measurements exist. Mapping capacity is shared with the application and
-      is read-only.
+      measurements exist.
 - [ ] A no-PSRAM profile is tested, or the limitation is stated explicitly.
-- [ ] Energy per token is recorded in the compatibility matrix.
+- [ ] Energy per token is recorded in the compatibility matrix, or the missing
+      instrumentation is stated as the blocker.
 
 **Dependencies.** v0.3.0 envelope, plus the memory fields in the v0.2.0
 manifest.
 
-**Out of scope.** Swap files, compression of expert weights, and multi-model
-residency beyond the documented cache slots.
+**Out of scope.** Camera and human detection, audio interaction, persistent
+agent memory, ParoClaw integration, arbitrary model architectures, a universal
+flash paging system before benchmarking, large-scale asynchronous expert
+loading, swap files, compression of expert weights, and multi-model residency
+beyond the documented cache slots.
 
 ### v0.5.0: Developer experience
 
