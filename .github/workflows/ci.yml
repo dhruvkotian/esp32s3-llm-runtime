@@ -223,11 +223,23 @@ jobs:
         with:
           version: 1.5.1
 
-      - name: Cache the ESP32 core
+      - name: Cache the ESP32-S3 core
         uses: actions/cache@v4
         with:
-          path: ~/.arduino15
-          key: arduino15-esp32-3.3.12-${{ runner.os }}
+          # Only the pieces an ESP32-S3 build needs. Caching all of
+          # ~/.arduino15 carries every chip family and both toolchains, which
+          # is about 3.4 GB compressed; this set is about 0.5 GB. `core
+          # install` is a no-op when the platform is present, so a hit never
+          # pulls the missing RISC-V and other-chip tools.
+          path: |
+            ~/.arduino15/packages/esp32/hardware/esp32/3.3.12
+            ~/.arduino15/packages/esp32/tools/esp-x32
+            ~/.arduino15/packages/esp32/tools/esp32s3-libs
+            ~/.arduino15/packages/esp32/tools/esptool_py
+            ~/.arduino15/packages/esp32/tools/esp32-arduino-libs
+            ~/.arduino15/packages/esp32/tools/mkspiffs
+            ~/.arduino15/packages/builtin
+          key: arduino15-esp32s3-3.3.12-v2-${{ runner.os }}
 
       - name: Install the pinned ESP32 core
         run: |
@@ -256,11 +268,23 @@ jobs:
         with:
           version: 1.5.1
 
-      - name: Cache the ESP32 core
+      - name: Cache the ESP32-S3 core
         uses: actions/cache@v4
         with:
-          path: ~/.arduino15
-          key: arduino15-esp32-3.3.12-${{ runner.os }}
+          # Only the pieces an ESP32-S3 build needs. Caching all of
+          # ~/.arduino15 carries every chip family and both toolchains, which
+          # is about 3.4 GB compressed; this set is about 0.5 GB. `core
+          # install` is a no-op when the platform is present, so a hit never
+          # pulls the missing RISC-V and other-chip tools.
+          path: |
+            ~/.arduino15/packages/esp32/hardware/esp32/3.3.12
+            ~/.arduino15/packages/esp32/tools/esp-x32
+            ~/.arduino15/packages/esp32/tools/esp32s3-libs
+            ~/.arduino15/packages/esp32/tools/esptool_py
+            ~/.arduino15/packages/esp32/tools/esp32-arduino-libs
+            ~/.arduino15/packages/esp32/tools/mkspiffs
+            ~/.arduino15/packages/builtin
+          key: arduino15-esp32s3-3.3.12-v2-${{ runner.os }}
 
       - name: Install the pinned ESP32 core
         run: |
