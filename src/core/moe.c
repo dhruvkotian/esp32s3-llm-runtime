@@ -970,6 +970,11 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     return MOE_OK;
 }
 
+size_t moe_ctx_size(void)
+{
+    return sizeof(moe_ctx_t);
+}
+
 void moe_unbind(llm_t *m)
 {
     if (!m) {

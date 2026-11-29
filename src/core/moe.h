@@ -217,6 +217,10 @@ int moe_bind(llm_t *m, moe_stage_t *st);
 // Remove the hook and free the sidecar and its state.
 void moe_unbind(llm_t *m);
 
+// Bytes of the private MoE context. The memory planner accounts for this
+// allocation without including the definition of moe_ctx_t.
+size_t moe_ctx_size(void);
+
 // expert = -1 uses the router dot product; 0..E-1 pins one expert and disables
 // round-robin. moe_set_round_robin() alternates per layer on every call, which
 // is the worst case for copy traffic.

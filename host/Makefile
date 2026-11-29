@@ -36,7 +36,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-tools \
-        check-alloc atomicity clean
+        check-alloc check-plan atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -72,6 +72,17 @@ check-tools:
 # optimistic, so the hooks get their own gate.
 check-alloc: $(BUILD)/alloc_probe
 	./$(BUILD)/alloc_probe
+
+# The planner is pure arithmetic, so its gate needs no weights and no board.
+PLAN_CORE := ../src/rt_plan.c $(CORE) dot_s8_host.c rt_platform_posix.c
+
+$(BUILD)/plan_probe: plan_probe.c $(PLAN_CORE) $(wildcard ../src/*.h) \
+                     $(wildcard ../src/core/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ plan_probe.c $(PLAN_CORE) $(LDLIBS)
+
+check-plan: $(BUILD)/plan_probe
+	./$(BUILD)/plan_probe
 
 # Failure injection: a failed switch must leave the old model generating the
 # same tokens. Requires the reference model, a second model and a scratch dir.

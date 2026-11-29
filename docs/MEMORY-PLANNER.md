@@ -1,0 +1,169 @@
+# Memory planner
+
+v0.4.0 Stage 2. The planner answers one question before the runtime allocates
+anything: can this model, with this configuration, be loaded on this board?
+It is pure arithmetic. It does not open the model, allocate memory or change
+the live model.
+
+- Header: `src/rt_plan.h`
+- Implementation: `src/rt_plan.c`
+- Host gate: `make -C host check-plan`
+- Allocation inventory it is built from: `docs/ALLOCATIONS.md`
+
+## API
+
+```c
+rt_plan_model_t  model = { ... };   // geometry and header byte totals
+rt_plan_config_t cfg   = { ... };   // build flags, heaps, active model
+rt_plan_t        plan;
+rt_plan_item_t   items[64];
+
+int rc = rt_plan_compute(&model, &cfg, &plan, items, 64);
+if (rc == 0 && plan.status == RT_PLAN_SUPPORTED) {
+    // safe to load
+}
+```
+
+`items` is optional. Pass `NULL, 0` when only the totals are needed; the
+verdict and the per-phase totals are identical.
+
+## What it computes
+
+The plan is built from the same expressions the runtime uses, in the order the
+runtime uses them. Every row is an `rt_plan_item_t` with a name, a phase mask,
+a tier, the requested size and the size after alignment. The five phases are:
+
+| Phase | What is live |
+|---|---|
+| inspect | the 4 KiB header, the manifest text, and optionally a full-file hash |
+| load | model blob, state, int8 weights, norms, tokenizer, worker stack, sidecar |
+| steady | the resident set after the load, including the retained blob |
+| decode | steady plus the prompt ids and the two tokenizer scratch buffers |
+| switch | candidate resident set plus the previous model and its blob |
+
+Inspect transients are sequential, so the inspect phase costs the largest of
+them, not their sum. Every other phase is a sum.
+
+The item list covers the categories the Stage 2 requirements name: runtime
+structures, metadata, INT8 weights, FP32 KV caches, INT8 KV copies, KV scales,
+rotary tables, the hot attention window, expert staging, the attention worker
+stack, DMA workspace, temporary buffers, alignment and allocator overhead, and
+an optional caller reserve.
+
+## Accounting rules
+
+1. **Requested is not actual.** Each item is rounded to the allocator
+   granularity (`alloc_align`, 4 on the target) and the per-allocation
+   metadata (`alloc_header`, 0 on the target) is added. The board capture
+   `logs/hw/mem_bench_alloc_2026-11-29.log` shows that
+   `heap_caps_get_allocated_size()` returns the request for every allocation
+   at or above 18 bytes, so the planner does not apply a percentage.
+2. **Contiguous blocks matter.** The planner tracks the largest single request
+   in each tier and compares it with the snapshot's `largest` block. Total free
+   bytes alone are not enough.
+3. **The two stacks are separate.** The 4,096 B attention worker stack is a
+   heap allocation and is counted. The calling task's remaining stack is
+   `mem.stack_free`, reported as `stack_headroom` and compared with
+   `stack_floor`. They are never added together. The floor is supplied by the
+   caller from measured stress runs, not invented by the planner.
+4. **The blob is retained.** `rt_core_load()` keeps the validated blob as the
+   rollback source, so it is resident in every phase after the load.
+5. **No universal multiplier.** There is no `2.8%` or similar constant. A
+   caller that wants headroom sets `reserve_internal` or `reserve_psram`; the
+   default is zero.
+6. **The cache is not the switch path.** `rt_core_load()` uses
+   `model_commit()`, not `model_apply()`, so the `MODEL_CACHE_SLOTS` blobs are
+   not counted.
+
+## Int8 placement
+
+`llm_int8_alloc()` first tries one internal slab holding all eight quantised
+matrices and their scales. If no single block can take it, it keeps `tok_emb`
+in PSRAM and places the other seven biggest-first, each internal when a block
+is available. The planner reproduces both branches:
+
+- `slab <= free_after_state` and `slab <= largest_after_state`: one internal
+  `int8 weights slab` item;
+- otherwise: `int8 weights tok_emb` in PSRAM, then the seven matrices in
+  descending size order.
+
+`largest_after_state` subtracts the internal state total from the snapshot's
+largest block. That is conservative: the state allocations may not all come
+from the largest block. On the reference board it reproduces the measured
+stories260k split of 227,840 B internal and 32,768 B PSRAM for the quantised
+bytes.
+
+The int8 KV buffers are counted whenever `kv_int8` is set, even when
+`head_size != 8` disables the fast path. That is what the runtime actually
+allocates today. Making the allocation conditional is a separate optimisation,
+to be measured after the planner is validated.
+
+## Switch accounting
+
+`rt_plan_compute()` reports `switch_internal` and `switch_psram` as the
+conservative sum of both working sets and both blobs. The verdict depends on
+the switch the caller asks for:
+
+- **Default (`require_both_resident == false`).** The runtime frees the old
+  working set before it commits the candidate and keeps the old blob as the
+  rollback source. The internal peak is the larger of the two working sets;
+  the old blob, the staged candidate blob and the larger PSRAM working set are
+  live together. This is the path `rt_core_load()` uses today.
+- **`require_both_resident == true`.** A non-destructive switch: the old
+  working set must stay usable while the candidate is committed, so both must
+  fit in the tier at once. The plan returns
+  `RT_PLAN_INSUFFICIENT_SWITCH_MEMORY` when they do not.
+
+The peak is compared with the tier's total capacity, not with the current free
+bytes. The old model is already resident, so free bytes alone would understate
+what the switch has to hold.
+
+## Statuses
+
+| Status | Meaning |
+|---|---|
+| `SUPPORTED` | every phase fits, including the largest contiguous request |
+| `INSUFFICIENT_INTERNAL` | internal SRAM cannot supply the resident set |
+| `INSUFFICIENT_PSRAM` | PSRAM cannot supply the resident set, or is absent |
+| `FRAGMENTATION_RISK` | total free bytes suffice but no single block is large enough |
+| `INSUFFICIENT_SWITCH_MEMORY` | the switch peak does not fit next to the active model |
+
+`failed_item` points at the largest item in the tier that failed, so a caller
+can name the allocation that did not fit.
+
+## Agreement with the Stage 1 capture
+
+The host test pins the plan against `logs/hw/mem_bench_2026-11-29.log`:
+
+| Quantity | Measured | Planned | Note |
+|---|---:|---:|---|
+| stories260k internal load | 281,188 | 285,476 | +1.5%, includes the 4 KiB worker stack |
+| stories260k PSRAM load | 1,394,264 | 1,360,640 | -2.4%, see the residual below |
+| stories260k KV internal | 20,480 | 20,480 | exact |
+| stories260k KV PSRAM | 1,032,192 | 1,032,192 | exact |
+| synthetic48 KV PSRAM | 311,296 | 311,296 | exact |
+| synthetic48 int8 slab | not isolated | 135,168 | the plan chooses the slab branch |
+
+The PSRAM load is about 33.6 KiB below the measured delta. That residual is
+not a tensor. It is consistent with the file-system and SD driver workspace
+the first read allocates: the switch deltas, which do not re-open the card for
+the first time, match the model to within a few percent. The planner models
+the runtime's allocations, not the platform's I/O buffers, and the host test
+allows a 3% band. The internal direction is the safe one: the plan is slightly
+above the measurement.
+
+## Edge cases in the host gate
+
+`host/plan_probe.c` covers:
+
+- the stories260k and synthetic48 plans above;
+- synthetic48 counting the INT8 KV buffers that its head size never uses;
+- oversized internal memory refused before any allocation;
+- insufficient PSRAM with its own status;
+- a board with no PSRAM at all;
+- a fragmented internal heap that fails on the largest block, not the total;
+- an A to B switch that reports both working sets and both blobs;
+- a non-destructive switch that does not fit;
+- an invalid geometry that returns an error;
+- a short item array and a `NULL` item array that change no total;
+- the inspect phase using the largest transient, not the sum.

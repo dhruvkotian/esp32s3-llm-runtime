@@ -19,6 +19,17 @@ All notable changes to this project are documented here. The format follows
   the int8 copies, scales, rotary table and internal hot window, not the int8
   part alone. On stories260k that is 1,052,672 B, about 4x the int8-only
   estimate.
+- v0.4.0 Stage 2 allocation inventory (`docs/ALLOCATIONS.md`): every model,
+  sidecar, tokenizer and decode allocation with its expression, tier,
+  alignment, phase and lifetime. `rt_mem_snapshot()` and `rt_alloc_size()`
+  expose the measured heaps and the allocator's reservation, and `make
+  check-alloc` gates them.
+- Host memory planner (`docs/MEMORY-PLANNER.md`): `rt_plan_compute()` rebuilds
+  the allocation list for a model and configuration, reports five phases, and
+  answers whether the internal and PSRAM tiers can supply the load, including
+  the largest contiguous block and a rollback-safe switch. `make check-plan`
+  covers the stories260k and synthetic48 plans, fragmentation, no-PSRAM,
+  insufficient switch memory and invalid input.
 
 ## [0.3.0] - 2026-11-29
 

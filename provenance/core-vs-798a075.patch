@@ -2385,7 +2385,19 @@
               MOE_ACCESS_MODE == 2 ? "direct PSRAM" : "arena copy",
               m->w1.rows, m->w1.cols, m->w1.stride,
               m->w2.rows, m->w2.cols, m->w2.stride,
-@@ -809,17 +979,22 @@
+@@ -800,6 +970,11 @@
+     return MOE_OK;
+ }
+ 
++size_t moe_ctx_size(void)
++{
++    return sizeof(moe_ctx_t);
++}
++
+ void moe_unbind(llm_t *m)
+ {
+     if (!m) {
+@@ -809,17 +984,22 @@
      m->moe_ffn = NULL;
      m->moe_ffn_done = NULL;
      m->moe = NULL;
@@ -2415,7 +2427,7 @@
      free(c->buf0);
      free(c->buf1);
      free(c->trace);
-@@ -851,14 +1026,77 @@
+@@ -851,14 +1031,77 @@
      }
  }
  
@@ -2496,7 +2508,7 @@
  }
  
  void moe_set_access(llm_t *m, int mode)
-@@ -879,10 +1117,18 @@
+@@ -879,10 +1122,18 @@
          for (int i = 0; i < c->st.layers; i++) {
              c->cur[i] = -1;
          }
@@ -2515,7 +2527,7 @@
  }
  
  int moe_get_top_k(const llm_t *m)
-@@ -942,6 +1188,23 @@
+@@ -942,6 +1193,23 @@
          return;
      }
      *out = c->stats;
@@ -2539,7 +2551,7 @@
  }
  
  void moe_reset_stats(llm_t *m)
-@@ -955,7 +1218,18 @@
+@@ -955,7 +1223,18 @@
      c->stats.layers = c->st.layers;
      c->stats.mode = c->access;
      c->stats.top_k = c->top_k;
@@ -2558,7 +2570,7 @@
  }
  
  // Drop the resident state so the next forward starts cold. Used between
-@@ -971,7 +1245,18 @@
+@@ -971,7 +1250,18 @@
      }
      c->ptr_expert = -1;
      c->prev_expert = -1;
@@ -2682,7 +2694,18 @@
      uint32_t bytes_copied;
      uint32_t psram_bytes;
      uint32_t copy_us;
-@@ -192,13 +225,22 @@
+@@ -184,6 +217,10 @@
+ // Remove the hook and free the sidecar and its state.
+ void moe_unbind(llm_t *m);
+ 
++// Bytes of the private MoE context. The memory planner accounts for this
++// allocation without including the definition of moe_ctx_t.
++size_t moe_ctx_size(void);
++
+ // expert = -1 uses the router dot product; 0..E-1 pins one expert and disables
+ // round-robin. moe_set_round_robin() alternates per layer on every call, which
+ // is the worst case for copy traffic.
+@@ -192,13 +229,22 @@
  
  // Runtime experiment controls. The compile-time MOE_ACCESS_MODE remains the
  // published default; these only change the current bound context, so one image

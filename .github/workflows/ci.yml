@@ -57,6 +57,10 @@ jobs:
         working-directory: host
         run: make check-alloc
 
+      - name: Memory planner
+        working-directory: host
+        run: make check-plan
+
       - name: Second model (committed fixture)
         working-directory: host
         run: |
