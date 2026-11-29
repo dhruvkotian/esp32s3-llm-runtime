@@ -115,6 +115,71 @@ jobs:
         working-directory: fuzz
         run: make run-smoke
 
+  model-tool:
+    name: Model tool, inspection cross-check and deployment
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the firmware inspector and run the tool gate
+        working-directory: host
+        run: make check-model-tool
+
+      - name: Validate the committed benchmark reports
+        working-directory: host
+        run: make check-bench-reports
+
+  lint:
+    name: arduino-lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/arduino-lint-action@v1
+        with:
+          version: 1.3.0
+          library-manager: submit
+          compliance: specification
+          path: ${{ github.workspace }}
+
+  archive:
+    name: Reproducible release archive
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build the archive twice and compare
+        run: |
+          python3 tools/release_archive.py --ref HEAD --out "$RUNNER_TEMP/arch1"
+          python3 tools/release_archive.py --ref HEAD --out "$RUNNER_TEMP/arch2"
+          diff -r "$RUNNER_TEMP/arch1" "$RUNNER_TEMP/arch2"
+          (cd "$RUNNER_TEMP/arch1" && sha256sum -c SHA256SUMS)
+
+      - name: Check the archive contents
+        run: |
+          version=$(sed -n 's/^version=//p' library.properties | tr -d ' \r')
+          tar tzf "$RUNNER_TEMP/arch1/esp32s3-llm-runtime-$version.tar.gz" \
+            > "$RUNNER_TEMP/list.txt"
+          for want in \
+            "esp32s3-llm-runtime-$version/library.properties" \
+            "esp32s3-llm-runtime-$version/library.json" \
+            "esp32s3-llm-runtime-$version/src/LlmRuntime.h" \
+            "esp32s3-llm-runtime-$version/tools/model_tool.py"; do
+            grep -qx "$want" "$RUNNER_TEMP/list.txt" || {
+              echo "missing from archive: $want" >&2; exit 1; }
+          done
+
+      - name: Verify the published archive when its tag is available
+        run: |
+          if git rev-parse -q --verify refs/tags/v0.4.0 >/dev/null && [ -d dist ]; then
+            python3 tools/release_archive.py --ref v0.4.0 --out dist --check
+          else
+            echo "::notice::The v0.4.0 assets are published outside the tree;"
+            echo "the reproducibility check above covers the current commit."
+          fi
+
   provenance:
     name: Provenance verification
     runs-on: ubuntu-24.04

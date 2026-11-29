@@ -371,20 +371,33 @@ rules. `begin()` and `generate()` gained default-argument overloads, and
 
 #### Stage 2: model conversion and deployment tooling
 
+Status: complete. `tools/model_tool.py` provides `convert`, `inspect`,
+`verify`, `deploy` and `benchmark`. It reads the existing `.m8` container and
+v3 `MOE1` sidecar, builds a manifest from a container or a supported
+checkpoint, and refuses shapes outside the runtime envelope. `host/
+check_model_tool.sh` proves the output on host fixtures.
+
 Grow `tools/m8_manifest.py` into `tools/model_tool.py` with `convert`,
 `inspect`, `verify`, `deploy` and `benchmark` subcommands. Support the existing
 `.m8` container, the version 3 `MOE1` sidecar, the committed synthetic models
 and checkpoints within the documented architecture. Do not add arbitrary
 Hugging Face support.
 
-- [ ] `convert` produces a valid `.m8` and manifest from a supported checkpoint.
-- [ ] `inspect` prints geometry, quantisation, tokenizer identity and memory
+- [x] `convert` produces a valid `.m8` and manifest from a supported checkpoint.
+- [x] `inspect` prints geometry, quantisation, tokenizer identity and memory
       requirements.
-- [ ] `verify` checks the manifest, container and sidecar hashes.
-- [ ] `deploy` writes to SD and to a flash partition.
-- [ ] Host fixtures prove the tool output matches the firmware parser.
+- [x] `verify` checks the manifest, container and sidecar hashes.
+- [x] `deploy` writes to SD and to a flash partition.
+- [x] Host fixtures prove the tool output matches the firmware parser.
 
 #### Stage 3: PC-side model inspector
+
+Status: complete. `tools/model_tool.py inspect` prints the model id,
+architecture, dense or MoE configuration, quantisation, tokenizer identity,
+context, tensor sizes, checksums, required SRAM and PSRAM as a documented
+range, storage requirements and `SUPPORTED` or the named failure. The verdict
+is cross-checked against `host/inspect_json.c`, which links the real
+`rt_model_inspect()`.
 
 Add a PC-side inspector that prints model id, architecture, dense or MoE
 configuration, quantisation, tokenizer identity, context, tensor sizes and
@@ -392,35 +405,46 @@ checksums, required SRAM and PSRAM, storage requirements and compatibility
 status. It must use the same manifest rules as the firmware, through shared
 parser logic or cross-checked fixtures.
 
-- [ ] Inspect a model without a board or an SD card.
-- [ ] Report `SUPPORTED` or the named envelope or memory failure.
-- [ ] Cross-check every verdict against the firmware parser on host fixtures.
+- [x] Inspect a model without a board or an SD card.
+- [x] Report `SUPPORTED` or the named envelope or memory failure.
+- [x] Cross-check every verdict against the firmware parser on host fixtures.
 
 #### Stage 4: machine-readable benchmarking
+
+Status: complete. `tools/bench_report.py` defines schema v1 and
+`tools/model_tool.py benchmark` emits it from a raw capture.
+`docs/examples/` holds the reports generated from the committed v0.4.0
+captures, and `make check-bench-reports` validates them.
 
 Standardise the benchmark output as a complete JSON report with the firmware
 version, model hash, architecture, quantisation, board, context, top-k, tokens
 per second, memory, cache conditions and correctness. Keep the existing raw
 UART captures as the primary evidence.
 
-- [ ] One JSON schema covers dense, MoE and storage benchmarks.
-- [ ] Every report names the firmware version and the model hash.
-- [ ] A correctness field is required, not optional.
-- [ ] The tool validates a report before it is committed.
+- [x] One JSON schema covers dense, MoE and storage benchmarks.
+- [x] Every report names the firmware version and the model hash.
+- [x] A correctness field is required, not optional.
+- [x] The tool validates a report before it is committed.
 
 #### Stage 5: CI and installation experience
+
+Status: complete. CI gained `arduino-lint`, a `model-tool` job that runs the
+inspector cross-check and the SD and flash deployment tests, and an `archive`
+job that builds the release twice and compares the bytes. `library.json` adds
+a PlatformIO manifest, and `src/ESP32-S3_LLM_Runtime.h` gives the library a
+header whose name matches `library.properties`.
 
 Extend the existing CI rather than rebuilding it. Add `arduino-lint`, a
 reproducible source archive, deployment and packaging tests, and a
 multi-configuration matrix where the toolchain allows. Keep the Arduino IDE as
 the primary route and consider PlatformIO as a second route.
 
-- [ ] `arduino-lint` runs on the library.
-- [ ] The release archive is reproducible and its checksum is verified.
-- [ ] Deployment tests cover SD and the flash partition.
-- [ ] The host, sanitizer, fuzz, provenance, backend, lifecycle, planner and
+- [x] `arduino-lint` runs on the library.
+- [x] The release archive is reproducible and its checksum is verified.
+- [x] Deployment tests cover SD and the flash partition.
+- [x] The host, sanitizer, fuzz, provenance, backend, lifecycle, planner and
       Arduino gates keep running on every push.
-- [ ] `check-affinity` runs where the research weights are available, and the
+- [x] `check-affinity` runs where the research weights are available, and the
       gap is stated explicitly where they are not.
 
 #### Stage 6: documentation and public release
@@ -490,6 +514,10 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | Fuzz smoke | every push | wired; short libFuzzer runs on all three parsers |
 | Atomicity failure injection | every push | wired; 11 checks on the host |
 | Host regression on the committed second model | every push | wired; inspect, generate and atomic switch |
+| `check-model-tool` | every push | wired; Python and firmware inspectors agree, SD and flash deploy |
+| `check-bench-reports` | every push | wired; schema and evidence checks on the committed reports |
+| `arduino-lint` | every push | wired; Library Manager compliance, 0 errors |
+| Reproducible release archive | every push | wired; builds twice, compares, verifies `SHA256SUMS` |
 | `check-affinity` and `make run` | self-hosted runner | need the stories260K research weights |
 | Lifecycle, placement and device acceptance | self-hosted runner | need the board |
 

@@ -1,0 +1,42 @@
+{
+  "name": "ESP32-S3 LLM Runtime",
+  "version": "0.4.0",
+  "description": "Model-driven int8 transformer runtime for the ESP32-S3. Loads .m8 models and MOE1 sidecars from SD or a flash partition, generates greedy tokens, and reports memory and timing.",
+  "keywords": [
+    "esp32",
+    "esp32-s3",
+    "llm",
+    "transformer",
+    "int8",
+    "inference",
+    "moe"
+  ],
+  "authors": [
+    {
+      "name": "Dhruv Kotian",
+      "maintainer": true
+    }
+  ],
+  "license": "GPL-3.0-only",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "headers": "LlmRuntime.h",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dhruvkotian/esp32s3-llm-runtime.git"
+  },
+  "export": {
+    "exclude": [
+      "docs",
+      "host",
+      "fuzz",
+      "logs",
+      "provenance",
+      "runs",
+      "dist",
+      "build",
+      ".github",
+      "*.md"
+    ]
+  }
+}

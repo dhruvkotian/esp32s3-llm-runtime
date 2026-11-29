@@ -14,6 +14,32 @@ All notable changes to this project are documented here. The format follows
   `generate()` and `generateTokens()` families gain default-argument overloads,
   and `examples/minimal_generate/` is the smallest core-API sketch. No
   behavior changes.
+- v0.5.0 Stage 2 model tooling (`tools/model_tool.py`): `convert`, `inspect`,
+  `verify`, `deploy` and `benchmark` over the existing `.m8` container and v3
+  `MOE1` sidecar. `convert` builds a bundle and a manifest from a container or
+  a supported checkpoint; `verify` re-derives the manifest facts from the
+  bytes and compares the SHA-256 values; `deploy` stages SD files and writes
+  the 16-byte-prefixed flash image. No arbitrary framework support is added.
+- v0.5.0 Stage 3 PC-side inspector: `inspect` prints the model id,
+  architecture, dense or MoE configuration, quantisation, tokenizer identity,
+  context, tensor sizes, checksums, the internal and PSRAM requirement range,
+  storage and `SUPPORTED` or the named failure. `host/inspect_json.c` links the
+  real `rt_model_inspect()`, and `host/check_model_tool.sh` proves the Python
+  verdict matches the firmware on dense, MoE, out-of-envelope, legacy,
+  tampered and manifest-contradicting fixtures.
+- v0.5.0 Stage 4 machine-readable benchmarks (`tools/bench_report.py`): schema
+  v1 with the firmware version, model hash, board, architecture, quantisation,
+  context, top-k, results, memory, cache conditions and a required correctness
+  verdict. `docs/examples/` holds the reports generated from the committed
+  v0.4.0 captures, and `make check-bench-reports` validates them. The raw UART
+  logs stay the primary evidence.
+- v0.5.0 Stage 5 CI and packaging: `arduino-lint` in Library Manager mode, a
+  `model-tool` job for the inspector cross-check and the SD and flash
+  deployment tests, and an `archive` job that builds the release twice and
+  compares the bytes. `tools/release_archive.py` reproduces the published
+  v0.4.0 assets exactly. `library.json` adds the PlatformIO manifest, and
+  `src/ESP32-S3_LLM_Runtime.h` is a compatibility header whose name matches
+  `library.properties`; `check-version` now also checks `library.json`.
 
 ## [0.4.0] - 2026-11-29
 

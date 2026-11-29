@@ -13,6 +13,7 @@ set -u
 
 PROPS=../library.properties
 HDR=../src/rt_version.h
+PLATFORMIO=../library.json
 
 fail=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -36,6 +37,18 @@ else
         pass "version components agree with the string"
     else
         bad "components are $maj.$min.$pat, string is $str"
+    fi
+fi
+
+# PlatformIO reads library.json, which carries its own copy of the version.
+if [ -f "$PLATFORMIO" ]; then
+    pio=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$PLATFORMIO")
+    if [ -z "$pio" ]; then
+        bad "could not read version from $PLATFORMIO"
+    elif [ "$pio" = "$prop" ]; then
+        pass "library.json and library.properties agree ($pio)"
+    else
+        bad "library.json=$pio, library.properties=$prop"
     fi
 fi
 
