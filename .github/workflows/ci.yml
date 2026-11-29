@@ -1,0 +1,102 @@
+name: CI
+
+# Gates that run on every push and pull request. See docs/ROADMAP.md.
+#
+# Deliberately absent: check-affinity, the host id regression and the
+# lifecycle test. All three need the stories260K weights and the MOE1
+# sidecar, which are not redistributable from this repository yet. Faking a
+# pass would be worse than reporting the gap, so the host job says so and
+# moves on. A redistributable fixture is a v0.2.0 deliverable.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    name: Host build and backend selection
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the host probe
+        working-directory: host
+        run: make
+
+      - name: Backend selection regression
+        working-directory: host
+        run: make check-backend
+
+      - name: Report model-dependent gates
+        working-directory: host
+        run: |
+          echo "::notice title=Skipped::check-affinity and the host id regression need"
+          echo "the stories260K weights and MOE1 sidecar, which are not in this"
+          echo "repository. See docs/ROADMAP.md (CI gates)."
+
+  provenance:
+    name: Provenance verification
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check recorded hashes
+        run: sha256sum -c SOURCES.sha256
+
+      - name: Clone the base tree
+        run: |
+          git clone --filter=blob:none --no-checkout \
+            https://github.com/dhruvkotian/esp32s3-inference.git /tmp/inference
+          git -C /tmp/inference checkout --detach \
+            798a07570498ab69adb54d3755ef13ebd32dfbba
+
+      - name: Regenerate and compare
+        env:
+          BASE_REPO: /tmp/inference
+        run: |
+          ./provenance/regen.sh
+          # Regeneration must be a no-op: the recorded hashes match the
+          # working tree, and the patch reproduces the core from the base.
+          git diff --exit-code -- SOURCES.sha256 provenance/core-vs-798a075.patch
+
+  arduino:
+    name: Arduino example build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [lifecycle_test, companion_probe]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: 1.5.1
+
+      - name: Cache the ESP32 core
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino15-esp32-3.3.12-${{ runner.os }}
+
+      - name: Install the pinned ESP32 core
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls \
+            https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.12
+
+      - name: Compile ${{ matrix.example }}
+        run: |
+          arduino-cli compile \
+            --fqbn "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240" \
+            --library . \
+            --warnings all \
+            examples/${{ matrix.example }} \
+            --output-dir /tmp/arduino-out

@@ -1,5 +1,7 @@
 # ESP32-S3 LLM Runtime
 
+[![CI](https://github.com/dhruvkotian/esp32s3-llm-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/dhruvkotian/esp32s3-llm-runtime/actions/workflows/ci.yml)
+
 A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.

@@ -220,10 +220,10 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 
 | Gate | Runs on | Status |
 |---|---|---|
-| Host build | every push | available now |
-| `check-backend` | every push | available now |
-| Provenance verification | every push | available now |
-| Arduino example compile | every push | available now |
+| Host build | every push | wired in `.github/workflows/ci.yml` |
+| `check-backend` | every push | wired in `.github/workflows/ci.yml` |
+| Provenance verification | every push | wired; clones the public base tree |
+| Arduino example compile | every push | wired, both examples |
 | `check-affinity` and host regression | every push | needs a redistributable model fixture |
 | Lifecycle and placement | self-hosted runner | needs the board |
 
