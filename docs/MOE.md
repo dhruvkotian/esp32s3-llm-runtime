@@ -1,0 +1,202 @@
+# MoE sidecar contract
+
+This is the contract for the `MOE1` sidecar that `bindMoe()` attaches to a
+loaded `.m8` model. It covers the file layout, the routing and gate semantics,
+per-layer enablement, integrity, and the statistics the runtime reports.
+
+The sidecar is a synthetic prototype, not a trained MoE. It supplies
+alternative FFN parameter sets; attention, embeddings and norms stay with the
+backbone model. Quality and routing-quality claims are explicitly out of scope.
+
+## What the sidecar contains
+
+A sidecar is a 4 KiB header followed by a payload. All integers are
+little-endian. Offsets in the header are relative to the payload, except
+`header_bytes` and `file_bytes`.
+
+| Offset | Type | Field | Meaning |
+|---:|---|---|---|
+| 0 | char[4] | magic | `MOE1` |
+| 4 | u16 | version | 1 or 2 |
+| 6 | u16 | header_bytes | 4096 |
+| 8 | u32 | file_bytes | whole file |
+| 12 | u32 | payload_bytes | `file_bytes - header_bytes` |
+| 16 | u32 | flags | bit 0: router is float32; bit 1: synthetic |
+| 20 | u32 | header_crc32 | CRC-32 of the header with this field zero |
+| 24 | u8[32] | payload_sha256 | SHA-256 of the payload |
+| 56 | u16 | dim | model embedding width |
+| 58 | u16 | hidden | model FFN width |
+| 60 | u16 | layers | model layer count, at most 16 |
+| 62 | u16 | experts | expert count, 1 to 4 |
+| 64 | u8 | row_align | 16 |
+| 65 | u8[3] | reserved | zero |
+| 68 | u32 | model_sanity_crc | sanity fingerprint of expert 0's source model, advisory |
+| 72 | u32 | router_off | payload-relative, 4-byte aligned |
+| 76 | u32 | router_bytes | `layers * experts * dim * 4` |
+| 80 | u32 | expert_bytes | size of one expert block |
+| 84 | u32 | expert_off | payload-relative, 16-byte aligned |
+| 88 | u32 | w1q_off | expert-block-relative |
+| 92 | u32 | w1q_bytes | `layers * hidden * stride(dim)` |
+| 96 | u32 | w1s_off | expert-block-relative, 4-byte aligned |
+| 100 | u32 | w1s_bytes | `layers * hidden * 4` |
+| 104 | u32 | w2q_off | expert-block-relative |
+| 108 | u32 | w2q_bytes | `layers * dim * stride(hidden)` |
+| 112 | u32 | w2s_off | expert-block-relative |
+| 116 | u32 | w2s_bytes | `layers * dim * 4` |
+| 120 | u32 | w3q_off | expert-block-relative |
+| 124 | u32 | w3q_bytes | same as `w1q_bytes` |
+| 128 | u32 | w3s_off | expert-block-relative |
+| 132 | u32 | w3s_bytes | same as `w1s_bytes` |
+| 136 | char[32] | name | free-form |
+| 168 | char[32] | build | free-form |
+| 256 | u32 | layer_mask | version 2 only, see below |
+
+`stride(n)` is `(n + 15) & ~15`. Each expert block holds the three FFN
+matrices in the same row-major, 16-byte-strided int8 form as the `.m8` arena,
+so an expert update is a row-range copy. The block layout is:
+
+```
+w1q | w1s | w2q | w2s | w3q | w3s
+```
+
+with `w1q` at offset 0 and the other offsets given by the header. Bytes between
+regions are allowed and ignored.
+
+## Expert mapping
+
+All experts cover all layers. Expert `e` contributes rows
+`[layer * hidden, (layer + 1) * hidden)` of `w1`/`w3` and
+`[layer * dim, (layer + 1) * dim)` of `w2` for every layer. Version 2 does not
+add per-layer expert subsets; a sidecar that needs that is a future format
+version, not a reinterpretation of version 2.
+
+A missing or mismatched expert table is rejected at bind time:
+
+- `experts` outside 1 to 4 is `MOE_ERR_SHAPE`.
+- A tensor size that does not match the declared geometry is `MOE_ERR_SHAPE`.
+- `expert_off + experts * expert_bytes` beyond the payload is
+  `MOE_ERR_SHAPE`.
+- A sidecar whose `dim`, `hidden` or `layers` does not match the model is
+  `MOE_ERR_SHAPE`.
+
+## Router and gates
+
+The router is `float32[layers][experts][dim]`. For layer `l` the score of
+expert `i` is the dot product of the router row with the FFN input `xb`.
+
+Selection is deterministic: experts are ordered by descending score, then by
+ascending expert id. Equal scores therefore always pick the lower id first.
+The runtime never relies on a sort's stability.
+
+`k = 1` can be overridden by the pinned and round-robin experiment controls.
+Any `k > 1` uses the learned router, as top-2 did in v0.2.0.
+
+`top_k` may be 1 to `experts`. The gates are a softmax over the selected
+logits only:
+
+```
+g_j = exp(score_j - max) / sum_m exp(score_m - max)
+```
+
+and the FFN contribution is `sum_j g_j * expert_j(xb)`. For `k = 1` the gate is
+1. This matches the top-2 behaviour that shipped in v0.2.0, extended to any
+`k` up to the expert count.
+
+`moe_set_top_k()` rejects `k < 1` or `k > experts` with `MOE_ERR_SHAPE`.
+`rt_core_set_top_k()` and `LlmRuntime::setTopK()` return `RT_ERR_ARG` for the
+same input.
+
+## Per-layer enablement
+
+Version 1 has no mask: every layer uses MoE.
+
+Version 2 adds `layer_mask` at offset 256. Bit `l` set means layer `l` runs
+the MoE hook. Bit `l` clear means layer `l` runs the dense int8 FFN from the
+backbone model. A mask of 0 is a valid control: no layer uses MoE, and the
+model behaves exactly like the dense model. Bits at or above `layers` are
+invalid and the sidecar is rejected with `MOE_ERR_SHAPE`.
+
+The runtime can override the mask after binding:
+
+```c
+moe_set_layer_enabled(&llm, 0, false);   // layer 0 dense
+moe_get_layer_enabled(&llm, 0);          // false
+```
+
+`moe_bind()` sets `llm_t.moe_layer_mask` from the sidecar. `llm.c` tests the
+bit before calling the hook, so a disabled layer never routes, never copies an
+expert and never records MoE statistics. `moe_ffn_done()` is gated by the same
+bit, so the per-layer FFN timing stays dense for disabled layers.
+
+A mask of 0 is the dense control. `host/check_moe.sh` records the logits of the
+model before a sidecar is bound, then binds a mask-0 sidecar and requires the
+logits to be bit-exact, so an all-dense mask cannot silently change the
+backbone.
+
+Version 2 is opt-in. A version 1 sidecar keeps its exact previous meaning, so
+the frozen experimental artifacts still load and route on every layer.
+
+## Integrity
+
+- `header_crc32` covers the header with the CRC field zeroed. A mismatch is
+  `MOE_ERR_HEADER_CRC`.
+- `payload_sha256` covers the payload. It is verified on the load path and by
+  `RT_INSPECT_HASH`. A mismatch is `MOE_ERR_SHA`.
+- `model_sanity_crc` is advisory. It records the sanity fingerprint of the
+  model the experts were extracted from, so a mismatch is logged, not fatal,
+  because a sidecar can legitimately be paired with a retrained backbone.
+- There is no signature. Integrity is not authenticity: SHA-256 detects
+  corruption, it does not prove who produced the file.
+
+## Statistics
+
+`moe_get_stats()` reports counters and derived fields. Counters are reset by
+`moe_reset_stats()`; the derived fields are recomputed on every call.
+
+A *request* is one expert selected for one layer call, so a top-k call makes k
+requests. A request is a *hit* when the resident expert already answers it and
+a *miss* when a copy or retarget is needed. This is a cache view: `pairs`
+stays a per-layer-call count.
+
+| Field | Meaning |
+|---|---|
+| `route_calls` | hook invocations, `enabled_layers * forwards` |
+| `enabled_layers`, `layer_enabled[]` | current mask |
+| `route_count[e]`, `layer_count[l][e]` | selections per expert and per layer |
+| `expert_requests` | selected experts, summed over layer calls |
+| `hits`, `misses`, `hit_rate` | requests served by the resident expert, requests that needed a fetch, and `hits / expert_requests` (0 when none) |
+| `copies`, `copy_bytes`, `copy_us` | mode A transfers into the arena |
+| `direct_calls`, `direct_bytes`, `direct_us` | mode B pointer retargets |
+| `expert_fetches`, `expert_fetch_bytes`, `expert_fetch_us` | the mode's own fetch counters, so a caller does not branch |
+| `evictions` | resident slot replaced by a different expert |
+| `occupancy`, `peak_occupancy` | resident slots currently valid, and the high-water mark since the last reset |
+| `pairs` | layer calls with `k >= 2` |
+| `k_hist[k]` | layer calls per `k` |
+| `last_k[l]`, `last_pair[l][0..1]`, `last_gates[l][0..1]` | last decision per layer; `moe_trace_rec_t.ek/gk` carries the full selection |
+
+Mode A keeps one slot per layer, so its occupancy counts the layers that have
+a resident expert. Mode B keeps a single resident slot for the whole model, so
+its occupancy is 0 or 1. An eviction is counted whenever a slot that held a
+different expert is replaced, which is the signal a v0.4.0 replacement policy
+will act on.
+
+Mode A moves bytes with `memcpy`; `copy_bytes` is the amount moved. Mode B
+leaves the weights in PSRAM and retargets the `qmat_t` pointers, so
+`direct_bytes` is the amount addressed, not moved. `expert_fetch_bytes` is
+therefore mode-specific by design; comparing the two modes means comparing
+`expert_fetch_us` and the wall time, not the byte counters.
+
+The current policy is trivial: mode A has one slot per layer and mode B has no
+cache, so nothing is chosen or evicted by a heuristic. The counters measure
+that baseline. Choosing between resident experts, prefetching and a larger
+staging pool is the v0.4.0 memory work, and it will be judged against these
+numbers.
+
+## What is deliberately not in the sidecar
+
+- Per-layer expert subsets. All experts serve all MoE layers.
+- A trained router or gate normalisation beyond the selected-logit softmax.
+- Attention, embedding or norm overrides.
+- A signature or a key id.
+- A default `top_k`. The runtime chooses it; the manifest declares the range
+  the model supports.

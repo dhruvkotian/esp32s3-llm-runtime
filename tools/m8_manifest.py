@@ -121,19 +121,29 @@ def parse_moe(path):
     h = blob[:MOE_HEADER_BYTES]
     if h[:4] != MOE_MAGIC:
         raise FormatError(f"{path}: bad magic {h[:4]!r}")
-    if u16(h, 4) != MOE_VERSION or u16(h, 6) != MOE_HEADER_BYTES:
+    if u16(h, 4) not in (1, 2) or u16(h, 6) != MOE_HEADER_BYTES:
         raise FormatError(f"{path}: unsupported version/header")
     if u32(h, 8) != len(blob):
         raise FormatError(f"{path}: header size {u32(h, 8)} != {len(blob)}")
     if u32(h, 20) != header_crc(h):
         raise FormatError(f"{path}: header CRC mismatch")
+    version = u16(h, 4)
+    layers = u16(h, 60)
+    if version >= 2:
+        layer_mask = u32(h, 256)
+        if layer_mask >> layers:
+            raise FormatError(f"{path}: layer_mask 0x{layer_mask:08x} has "
+                              f"bits above layer {layers - 1}")
+    else:
+        layer_mask = (1 << layers) - 1
     return {
-        "version": u16(h, 4),
+        "version": version,
         "file_bytes": len(blob),
         "dim": u16(h, 56),
         "hidden": u16(h, 58),
-        "layers": u16(h, 60),
+        "layers": layers,
         "experts": u16(h, 62),
+        "layer_mask": layer_mask,
         "name": cstr(h, 136, 32),
         "build": cstr(h, 168, 32),
         "sha256": hashlib.sha256(blob).hexdigest(),
@@ -216,7 +226,7 @@ def build_manifest(args):
             "bytes": moe["file_bytes"],
             "sha256": moe["sha256"],
             "experts": moe["experts"],
-            "top_k": [1, min(2, moe["experts"])],
+            "top_k": [1, moe["experts"]],
         }
     return manifest
 

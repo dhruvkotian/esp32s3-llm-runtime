@@ -1446,8 +1446,11 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
         PROF(3);
 
         rmsnorm(m->xb, m->x, m->f_rms_ffn + (size_t)l * dim, dim, q8);
+        // A sidecar can leave individual layers dense. The mask is zero when
+        // no sidecar is bound, so the published path is unchanged.
+        const bool moe_here = m->moe_ffn && ((m->moe_layer_mask >> l) & 1u);
         if (q8) {
-            if (m->moe_ffn) {
+            if (moe_here) {
                 // MoE callback: routing, expert access and (for top-2) the
                 // selected-logit weighted combination. It writes the FFN
                 // contribution to xb2; the residual add stays here.
@@ -1478,7 +1481,7 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
             // reset the section timer so PROF(7) is only norm + logits.
             m->prof[6] += (uint64_t)(rt_now_us() - t_resid);
             pt = rt_now_us();
-            if (m->moe_ffn_done) {
+            if (moe_here && m->moe_ffn_done) {
                 m->moe_ffn_done(m, l);
             }
         } else {

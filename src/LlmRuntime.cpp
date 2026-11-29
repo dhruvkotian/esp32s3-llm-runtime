@@ -188,7 +188,7 @@ bool LlmRuntime::begin(const Config &cfg) {
   impl_->cfg = cfg;
   impl_->stats = Stats();
   impl_->modelPath[0] = '\0';
-  if (cfg.topK != 1 && cfg.topK != 2) {
+  if (cfg.topK < 1) {
     setError(impl_, RT_ERR_ARG, "begin: topK");
     return false;
   }
@@ -441,6 +441,56 @@ bool LlmRuntime::setAccess(int mode) {
   rt_core_reset_cache(&impl_->core);
   impl_->cfg.accessMode = mode;
   clearError(impl_);
+  return true;
+}
+
+int LlmRuntime::expertCount() const {
+  return impl_ ? rt_core_expert_count(&impl_->core) : 0;
+}
+
+bool LlmRuntime::setLayerEnabled(int layer, bool on) {
+  if (!impl_ || impl_->state != MOE) {
+    setError(impl_, RT_ERR_NOT_READY, "setLayerEnabled");
+    return false;
+  }
+  int rc = rt_core_set_layer_enabled(&impl_->core, layer, on);
+  if (rc != RT_OK) {
+    setError(impl_, rc, "setLayerEnabled");
+    return false;
+  }
+  rt_core_reset_cache(&impl_->core);
+  clearError(impl_);
+  return true;
+}
+
+bool LlmRuntime::layerEnabled(int layer) const {
+  return impl_ && impl_->state == MOE &&
+         rt_core_layer_enabled(&impl_->core, layer);
+}
+
+bool LlmRuntime::moeStats(MoeStats *out) const {
+  if (!out) {
+    return false;
+  }
+  *out = MoeStats();
+  if (!impl_ || impl_->state != MOE) {
+    return false;
+  }
+  moe_stats_t s;
+  moe_get_stats(&impl_->core.llm, &s);
+  out->topK = s.top_k;
+  out->experts = s.experts;
+  out->enabledLayers = (int)s.enabled_layers;
+  out->expertRequests = s.expert_requests;
+  out->hits = s.hits;
+  out->misses = s.misses;
+  out->hitRate = s.hit_rate;
+  out->evictions = s.evictions;
+  out->occupancy = s.occupancy;
+  out->peakOccupancy = s.peak_occupancy;
+  out->expertFetches = s.expert_fetches;
+  out->expertFetchBytes = s.expert_fetch_bytes;
+  out->expertFetchUs = s.expert_fetch_us;
   return true;
 }
 

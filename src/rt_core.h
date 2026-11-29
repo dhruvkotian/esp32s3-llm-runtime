@@ -64,12 +64,20 @@ int rt_core_load_id(rt_core_t *c, const char *dir, const char *id);
 // the stage, so this function never frees it twice.
 int rt_core_bind_moe(rt_core_t *c, const char *moe_path);
 
-// Router controls. k must be 1 or 2; mode must be 1 (arena) or 2 (direct
-// PSRAM). Both require a bound sidecar.
+// Router controls. k must be 1..expert_count; mode must be 1 (arena) or 2
+// (direct PSRAM). Both require a bound sidecar.
 int rt_core_set_top_k(rt_core_t *c, int k);
 int rt_core_set_access(rt_core_t *c, int mode);
 int rt_core_top_k(const rt_core_t *c);
 int rt_core_access(const rt_core_t *c);
+int rt_core_expert_count(const rt_core_t *c);
+
+// Per-layer enablement. A disabled layer runs the dense int8 FFN from the
+// backbone model. The sidecar supplies the initial mask (all layers for
+// version 1); these calls override it after bind. Returns RT_ERR_ARG for a
+// layer outside the model and RT_ERR_NOT_READY when no sidecar is bound.
+int rt_core_set_layer_enabled(rt_core_t *c, int layer, bool on);
+int rt_core_layer_enabled(const rt_core_t *c, int layer);
 
 // Attention-worker affinity. core is 0, 1, LLM_WORKER_AUTO or LLM_WORKER_SAME;
 // the published default is AUTO (the core the caller is not on). Safe between

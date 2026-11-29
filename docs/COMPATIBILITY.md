@@ -36,6 +36,7 @@ assuming it.
 | D7 | ESP32-S3 | 8 MB OPI | 16 MB | synthetic48-q8, dim 48 / hidden 128 / 4 layers / head_size 12 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | SDMMC 1-bit | `XTENSA_PIE_ASM` | 579.92 tok/s | host ids MATCH, 23/23 device checks | `logs/hw/model_switch_2026-11-29.log` |
 | H1 | x86-64 host | n/a | n/a | stories260K `.m8` + `moe.bin` | INT8 weights, INT8 KV | top-1 + top-2 | 512 | file I/O | `HOST_PORTABLE` | not comparable | t1A and t2A MATCH | `host/logs/host_probe_1.log` |
 | H2 | x86-64 host | n/a | n/a | synthetic48-q8 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | file I/O | `HOST_PORTABLE` | not comparable | 16/16 top-1 vs independent fp32 reference | `host/`, `tools/ref_check.py` |
+| H3 | x86-64 host | n/a | n/a | synthetic fixture, dim 8 / hidden 16 / 3 layers + version 2 sidecar | INT8 weights, fp32 KV | top-k 1..4, per-layer mask, modes A and B | 64 | file I/O | `HOST_PORTABLE` | not comparable | 98 + 30 + 70 checks under ASan/UBSan | `host/moe_probe.c`, `host/check_moe.sh` |
 
 D2 and D3 are kept deliberately: they record the cost of the `__riscv` guard
 bug (about 2x) and prove that ids alone cannot detect it. Both were correct.
@@ -43,6 +44,11 @@ bug (about 2x) and prove that ids alone cannot detect it. Both were correct.
 D7 is an 8-token generation after a 15-token prompt, so its rate is a short
 run on a small model, not a like-for-like comparison with D5. It is included
 because it is the only board row for the second model and the fp32 KV path.
+
+H3 covers the v0.3.0 routing work. There is no board row for top-k above 2, a
+partial layer mask or a version 2 sidecar yet, so this repository does not
+quote a throughput figure for those configurations. The host row proves the
+routing, gate math, mask and counters, not the target's speed.
 
 ## Kernel shape constraints
 

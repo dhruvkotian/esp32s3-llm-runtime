@@ -47,14 +47,21 @@
 //   112  u32 w2_s_off; 116 w2_s_bytes
 //   120  u32 w3_q_off; 124 w3_q_bytes
 //   128  u32 w3_s_off; 132 w3_s_bytes
+//   256  u32 layer_mask       (version 2 only; bit l = layer l uses MoE)
 //
 // Router weights are float32 [layer][expert][dim]. Expert blocks contain whole
 // tensors in the same row-major, 16-byte-strided int8 form as the .m8 arena, so
 // a per-layer update is a memcpy of each tensor's row range.
+//
+// Version 1 means every layer uses MoE and has no mask. Version 2 adds the
+// layer mask; a zero mask is a valid all-dense control and bits at or above
+// `layers` are rejected. The full contract is in docs/MOE.md.
 
 #define MOE_MAGIC        "MOE1"
-#define MOE_VERSION      1
+#define MOE_VERSION      1       // baseline, still fully supported
+#define MOE_VERSION_MAX  2
 #define MOE_HEADER_BYTES 4096
+#define MOE_OFF_LAYER_MASK 256
 #define MOE_MAX_EXPERTS  4
 #define MOE_MAX_LAYERS   16
 #define MOE_MAX_BYTES    (4 * 1024 * 1024)
@@ -99,7 +106,9 @@ typedef struct {
     char path[64];
     char name[32];
     char build[32];
+    uint16_t version;       // 1 or 2
     uint16_t dim, hidden, layers, experts;
+    uint32_t layer_mask;    // resolved: bits for the layers that use MoE
     uint32_t model_sanity_crc;
     uint32_t router_off, router_bytes;
     uint32_t expert_off, expert_bytes;
@@ -119,25 +128,42 @@ typedef struct {
     uint32_t repeats;           // consecutive route calls that kept the expert
     uint32_t direct_calls;      // mode B: pointer retargets to an expert block
     uint64_t direct_bytes;      // mode B: expert FFN weight bytes addressed
+    uint64_t direct_us;         // mode B: wall time inside the retargets
     uint64_t ffn_us[MOE_MAX_LAYERS];   // hook -> FFN completion, per layer
     uint32_t ffn_calls[MOE_MAX_LAYERS];
     int last_expert[MOE_MAX_LAYERS];
     int experts;
     int layers;
     int mode;
-    // Top-2 additions. A "hit" is a layer where the resident expert was one of
-    // the two selected experts and could be computed without a copy.
+    // Top-k routing. A "request" is one expert selected for one layer call, so
+    // a top-k call makes k requests. A request is a hit when the resident
+    // expert already answers it, and a miss when a transfer or retarget is
+    // needed. This is the cache view; `pairs` stays a per-layer-call count.
     int top_k;
-    uint32_t hits;              // resident match (mode A)
-    uint32_t misses;            // full miss (mode A)
-    uint32_t pairs;             // top-2 layer calls
+    uint32_t expert_requests;   // selected experts, summed over layer calls
+    uint32_t hits;              // requests served by the resident expert
+    uint32_t misses;            // requests that needed a fetch
+    uint32_t pairs;             // layer calls with k >= 2
     uint32_t retargets;         // mode B pointer retargets
+    uint32_t evictions;         // resident slot replaced by a different expert
+    uint32_t occupancy;         // resident slots currently valid
+    uint32_t peak_occupancy;    // high-water mark of occupancy
     int last_pair[MOE_MAX_LAYERS][2];
     float last_gates[MOE_MAX_LAYERS][2];
     int last_resident[MOE_MAX_LAYERS];  // resident before execution
-    int last_order[MOE_MAX_LAYERS];     // 0 = e1 first, 1 = e2 first
+    int last_order[MOE_MAX_LAYERS];     // 0 = e1 first, 1 = e2 first, 2 = other
     uint32_t last_refills[MOE_MAX_LAYERS];
     uint32_t last_retargets[MOE_MAX_LAYERS];
+    // v0.3.0 additions.
+    uint32_t k_hist[MOE_MAX_EXPERTS + 1];  // layer calls per selected k
+    int last_k[MOE_MAX_LAYERS];            // selected count on the last call
+    uint32_t enabled_layers;               // bits set in llm_t.moe_layer_mask
+    bool layer_enabled[MOE_MAX_LAYERS];    // per-layer mask, resolved
+    // Derived fields, recomputed by moe_get_stats(). Not counters.
+    float hit_rate;             // hits / expert_requests, 0 when none
+    uint32_t expert_fetches;    // copies in mode A, retargets in mode B
+    uint64_t expert_fetch_bytes;
+    uint64_t expert_fetch_us;
 } moe_stats_t;
 
 // One record per layer per forward token. Written during the timed pass and
@@ -158,6 +184,11 @@ typedef struct {
     uint8_t retargets;          // 0/1/2 (mode B)
     uint8_t top_k;
     uint8_t access;             // 1 = A, 2 = B
+    // v0.3.0: the full selection, not only the first two. top_k, e1/e2 and
+    // g1/g2 remain the first two entries so older readers still work.
+    uint8_t k;
+    int8_t ek[MOE_MAX_EXPERTS];
+    float gk[MOE_MAX_EXPERTS];
     uint32_t bytes_copied;
     uint32_t psram_bytes;
     uint32_t copy_us;
@@ -193,13 +224,22 @@ void moe_set_round_robin(llm_t *m, bool on);
 
 // Runtime experiment controls. The compile-time MOE_ACCESS_MODE remains the
 // published default; these only change the current bound context, so one image
-// can run top-1/A, top-1/B, top-2/A and top-2/B.
-//   moe_set_top_k: 1 (control) or 2 (selected-logit softmax combination)
+// can run any top-k, both access modes and any per-layer mask.
+//   moe_set_top_k: 1..experts (selected-logit softmax combination)
 //   moe_set_access: 1 (arena copy) or 2 (direct PSRAM)
-void moe_set_top_k(llm_t *m, int k);
+int moe_set_top_k(llm_t *m, int k);
 void moe_set_access(llm_t *m, int mode);
 int moe_get_top_k(const llm_t *m);
 int moe_get_access(const llm_t *m);
+int moe_expert_count(const llm_t *m);
+
+// Per-layer enablement. A layer with the bit clear runs the dense int8 FFN
+// from the backbone model: no router call, no expert transfer, no MoE stats.
+// moe_bind() sets the mask the sidecar declares (all layers for version 1).
+// Returns MOE_OK, or MOE_ERR_SHAPE for a layer outside the bound sidecar.
+int moe_set_layer_enabled(llm_t *m, int layer, bool on);
+bool moe_get_layer_enabled(const llm_t *m, int layer);
+int moe_enabled_layer_count(const llm_t *m);
 
 // Trace tagging and retrieval. moe_set_token() labels every layer record
 // produced by the next forward pass; the four-way harness calls it before each

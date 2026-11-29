@@ -35,7 +35,7 @@ CORE := ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
 HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
-        check-version check-untrusted check-envelope atomicity clean
+        check-version check-untrusted check-envelope check-moe atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -56,6 +56,9 @@ check-untrusted:
 
 check-envelope:
 	./check_envelope.sh
+
+check-moe:
+	./check_moe.sh
 
 # Failure injection: a failed switch must leave the old model generating the
 # same tokens. Requires the reference model, a second model and a scratch dir.

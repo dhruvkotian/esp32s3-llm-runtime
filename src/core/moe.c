@@ -68,8 +68,8 @@ typedef struct {
     int8_t *arena_q[3];
     float *arena_s[3];
     int64_t t_ffn0;                 // start of the current layer's FFN
-    // Runtime experiment arms (one image, four configurations).
-    int top_k;                      // 1 = control, 2 = selected-logit softmax
+    // Runtime experiment arms (one image, any configuration).
+    int top_k;                      // 1..experts, selected-logit softmax
     int access;                     // 1 = arena copy, 2 = direct PSRAM
     uint32_t layer_bytes;           // bytes in one layer slice
     float *buf0, *buf1;             // top-2 expert FFN outputs (dim floats)
@@ -133,10 +133,13 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
         RT_LOGE(TAG, "bad magic %02x%02x%02x%02x", h[0], h[1], h[2], h[3]);
         return MOE_ERR_MAGIC;
     }
-    if (rd16(h + OFF_VERSION) != MOE_VERSION ||
-        rd16(h + OFF_HEADER_BYTES) != MOE_HEADER_BYTES) {
-        RT_LOGE(TAG, "unsupported version/header %u/%u",
-                 rd16(h + OFF_VERSION), rd16(h + OFF_HEADER_BYTES));
+    if (rd16(h + OFF_HEADER_BYTES) != MOE_HEADER_BYTES) {
+        RT_LOGE(TAG, "unsupported header %u", rd16(h + OFF_HEADER_BYTES));
+        return MOE_ERR_VERSION;
+    }
+    uint16_t version = rd16(h + OFF_VERSION);
+    if (version != 1 && version != MOE_VERSION_MAX) {
+        RT_LOGE(TAG, "unsupported version %u", version);
         return MOE_ERR_VERSION;
     }
     uint32_t file_bytes = rd32(h + OFF_FILE_BYTES);
@@ -173,10 +176,25 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
         return MOE_ERR_SHAPE;
     }
 
+    st->version = version;
     st->dim = dim;
     st->hidden = hidden;
     st->layers = layers;
     st->experts = experts;
+    if (version >= 2) {
+        uint32_t mask = rd32(h + MOE_OFF_LAYER_MASK);
+        // Bits at or above `layers` would silently never run. Reject them
+        // instead of masking them off, so a malformed mask is visible.
+        if (layers < 32 && (mask >> layers) != 0) {
+            RT_LOGE(TAG, "layer_mask 0x%08x has bits above layer %u",
+                     (unsigned)mask, (unsigned)(layers - 1));
+            return MOE_ERR_SHAPE;
+        }
+        st->layer_mask = mask;
+    } else {
+        st->layer_mask = (layers >= 32) ? 0xFFFFFFFFu
+                                        : ((1u << layers) - 1u);
+    }
     st->model_sanity_crc = rd32(h + OFF_MODEL_CRC);
     st->router_off = rd32(h + OFF_ROUTER_OFF);
     st->router_bytes = rd32(h + OFF_ROUTER_BYTES);
@@ -257,6 +275,8 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
         RT_LOGI(TAG, "  cfg dim=%u hidden=%u layers=%u experts=%u "
                       "model_crc=0x%08x",
                  dim, hidden, layers, experts, (unsigned)st->model_sanity_crc);
+        RT_LOGI(TAG, "  version %u, layer_mask 0x%08x",
+                 (unsigned)version, (unsigned)st->layer_mask);
         RT_LOGI(TAG, "  router %u B, expert %u B x %u, w1q=%u w2q=%u w3q=%u",
                  (unsigned)st->router_bytes, (unsigned)st->expert_bytes,
                  experts, (unsigned)st->w1q_bytes, (unsigned)st->w2q_bytes,
@@ -403,6 +423,26 @@ static void route_logits(const moe_ctx_t *c, int layer, const float *xb,
     }
 }
 
+// Recompute the number of resident experts and keep a high-water mark. This is
+// instrumentation only: it never changes the replacement decision.
+static void note_occupancy(moe_ctx_t *c)
+{
+    uint32_t occ = 0;
+    if (c->access == 2) {
+        occ = (c->ptr_expert >= 0) ? 1u : 0u;
+    } else {
+        for (int i = 0; i < c->st.layers; i++) {
+            if (c->cur[i] >= 0) {
+                occ++;
+            }
+        }
+    }
+    c->stats.occupancy = occ;
+    if (occ > c->stats.peak_occupancy) {
+        c->stats.peak_occupancy = occ;
+    }
+}
+
 // Make expert `e` the one the FFN kernels will read for `layer`. Returns true
 // when no transfer was needed (Mode A: the arena already holds it; Mode B: the
 // live pointers already target it). *copy_us receives the transfer time.
@@ -423,9 +463,11 @@ static bool ensure_expert(llm_t *m, moe_ctx_t *c, int layer, int e,
         // Direct PSRAM: retarget the three qmat_t objects at this expert's
         // block. The block holds all layers for the expert, so the kernel's
         // layer-row offset still selects the right slice.
-        c->stats.direct_bytes += c->layer_bytes;
         if (c->ptr_expert == e) {
             return true;
+        }
+        if (c->ptr_expert >= 0) {
+            c->stats.evictions++;
         }
         m->w1.q = (int8_t *)(blk + c->st.w1q_off);
         m->w1.scale = (float *)(blk + c->st.w1s_off);
@@ -435,13 +477,19 @@ static bool ensure_expert(llm_t *m, moe_ctx_t *c, int layer, int e,
         m->w2.scale = (float *)(blk + c->st.w2s_off);
         c->ptr_expert = e;
         c->stats.direct_calls++;
+        c->stats.direct_bytes += c->layer_bytes;
         *copy_us = (uint64_t)(rt_now_us() - t0);
+        c->stats.direct_us += *copy_us;
+        note_occupancy(c);
         return false;
     }
 
     // Mode A: one slot per layer. Copy the selected expert's layer slice.
     if (c->cur[layer] == e) {
         return true;
+    }
+    if (c->cur[layer] >= 0) {
+        c->stats.evictions++;
     }
     memcpy(m->w1.q + r1 * s1, blk + c->st.w1q_off + r1 * s1,
            (size_t)hid * s1);
@@ -460,6 +508,7 @@ static bool ensure_expert(llm_t *m, moe_ctx_t *c, int layer, int e,
     c->stats.copy_bytes += c->layer_bytes;
     *copy_us = (uint64_t)(rt_now_us() - t0);
     c->stats.copy_us += *copy_us;
+    note_occupancy(c);
     return false;
 }
 
@@ -467,6 +516,61 @@ static void trace_push(moe_ctx_t *c, const moe_trace_rec_t *rec)
 {
     if (c->trace && c->trace_n < MOE_TRACE_MAX) {
         c->trace[c->trace_n++] = *rec;
+    }
+}
+
+// Deterministic top-k selection: descending score, then ascending expert id.
+// Fills sel[0..k-1] and gate[0..k-1]. The gate is a softmax over the selected
+// logits only, matching the top-2 behaviour shipped in v0.2.0.
+static void select_top_k(const float *rlog, int experts, int k, int *sel,
+                         float *gate)
+{
+    if (k <= 0 || experts <= 0) {
+        return;
+    }
+    if (k > experts) {
+        k = experts;
+    }
+    int n = 0;
+    for (int i = 0; i < experts; i++) {
+        int pos = n;
+        for (int j = 0; j < n; j++) {
+            if (rlog[i] > rlog[sel[j]] ||
+                (rlog[i] == rlog[sel[j]] && i < sel[j])) {
+                pos = j;
+                break;
+            }
+        }
+        if (n < k) {
+            for (int j = n; j > pos; j--) {
+                sel[j] = sel[j - 1];
+            }
+            sel[pos] = i;
+            n++;
+        } else if (pos < k) {
+            for (int j = k - 1; j > pos; j--) {
+                sel[j] = sel[j - 1];
+            }
+            sel[pos] = i;
+        }
+    }
+    if (k == 1) {
+        gate[0] = 1.0f;
+        return;
+    }
+    float mx = rlog[sel[0]];
+    for (int j = 1; j < k; j++) {
+        if (rlog[sel[j]] > mx) {
+            mx = rlog[sel[j]];
+        }
+    }
+    float sum = 0.0f;
+    for (int j = 0; j < k; j++) {
+        gate[j] = expf(rlog[sel[j]] - mx);
+        sum += gate[j];
+    }
+    for (int j = 0; j < k; j++) {
+        gate[j] /= sum;
     }
 }
 
@@ -481,193 +585,187 @@ static void moe_ffn(llm_t *m, int layer, const float *xb, float *out)
     }
     const int experts = c->st.experts;
     const int dim = c->st.dim;
-    const int k = c->top_k;
+    int k = c->top_k;
+    if (k < 1) {
+        k = 1;
+    }
+    if (k > experts) {
+        k = experts;
+    }
     c->t_ffn0 = rt_now_us();
 
     float rlog[MOE_MAX_EXPERTS];
     memset(rlog, 0, sizeof(rlog));
-    int e1 = 0, e2 = -1;
-    float g1 = 1.0f, g2 = 0.0f;
+    int sel[MOE_MAX_EXPERTS] = { 0 };
+    float gate[MOE_MAX_EXPERTS] = { 0.0f };
     const bool learned = (c->force < 0 && !c->round_robin);
 
-    // Top-2 always uses the learned router; pinned/round-robin are top-1
-    // experiment controls only.
+    // A pinned or round-robin control is a top-1 experiment only. Any k > 1
+    // uses the learned router, as top-2 did in v0.2.0.
     if (k > 1 || learned) {
         route_logits(c, layer, xb, rlog);
     }
 
-    if (k > 1) {
-        int i1 = 0;
-        for (int i = 1; i < experts; i++) {
-            if (rlog[i] > rlog[i1]) {
-                i1 = i;
+    if (k == 1) {
+        int e1;
+        if (c->force >= 0) {
+            e1 = c->force;
+        } else if (c->round_robin) {
+            e1 = (int)(c->rr_count[layer]++ % (uint32_t)experts);
+        } else {
+            e1 = 0;
+            for (int i = 1; i < experts; i++) {
+                if (rlog[i] > rlog[e1]) {
+                    e1 = i;
+                }
             }
         }
-        int i2 = -1;
-        for (int i = 0; i < experts; i++) {
-            if (i == i1) {
-                continue;
-            }
-            if (i2 < 0 || rlog[i] > rlog[i2]) {
-                i2 = i;
-            }
-        }
-        // Softmax over the two selected logits only, matching moe4/model.py.
-        const float mx = rlog[i1] > rlog[i2] ? rlog[i1] : rlog[i2];
-        const float a = expf(rlog[i1] - mx);
-        const float b = expf(rlog[i2] - mx);
-        const float sum = a + b;
-        e1 = i1;
-        e2 = i2;
-        g1 = a / sum;
-        g2 = b / sum;
-    } else if (c->force >= 0) {
-        e1 = c->force;
-    } else if (c->round_robin) {
-        e1 = (int)(c->rr_count[layer]++ % (uint32_t)experts);
+        sel[0] = e1;
+        gate[0] = 1.0f;
     } else {
-        float best = -FLT_MAX;
-        e1 = 0;
-        for (int i = 0; i < experts; i++) {
-            if (rlog[i] > best) {
-                best = rlog[i];
-                e1 = i;
-            }
-        }
+        select_top_k(rlog, experts, k, sel, gate);
     }
 
     c->stats.route_calls++;
-    if (e1 >= 0 && e1 < experts) {
-        c->stats.route_count[e1]++;
-        c->stats.layer_count[layer][e1]++;
-    }
-    if (k > 1 && e2 >= 0 && e2 < experts) {
-        c->stats.route_count[e2]++;
-        c->stats.layer_count[layer][e2]++;
+    for (int j = 0; j < k; j++) {
+        c->stats.route_count[sel[j]]++;
+        c->stats.layer_count[layer][sel[j]]++;
     }
     if (c->prev_expert >= 0) {
-        if (e1 == c->prev_expert) {
+        if (sel[0] == c->prev_expert) {
             c->stats.repeats++;
         } else {
             c->stats.switches++;
         }
     }
-    c->prev_expert = e1;
-    c->stats.last_expert[layer] = e1;
+    c->prev_expert = sel[0];
+    c->stats.last_expert[layer] = sel[0];
+    c->stats.last_k[layer] = k;
+    c->stats.k_hist[k]++;
+    if (k >= 2) {
+        c->stats.pairs++;
+    }
+
+    const int resident = (c->access == 2) ? c->ptr_expert : c->cur[layer];
+    c->stats.last_resident[layer] = resident;
+    c->stats.last_pair[layer][0] = sel[0];
+    c->stats.last_pair[layer][1] = (k >= 2) ? sel[1] : -1;
+    c->stats.last_gates[layer][0] = gate[0];
+    c->stats.last_gates[layer][1] = (k >= 2) ? gate[1] : 0.0f;
+
+    // Execute the resident first when it is selected, so it costs no fetch.
+    // Otherwise run in reverse score order, which leaves the highest-gate
+    // expert resident. The top-2 arithmetic is unchanged: the weighted sum is
+    // the same two terms, and float addition is commutative.
+    int order[MOE_MAX_EXPERTS];
+    int no = 0;
+    bool resident_selected = false;
+    for (int j = 0; j < k; j++) {
+        if (sel[j] == resident) {
+            resident_selected = true;
+        }
+    }
+    if (resident_selected) {
+        order[no++] = resident;
+        for (int j = 0; j < k; j++) {
+            if (sel[j] != resident) {
+                order[no++] = sel[j];
+            }
+        }
+    } else {
+        for (int j = k - 1; j >= 0; j--) {
+            order[no++] = sel[j];
+        }
+    }
 
     moe_trace_rec_t rec;
     memset(&rec, 0, sizeof(rec));
     rec.prompt = (uint16_t)c->cur_prompt;
     rec.token = (uint16_t)c->cur_token;
     rec.layer = (uint8_t)layer;
-    rec.e1 = (int8_t)e1;
-    rec.e2 = (int8_t)e2;
-    rec.g1 = g1;
-    rec.g2 = g2;
+    rec.e1 = (int8_t)sel[0];
+    rec.e2 = (int8_t)((k >= 2) ? sel[1] : -1);
+    rec.g1 = gate[0];
+    rec.g2 = (k >= 2) ? gate[1] : 0.0f;
     rec.top_k = (uint8_t)k;
     rec.access = (uint8_t)c->access;
+    rec.k = (uint8_t)k;
+    for (int j = 0; j < k; j++) {
+        rec.ek[j] = (int8_t)sel[j];
+        rec.gk[j] = gate[j];
+    }
     if (k > 1 || learned) {
         memcpy(rec.router, rlog, sizeof(rlog));
     }
 
-    if (k == 1) {
-        const int resident = (c->access == 2) ? c->ptr_expert : c->cur[layer];
-        uint64_t cpy = 0;
-        const bool hit = ensure_expert(m, c, layer, e1, &cpy);
-        const int64_t t1 = rt_now_us();
-        llm_ffn_int8(m, layer, xb, out);
-        const uint64_t comp = (uint64_t)(rt_now_us() - t1);
-        const int after = (c->access == 2) ? c->ptr_expert : c->cur[layer];
-
-        rec.resident_before = (int8_t)resident;
-        rec.resident_after = (int8_t)after;
-        rec.order = 2;
-        if (c->access == 2) {
-            rec.refills = 0;
-            rec.retargets = hit ? 0 : 1;
-            rec.bytes_copied = 0;
-            rec.psram_bytes = c->layer_bytes;
-        } else {
-            rec.refills = hit ? 0 : 1;
-            rec.retargets = 0;
-            rec.bytes_copied = hit ? 0 : c->layer_bytes;
-            rec.psram_bytes = hit ? 0 : c->layer_bytes;
+    uint64_t fetch_us = 0;
+    uint64_t compute_us = 0;
+    uint32_t refills = 0;
+    bool first_out = true;
+    for (int oi = 0; oi < no; oi++) {
+        const int e = order[oi];
+        float g = 0.0f;
+        for (int j = 0; j < k; j++) {
+            if (sel[j] == e) {
+                g = gate[j];
+                break;
+            }
         }
-        rec.copy_us = (uint32_t)cpy;
-        rec.compute_us = (uint32_t)comp;
-        rec.ffn_us = (uint32_t)(rt_now_us() - c->t_ffn0);
-        trace_push(c, &rec);
-        return;
-    }
-
-    // Top-2, order-aware. If the resident expert is one of the two selected,
-    // execute it first (no copy) and copy the other. On a full miss copy both
-    // and keep the higher-gate expert resident.
-    const int resident = (c->access == 2) ? c->ptr_expert : c->cur[layer];
-    int first, second;
-    bool hit = true;
-    if (resident == e1) {
-        first = e1;
-        second = e2;
-    } else if (resident == e2) {
-        first = e2;
-        second = e1;
-    } else if (g1 >= g2) {
-        first = e2;
-        second = e1;
-        hit = false;
-    } else {
-        first = e1;
-        second = e2;
-        hit = false;
-    }
-
-    uint64_t cpy0 = 0, cpy1 = 0;
-    const bool h0 = ensure_expert(m, c, layer, first, &cpy0);
-    int64_t t1 = rt_now_us();
-    llm_ffn_int8(m, layer, xb, c->buf0);
-    const uint64_t comp0 = (uint64_t)(rt_now_us() - t1);
-    const bool h1 = ensure_expert(m, c, layer, second, &cpy1);
-    t1 = rt_now_us();
-    llm_ffn_int8(m, layer, xb, c->buf1);
-    const uint64_t comp1 = (uint64_t)(rt_now_us() - t1);
-
-    float *ff1 = (first == e1) ? c->buf0 : c->buf1;
-    float *ff2 = (first == e1) ? c->buf1 : c->buf0;
-    for (int i = 0; i < dim; i++) {
-        out[i] = g1 * ff1[i] + g2 * ff2[i];
+        uint64_t cpy = 0;
+        const bool hit = ensure_expert(m, c, layer, e, &cpy);
+        fetch_us += cpy;
+        c->stats.expert_requests++;
+        if (hit) {
+            c->stats.hits++;
+        } else {
+            c->stats.misses++;
+            refills++;
+        }
+        const int64_t t1 = rt_now_us();
+        if (k == 1) {
+            llm_ffn_int8(m, layer, xb, out);
+        } else {
+            llm_ffn_int8(m, layer, xb, c->buf0);
+            if (first_out) {
+                for (int i = 0; i < dim; i++) {
+                    out[i] = g * c->buf0[i];
+                }
+                first_out = false;
+            } else {
+                for (int i = 0; i < dim; i++) {
+                    out[i] += g * c->buf0[i];
+                }
+            }
+        }
+        compute_us += (uint64_t)(rt_now_us() - t1);
     }
 
     const int after = (c->access == 2) ? c->ptr_expert : c->cur[layer];
-    const uint32_t refills = (uint32_t)((h0 ? 0 : 1) + (h1 ? 0 : 1));
-    c->stats.pairs++;
-    if (hit) {
-        c->stats.hits++;
-    } else {
-        c->stats.misses++;
-    }
     if (c->access == 2) {
         c->stats.retargets += refills;
     }
-    c->stats.last_pair[layer][0] = e1;
-    c->stats.last_pair[layer][1] = e2;
-    c->stats.last_gates[layer][0] = g1;
-    c->stats.last_gates[layer][1] = g2;
-    c->stats.last_resident[layer] = resident;
-    c->stats.last_order[layer] = (first == e1) ? 0 : 1;
+    uint8_t ord = 2;
+    if (k > 1) {
+        if (order[0] == sel[0]) {
+            ord = 0;
+        } else if (order[0] == sel[1]) {
+            ord = 1;
+        }
+    }
+    c->stats.last_order[layer] = ord;
     c->stats.last_refills[layer] = (c->access == 2) ? 0 : refills;
     c->stats.last_retargets[layer] = (c->access == 2) ? refills : 0;
 
     rec.resident_before = (int8_t)resident;
     rec.resident_after = (int8_t)after;
-    rec.order = (uint8_t)((first == e1) ? 0 : 1);
+    rec.order = ord;
     rec.refills = (uint8_t)((c->access == 2) ? 0 : refills);
     rec.retargets = (uint8_t)((c->access == 2) ? refills : 0);
     rec.bytes_copied = (c->access == 2) ? 0 : refills * c->layer_bytes;
-    rec.psram_bytes = (c->access == 2) ? 2 * c->layer_bytes
+    rec.psram_bytes = (c->access == 2) ? (uint32_t)(no * c->layer_bytes)
                                        : refills * c->layer_bytes;
-    rec.copy_us = (uint32_t)(cpy0 + cpy1);
-    rec.compute_us = (uint32_t)(comp0 + comp1);
+    rec.copy_us = (uint32_t)fetch_us;
+    rec.compute_us = (uint32_t)compute_us;
     rec.ffn_us = (uint32_t)(rt_now_us() - c->t_ffn0);
     trace_push(c, &rec);
 }
@@ -739,6 +837,10 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     c->ptr_expert = -1;
     c->top_k = 1;
     c->access = MOE_ACCESS_MODE;
+    // The sidecar declares which layers use MoE. Version 1 sets every bit;
+    // version 2 can leave layers dense. llm.c tests the bit before calling
+    // the hook, so a dense layer never routes or records MoE statistics.
+    m->moe_layer_mask = c->st.layer_mask;
     c->layer_bytes = (uint32_t)(2 * hid * stride1 + dim * stride2 +
                                 (2 * hid + dim) * 4);
     c->buf0 = rt_alloc_aligned(16, (size_t)dim * sizeof(float),
@@ -772,12 +874,18 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     c->stats.layers = layers;
     c->stats.mode = MOE_ACCESS_MODE;
     c->stats.top_k = 1;
+    for (int i = 0; i < layers; i++) {
+        if ((c->st.layer_mask >> i) & 1u) {
+            c->stats.enabled_layers++;
+            c->stats.layer_enabled[i] = true;
+        }
+    }
     m->moe = c;
     m->moe_ffn = moe_ffn;
     m->moe_ffn_done = moe_ffn_done;
-    RT_LOGI(TAG, "bound %d experts to %d layers (access mode %d: %s); "
+    RT_LOGI(TAG, "bound %d experts to %d of %d layers (access mode %d: %s); "
                   "arena w1 %dx%d/%d w2 %dx%d/%d w3 %dx%d/%d",
-             experts, layers, MOE_ACCESS_MODE,
+             experts, (int)c->stats.enabled_layers, layers, MOE_ACCESS_MODE,
              MOE_ACCESS_MODE == 2 ? "direct PSRAM" : "arena copy",
              m->w1.rows, m->w1.cols, m->w1.stride,
              m->w2.rows, m->w2.cols, m->w2.stride,
@@ -794,6 +902,7 @@ void moe_unbind(llm_t *m)
     m->moe_ffn = NULL;
     m->moe_ffn_done = NULL;
     m->moe = NULL;
+    m->moe_layer_mask = 0;
     if (!c) {
         return;
     }
@@ -836,14 +945,74 @@ void moe_set_round_robin(llm_t *m, bool on)
     }
 }
 
-void moe_set_top_k(llm_t *m, int k)
+int moe_set_top_k(llm_t *m, int k)
 {
     moe_ctx_t *c = m ? (moe_ctx_t *)m->moe : NULL;
-    if (!c || (k != 1 && k != 2) || k > c->st.experts) {
-        return;
+    if (!c) {
+        return MOE_ERR_UNBOUND;
+    }
+    if (k < 1 || k > c->st.experts) {
+        return MOE_ERR_SHAPE;
     }
     c->top_k = k;
     c->stats.top_k = k;
+    return MOE_OK;
+}
+
+int moe_expert_count(const llm_t *m)
+{
+    const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
+    return c ? c->st.experts : 0;
+}
+
+int moe_set_layer_enabled(llm_t *m, int layer, bool on)
+{
+    moe_ctx_t *c = m ? (moe_ctx_t *)m->moe : NULL;
+    if (!c) {
+        return MOE_ERR_UNBOUND;
+    }
+    if (layer < 0 || layer >= c->st.layers) {
+        return MOE_ERR_SHAPE;
+    }
+    const uint32_t bit = 1u << layer;
+    if (on) {
+        m->moe_layer_mask |= bit;
+    } else {
+        m->moe_layer_mask &= ~bit;
+    }
+    c->stats.layer_enabled[layer] = on;
+    uint32_t n = 0;
+    for (int i = 0; i < c->st.layers; i++) {
+        if ((m->moe_layer_mask >> i) & 1u) {
+            n++;
+        }
+    }
+    c->stats.enabled_layers = n;
+    return MOE_OK;
+}
+
+bool moe_get_layer_enabled(const llm_t *m, int layer)
+{
+    const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
+    if (!c || layer < 0 || layer >= c->st.layers) {
+        return false;
+    }
+    return ((m->moe_layer_mask >> layer) & 1u) != 0;
+}
+
+int moe_enabled_layer_count(const llm_t *m)
+{
+    const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
+    if (!c) {
+        return 0;
+    }
+    int n = 0;
+    for (int i = 0; i < c->st.layers; i++) {
+        if ((m->moe_layer_mask >> i) & 1u) {
+            n++;
+        }
+    }
+    return n;
 }
 
 void moe_set_access(llm_t *m, int mode)
@@ -868,6 +1037,7 @@ void moe_set_access(llm_t *m, int mode)
     c->ptr_expert = -1;
     c->access = mode;
     c->stats.mode = mode;
+    note_occupancy(c);
 }
 
 int moe_get_top_k(const llm_t *m)
@@ -927,6 +1097,23 @@ void moe_get_stats(const llm_t *m, moe_stats_t *out)
         return;
     }
     *out = c->stats;
+    // Derived fields are recomputed so a caller never sees a stale rate.
+    out->enabled_layers = 0;
+    for (int i = 0; i < c->st.layers; i++) {
+        out->layer_enabled[i] = ((m->moe_layer_mask >> i) & 1u) != 0;
+        if (out->layer_enabled[i]) {
+            out->enabled_layers++;
+        }
+    }
+    out->hit_rate = out->expert_requests
+                        ? (float)out->hits / (float)out->expert_requests
+                        : 0.0f;
+    out->expert_fetches = (c->access == 2) ? c->stats.direct_calls
+                                           : c->stats.copies;
+    out->expert_fetch_bytes = (c->access == 2) ? c->stats.direct_bytes
+                                               : c->stats.copy_bytes;
+    out->expert_fetch_us = (c->access == 2) ? c->stats.direct_us
+                                            : c->stats.copy_us;
 }
 
 void moe_reset_stats(llm_t *m)
@@ -940,7 +1127,18 @@ void moe_reset_stats(llm_t *m)
     c->stats.layers = c->st.layers;
     c->stats.mode = c->access;
     c->stats.top_k = c->top_k;
+    for (int i = 0; i < c->st.layers; i++) {
+        c->stats.layer_enabled[i] = ((m->moe_layer_mask >> i) & 1u) != 0;
+        if (c->stats.layer_enabled[i]) {
+            c->stats.enabled_layers++;
+        }
+    }
     c->prev_expert = -1;
+    // A reset starts a new measurement window: occupancy is whatever is
+    // resident now, and the high-water mark starts there, not at the previous
+    // window's peak.
+    note_occupancy(c);
+    c->stats.peak_occupancy = c->stats.occupancy;
 }
 
 // Drop the resident state so the next forward starts cold. Used between
@@ -956,7 +1154,18 @@ void moe_cache_reset(llm_t *m)
     }
     c->ptr_expert = -1;
     c->prev_expert = -1;
+    note_occupancy(c);
 }
+
+#ifdef RT_TEST_FAULTS
+// Test-only: expose the deterministic selection so the host can check the
+// ordering and gate math without depending on model activations.
+void moe_test_select(const float *logits, int experts, int k, int *sel,
+                     float *gate)
+{
+    select_top_k(logits, experts, k, sel, gate);
+}
+#endif
 
 const char *moe_strerror(int rc)
 {

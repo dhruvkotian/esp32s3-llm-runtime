@@ -45,6 +45,10 @@ jobs:
         working-directory: host
         run: make check-envelope
 
+      - name: MoE generalisation
+        working-directory: host
+        run: make check-moe
+
       - name: Second model (committed fixture)
         working-directory: host
         run: |

@@ -148,22 +148,71 @@ def build():
     return bytes(h) + bytes(payload)
 
 
-def build_moe():
+def build_moe(version=1, experts=2, layer_mask=None):
+    """A structurally valid sidecar with zero router and zero expert weights.
+
+    Zero weights keep the fixture small and make the router a pure tie: every
+    expert scores 0, so the deterministic order is expert id ascending. That is
+    exactly what the host routing test wants to observe.
+    """
+    dim = CFG["dim"]
+    hidden = CFG["hidden"]
+    layers = CFG["layers"]
+    if version not in (1, 2):
+        raise ValueError("moe version must be 1 or 2")
+    if not 1 <= experts <= 4:
+        raise ValueError("experts must be 1..4")
+    if layer_mask is None:
+        layer_mask = (1 << layers) - 1
+    if layer_mask >> layers:
+        raise ValueError("layer_mask has bits above the layer count")
+
+    s1 = align(dim, 16)
+    s2 = align(hidden, 16)
+    w1q_bytes = layers * hidden * s1
+    w1s_bytes = layers * hidden * 4
+    w2q_bytes = layers * dim * s2
+    w2s_bytes = layers * dim * 4
+    w3q_bytes = w1q_bytes
+    w3s_bytes = w1s_bytes
+
+    w1q_off = 0
+    w1s_off = align(w1q_off + w1q_bytes, 4)
+    w2q_off = align(w1s_off + w1s_bytes, 16)
+    w2s_off = align(w2q_off + w2q_bytes, 4)
+    w3q_off = align(w2s_off + w2s_bytes, 16)
+    w3s_off = align(w3q_off + w3q_bytes, 4)
+    expert_bytes = align(w3s_off + w3s_bytes, 16)
+
+    router_off = 0
+    router_bytes = layers * experts * dim * 4
+    expert_off = align(router_off + router_bytes, 16)
+    payload_len = expert_off + experts * expert_bytes
+    payload = bytearray(payload_len)  # zero router and zero expert weights
+
     h = bytearray(HEADER_BYTES)
-    payload_len = 16
     h[0:4] = b"MOE1"
-    struct.pack_into("<HH", h, 4, 1, HEADER_BYTES)
+    struct.pack_into("<HH", h, 4, version, HEADER_BYTES)
     struct.pack_into("<II", h, 8, HEADER_BYTES + payload_len, payload_len)
-    struct.pack_into("<I", h, 16, 0)
-    h[24:56] = hashlib.sha256(bytes(payload_len)).digest()
-    struct.pack_into("<HHH", h, 56, CFG["dim"], CFG["hidden"], CFG["layers"])
-    struct.pack_into("<H", h, 62, 2)  # experts
+    struct.pack_into("<I", h, 16, 1)  # router is float32
+    h[24:56] = hashlib.sha256(bytes(payload)).digest()
+    struct.pack_into("<HHHH", h, 56, dim, hidden, layers, experts)
     h[64] = 16
     struct.pack_into("<I", h, 68, 0)
+    struct.pack_into("<II", h, 72, router_off, router_bytes)
+    struct.pack_into("<II", h, 80, expert_bytes, expert_off)
+    struct.pack_into("<II", h, 88, w1q_off, w1q_bytes)
+    struct.pack_into("<II", h, 96, w1s_off, w1s_bytes)
+    struct.pack_into("<II", h, 104, w2q_off, w2q_bytes)
+    struct.pack_into("<II", h, 112, w2s_off, w2s_bytes)
+    struct.pack_into("<II", h, 120, w3q_off, w3q_bytes)
+    struct.pack_into("<II", h, 128, w3s_off, w3s_bytes)
+    if version >= 2:
+        struct.pack_into("<I", h, 256, layer_mask)
     h[136:168] = b"test-moe".ljust(32, b"\0")
     h[168:200] = b"test-build".ljust(32, b"\0")
     struct.pack_into("<I", h, 20, zlib.crc32(h) & 0xFFFFFFFF)
-    return bytes(h) + bytes(payload_len)
+    return bytes(h) + bytes(payload)
 
 
 def main():
@@ -171,6 +220,12 @@ def main():
     ap.add_argument("out", nargs="?", default="test.m8")
     ap.add_argument("moe", nargs="?",
                     help="also write a matching synthetic MOE1 sidecar")
+    ap.add_argument("--moe-version", type=int, default=1, choices=(1, 2),
+                    help="sidecar version (2 adds the per-layer mask)")
+    ap.add_argument("--moe-experts", type=int, default=2,
+                    help="expert count, 1..4")
+    ap.add_argument("--moe-layer-mask", type=lambda v: int(v, 0),
+                    help="version 2 layer mask (default: every layer)")
     for key, value in DEFAULTS.items():
         ap.add_argument("--" + key.replace("_", "-"), type=int, default=value,
                         dest=key)
@@ -182,8 +237,11 @@ def main():
     out.write_bytes(build())
     print(out)
     if args.moe:
+        if args.moe_version == 1 and args.moe_layer_mask is not None:
+            ap.error("--moe-layer-mask requires --moe-version 2")
         moe = pathlib.Path(args.moe)
-        moe.write_bytes(build_moe())
+        moe.write_bytes(build_moe(args.moe_version, args.moe_experts,
+                                  args.moe_layer_mask))
         print(moe)
 
 

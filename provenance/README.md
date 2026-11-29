@@ -107,8 +107,25 @@ Memory-safety fix found on the board:
   inside the 8 KiB Arduino loop stack. The first on-device `findModel()` call
   overflowed it and triggered a stack canary panic.
 
-Unchanged: `dot_s8.S`, `model_lib.h`, `moe.h`, `tokenizer.h`, and every
-arithmetic expression on the 8-wide path.
+MoE generalisation (v0.3.0), `moe.c` and `moe.h` only:
+
+- Sidecar version 2 adds a `layer_mask` at header offset 256. Version 1 is
+  unchanged and still means every layer. Bits at or above the layer count are
+  rejected with `MOE_ERR_SHAPE`.
+- `llm.h` gains `moe_layer_mask`; `llm.c` tests bit `l` before calling the MoE
+  hook, so a disabled layer runs the dense int8 FFN and records no MoE
+  statistics. With no sidecar bound the mask is 0, so the published path is
+  unchanged.
+- `moe.c` replaces the top-2 special case with a deterministic insertion
+  selection for any `k` from 1 to the expert count: descending score, then
+  ascending expert id. The gate stays a softmax over the selected logits, so
+  `k = 2` computes the same two terms as v0.2.0.
+- `moe.c` counts requests, hits, misses, evictions and occupancy, and derives
+  hit rate and mode-independent fetch totals. These are counters around the
+  existing one-slot-per-layer access; no arithmetic changed.
+
+Unchanged: `dot_s8.S`, `model_lib.h`, `tokenizer.h`, and every arithmetic
+expression on the 8-wide path.
 
 ## Host portability
 

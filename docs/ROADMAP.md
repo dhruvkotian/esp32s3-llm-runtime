@@ -110,12 +110,16 @@ envelope. Specialised kernels remain, behind explicit shape guards.
       INT8 KV `head_size == 8` guard landed in v0.2.0, and the full envelope is
       enforced as of this release. `synthetic48-q8` exercises a different
       geometry end to end.
-- [ ] Dense and MoE models run through the same public API.
-- [ ] MoE can be enabled per layer, not only for the whole model.
-- [ ] top-k is supported from 1 to the expert count.
-- [ ] Top-k tie-breaking is deterministic and tested with equal router scores.
-- [ ] Expert-cache policy and statistics (hit rate, bytes fetched, fetch time)
-      are exposed. The staging mechanism lands in v0.4.0.
+- [x] Dense and MoE models run through the same public API. A sidecar version 2
+      layer mask of 0 is checked for bit-exact dense equivalence.
+- [x] MoE can be enabled per layer, not only for the whole model. The sidecar
+      declares the initial mask and `setLayerEnabled()` overrides it.
+- [x] top-k is supported from 1 to the expert count, including `k = experts`.
+- [x] Top-k tie-breaking is deterministic and tested with equal router scores.
+      Selection is descending score, then ascending expert id.
+- [x] Expert-cache statistics are exposed: hit rate, fetch count, bytes and
+      time, evictions and occupancy. The staging policy lands in v0.4.0; the
+      counters measure the current one-slot-per-layer baseline.
 - [ ] Frozen ids are recorded per model and checked on the host and the board.
 - [x] At least two synthetic models with different shapes are part of the test
       suite. `synthetic48-q8` landed in v0.2.0.

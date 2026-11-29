@@ -179,6 +179,28 @@ The envelope covers `dim`, `hidden`, `layers`, `heads`, `kv_heads`, `vocab`,
 features or licences, and it does not promise that a supported shape fits in
 memory on a particular board.
 
+### Mixture of experts
+
+A `MOE1` sidecar supplies alternative FFN weights. Version 2 adds a per-layer
+mask, so a model can mix MoE and dense layers, and the router can select any
+`k` from 1 to the expert count. Ties are broken by expert id, so the same
+inputs always route the same way. See [`docs/MOE.md`](docs/MOE.md).
+
+```cpp
+rt.setTopK(2);                    // 1..rt.expertCount()
+rt.setLayerEnabled(0, false);     // layer 0 keeps the dense FFN
+bool on = rt.layerEnabled(0);
+
+LlmRuntime::MoeStats ms;
+if (rt.moeStats(&ms)) {
+  // ms.hitRate, ms.expertFetches, ms.expertFetchBytes, ms.expertFetchUs
+}
+```
+
+`MoeStats` is a measurement of the current cache: requests, hits, misses,
+evictions and occupancy. It does not select or prefetch experts; the v0.4.0
+memory work adds that policy and will be judged against these counters.
+
 `setWorkerCore(0 | 1 | -1 | -2)` moves the attention worker between cores
 between calls; `workerCore()` reports the policy. `dotS8Backend()` reports the
 compiled dot-product backend.

@@ -216,14 +216,41 @@ int rt_core_bind_moe(rt_core_t *c, const char *moe_path){
 
 int rt_core_set_top_k(rt_core_t *c, int k)
 {
-    if (!c || (k != 1 && k != 2)) {
+    if (!c || k < 1) {
         return RT_ERR_ARG;
     }
     if (!c->moe_bound) {
         return RT_ERR_NOT_READY;
     }
-    moe_set_top_k(&c->llm, k);
-    return RT_OK;
+    if (k > moe_expert_count(&c->llm)) {
+        return RT_ERR_ARG;
+    }
+    return moe_set_top_k(&c->llm, k) == MOE_OK ? RT_OK : RT_ERR_ARG;
+}
+
+int rt_core_set_layer_enabled(rt_core_t *c, int layer, bool on)
+{
+    if (!c || layer < 0) {
+        return RT_ERR_ARG;
+    }
+    if (!c->moe_bound) {
+        return RT_ERR_NOT_READY;
+    }
+    return moe_set_layer_enabled(&c->llm, layer, on) == MOE_OK ? RT_OK
+                                                              : RT_ERR_ARG;
+}
+
+int rt_core_layer_enabled(const rt_core_t *c, int layer)
+{
+    if (!c || !c->moe_bound) {
+        return 0;
+    }
+    return moe_get_layer_enabled(&c->llm, layer) ? 1 : 0;
+}
+
+int rt_core_expert_count(const rt_core_t *c)
+{
+    return (c && c->moe_bound) ? moe_expert_count(&c->llm) : 0;
 }
 
 int rt_core_set_access(rt_core_t *c, int mode)

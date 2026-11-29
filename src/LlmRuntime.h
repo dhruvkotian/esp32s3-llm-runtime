@@ -33,8 +33,9 @@ class LlmRuntime {
     const char *modelPath = nullptr;
     // nullptr = no sidecar; bindMoe() may still be called with an explicit path.
     const char *moePath = nullptr;
-    // Router selection applied when a sidecar is bound.
-    int topK = 1;        // 1 (published) or 2
+    // Router selection applied when a sidecar is bound. 1 is the published
+    // default; the maximum is the sidecar's expert count.
+    int topK = 1;        // 1..experts
     int accessMode = 1;  // 1 (arena) or 2 (direct PSRAM)
     // Board setup.
     bool mountSd = true;
@@ -60,6 +61,25 @@ class LlmRuntime {
     uint32_t internalFree = 0;
     uint32_t internalLargest = 0;
     float tokensPerSecond = 0.0f;
+  };
+
+  // Expert-cache counters for the bound sidecar. A request is one expert
+  // selected for one layer call, so a top-k call makes k requests. These are
+  // measurements, not a replacement policy; v0.4.0 adds the policy.
+  struct MoeStats {
+    int topK = 0;
+    int experts = 0;
+    int enabledLayers = 0;
+    uint32_t expertRequests = 0;
+    uint32_t hits = 0;
+    uint32_t misses = 0;
+    float hitRate = 0.0f;
+    uint32_t evictions = 0;
+    uint32_t occupancy = 0;
+    uint32_t peakOccupancy = 0;
+    uint32_t expertFetches = 0;
+    uint64_t expertFetchBytes = 0;
+    uint64_t expertFetchUs = 0;
   };
 
   struct GenerateOptions {
@@ -123,12 +143,23 @@ class LlmRuntime {
   bool loadModelById(const char *dir, const char *id);
 
   // Stage and bind an MOE1 sidecar. nullptr uses Config::moePath. Requires a
-  // loaded model; on failure the model stays usable (dense).
+  // loaded model. On failure the model stays usable: dense when the sidecar
+  // could not be bound, or at the current policy when only Config::topK or
+  // Config::accessMode was out of range.
   bool bindMoe(const char *path = nullptr);
 
-  // Router controls; require a bound sidecar.
+  // Router controls; require a bound sidecar. setTopK accepts 1..expertCount.
   bool setTopK(int k);
   bool setAccess(int mode);
+  int expertCount() const;
+
+  // Per-layer enablement; requires a bound sidecar. A disabled layer runs the
+  // dense int8 FFN from the backbone model.
+  bool setLayerEnabled(int layer, bool on);
+  bool layerEnabled(int layer) const;
+
+  // Copy the expert-cache counters. Returns false when no sidecar is bound.
+  bool moeStats(MoeStats *out) const;
 
   // Attention-worker affinity: 0, 1, -1 (auto: the caller's opposite core) or
   // -2 (the caller's core). Safe between generate() calls; the worker is

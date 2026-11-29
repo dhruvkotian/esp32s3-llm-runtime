@@ -20,8 +20,35 @@ All notable changes to this project are documented here. The format follows
   refused without disturbing the live model.
 - `host/make_test_model.py` accepts shape overrides, so the envelope test can
   build a valid container outside the envelope.
+- MoE sidecar version 2: a per-layer `layer_mask` at header offset 256. Version
+  1 keeps its exact meaning (every layer), so existing sidecars still load.
+- Per-layer MoE enablement. `moe_set_layer_enabled()`,
+  `rt_core_set_layer_enabled()` and `LlmRuntime::setLayerEnabled()` turn one
+  layer's MoE hook on or off; a disabled layer runs the dense int8 FFN from the
+  backbone model and records no MoE statistics.
+- top-k routing from 1 to the expert count. The gate stays a softmax over the
+  selected logits, so `k = 2` reproduces the v0.2.0 top-2 arithmetic.
+- Deterministic top-k tie-breaking: descending score, then ascending expert id.
+  The host probe checks equal-score ties directly.
+- Expert-cache statistics: per-request hits and misses, hit rate, evictions,
+  occupancy and peak occupancy, plus mode-independent fetch count, bytes and
+  time. `LlmRuntime::MoeStats` exposes them, and `moe_trace_rec_t` carries the
+  full selection in `ek`/`gk`.
+- `host/check_moe.sh` and `make check-moe`: 194 checks under ASan/UBSan across
+  a version 2 sidecar with every layer enabled, a version 2 sidecar with mask
+  0 (bit-exact dense equivalence), and a version 1 sidecar.
 
 ### Changed
+
+- `moe_set_top_k()` returns a status and accepts `1..experts`;
+  `rt_core_set_top_k()` and `LlmRuntime::setTopK()` return `RT_ERR_ARG` above
+  the expert count instead of silently ignoring the call.
+- The manifest `moe.top_k` range is `[1, experts]`.
+- `docs/MOE.md` documents the version 2 mask, top-k selection and the cache
+  counters, and drops the stale claim that eviction and occupancy are not
+  measured.
+- `host/make_test_model.py` can emit version 2 sidecars with a chosen expert
+  count and layer mask.
 
 - `rt_core_load()` returns `RT_ERR_UNSUPPORTED` for a valid container whose
   shape is outside the envelope, before the live model is touched.

@@ -99,6 +99,11 @@ typedef struct llm_t {
     // Instrumentation only; it never changes the weights or the arithmetic.
     void (*moe_ffn_done)(struct llm_t *m, int layer);
     void *moe;
+    // Bit l set = layer l runs the MoE hook. Zero when no sidecar is bound.
+    // moe_bind() sets the bits the sidecar declares and moe_set_layer_enabled()
+    // changes one bit, so a model can mix dense and MoE layers. Layers with
+    // the bit clear run the dense int8 FFN from the .m8 model.
+    uint32_t moe_layer_mask;
 
     // Per-section timing, accumulated over int8 forward passes only.
     uint64_t prof[8];
