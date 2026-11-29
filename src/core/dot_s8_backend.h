@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Which int8 dot-product backend this build selected.
 //
 // This is the single source of truth for the backend, so a build cannot claim

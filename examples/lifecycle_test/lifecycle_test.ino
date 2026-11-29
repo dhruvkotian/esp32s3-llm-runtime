@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Layer 2 lifecycle test: exercises every public LlmRuntime path, including
 // the ones the happy-path probe never touches. No engine headers, no
 // transformer code.
@@ -95,7 +96,7 @@ void setup() {
   Serial.println("\nLIFECYCLE begin");
   Serial.printf("DOT_S8_BACKEND=%s\n", LlmRuntime::dotS8Backend());
   Serial.printf("loop_core=%d cpu_mhz=%d\n", (int)xPortGetCoreID(),
-                getCpuFrequencyMhz());
+                (int)getCpuFrequencyMhz());
 
   LlmRuntime::Config cfg;
   cfg.modelPath = "/sdcard/models/default.m8";

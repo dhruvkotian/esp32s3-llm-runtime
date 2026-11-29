@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Layer 2 regression example: load the published model and sidecar through
 // LlmRuntime, generate the frozen 24-token prompts for top-1 and top-2, and
 // compare the ids with the ESP-IDF captures.
@@ -98,8 +99,8 @@ void setup() {
   Serial.printf("arduino_core=%d.%d.%d loop_core=%d\n",
                 ESP_ARDUINO_VERSION_MAJOR, ESP_ARDUINO_VERSION_MINOR,
                 ESP_ARDUINO_VERSION_PATCH, (int)xPortGetCoreID());
-  Serial.printf("cpu_mhz=%d xtal_mhz=%d\n", getCpuFrequencyMhz(),
-                getXtalFrequencyMhz());
+  Serial.printf("cpu_mhz=%d xtal_mhz=%d\n", (int)getCpuFrequencyMhz(),
+                (int)getXtalFrequencyMhz());
 
   LlmRuntime::Config cfg;
   cfg.modelPath = nullptr;  // default search under /sdcard/models

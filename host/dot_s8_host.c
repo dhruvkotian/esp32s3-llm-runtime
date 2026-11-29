@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Portable C versions of the kernels exported by dot_s8.S.
 //
 // The int8 sums are exact, so the host results are identical to the vector

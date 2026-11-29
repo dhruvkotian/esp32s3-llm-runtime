@@ -1,0 +1,44 @@
+{
+  "manifest_version": 1,
+  "id": "synthetic48-q8",
+  "name": "Synthetic 48 q8",
+  "container": {
+    "format": "m8",
+    "version": 1,
+    "bytes": 147456,
+    "sha256": "dcfea1f1d06cefae3702b0b13a67184c5080e34c51fb21b78c5a3925a3f46c14"
+  },
+  "config": {
+    "dim": 48,
+    "hidden": 128,
+    "layers": 4,
+    "heads": 4,
+    "kv_heads": 2,
+    "vocab": 512,
+    "seq": 256,
+    "ctx": 256,
+    "weights": "int8",
+    "kv": "int8"
+  },
+  "tokenizer": {
+    "source": "embedded",
+    "crc32": "0xfd879e2c"
+  },
+  "memory": {
+    "weights_bytes": 136896,
+    "kv_bytes": 65536
+  },
+  "features": [
+    "top1"
+  ],
+  "integrity": {
+    "algorithm": "sha256",
+    "signature": "none"
+  },
+  "licenses": {
+    "runtime": "GPL-3.0-only",
+    "weights": "CC0-1.0",
+    "tokenizer": "MIT"
+  },
+  "runtime_min": "0.1.0"
+}

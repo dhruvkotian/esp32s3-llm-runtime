@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #define BENCH_MODE 0
 #define HOT_POS 16

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Backend-selection regression test.
 #
 # The Xtensa guard once read `#if defined(__riscv)`. The S3 is Xtensa, so the

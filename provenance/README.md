@@ -19,8 +19,10 @@ unchanged.
 
 ## What changed
 
-Only `bench_cfg.h`, `llm.c`, `llm.h`, `model_lib.c` and `moe.c` differ from the
-base. `dot_s8_backend.h` is new and has no base counterpart. Most changes are
+Every file under `src/core/` now starts with an SPDX identifier, so the patch
+touches all of them. Apart from that one header line, only `bench_cfg.h`,
+`llm.c`, `llm.h`, `model_lib.c`, `moe.c` and `tokenizer.c` differ.
+`dot_s8_backend.h` is new and has no base counterpart. Most changes are
 mechanical:
 
 - `ESP_LOG{E,W,I}` → `RT_LOG{E,W,I}` (the macro still takes `TAG` and a format).
@@ -55,8 +57,48 @@ Host-portability changes, all inert on the target:
 - `model_lib.c`: `RT_SKIP_SANITY` (default 0) lets a host build skip the
   loader's bit-exact logit fingerprint. The target keeps the check.
 
-Unchanged: `dot_s8.S`, `model_lib.h`, `moe.h`, `tokenizer.c`,
-`tokenizer.h`, and every arithmetic expression.
+Security fix:
+
+- `tokenizer.c`: `tok_parse()` rejects a vocabulary smaller than 259. The
+  encoder emits a raw byte as id `(byte + 3)`, so the vocabulary must contain
+  the 256 byte tokens at ids 3..258. Without the bound, a malformed container
+  with `vocab < 259` made `tok_encode()` read past `vocab[]`. The fuzz target
+  in `fuzz/fuzz_tokenizer.c` found it; the fix is a bounds check, not an
+  arithmetic change. `tok_encode()` refuses such a tokenizer as well, so a
+  hand-built `tokenizer_t` cannot reach the fallback either.
+- `tokenizer.c`: `tok_parse()` bounds `max_token_length` to 1..1024.
+  `tok_encode()` sizes its scratch buffer from that field, so a negative or
+  absurd value became a huge allocation attempt. The same fuzz target found
+  it. `tok_encode()` repeats the check defensively.
+- `model_lib.c`: the geometry check derives `kv_dim` from
+  `dim * kv_heads / heads`. Both fields are `uint16`, so the product is now
+  computed in 64 bits and range-checked before the division. A header with
+  `dim = kv_heads = 65535` passed the divisibility checks and overflowed a
+  signed `int`. `host/untrusted_probe.c` pins the case.
+- `llm.c`: `forward_impl()` rejects `pos < 0 || pos >= ctx`. The KV cache has
+  exactly `ctx` slots, so a caller that forwarded past the context wrote beyond
+  the cache. The short-context synthetic fixture found it under ASan once its
+  tokenizer became loadable.
+
+Memory-safety fix found on the board:
+
+- `llm.c`: the INT8 K cache packs two 8-wide heads into one 16-byte record,
+  so the fast path is only valid when `head_size == 8`. With
+  `head_size = 12` the query packing wrote four bytes past `qpad` and the
+  device reported `CORRUPT HEAP` when the model was unloaded. The runtime now
+  computes `kv8 = q8 && head_size == 8`, uses the fp32 K/V cache otherwise,
+  and writes K/V directly into that cache instead of the int8 staging
+  buffers. The 8-wide arithmetic is unchanged; the reference model's ids and
+  throughput are unchanged. `host/check_untrusted.sh` runs 32 tokens with the
+  12-wide second model under ASan/UBSan to pin the fallback.
+- `model_lib.c`: `model_probe_file()` heap-allocates the 4 KiB header instead
+  of placing it on the stack. Together with the constant-stack
+  `rt_model_find()` in `src/rt_manifest.c`, this keeps the device inspect path
+  inside the 8 KiB Arduino loop stack. The first on-device `findModel()` call
+  overflowed it and triggered a stack canary panic.
+
+Unchanged: `dot_s8.S`, `model_lib.h`, `moe.h`, `tokenizer.h`, and every
+arithmetic expression on the 8-wide path.
 
 ## Host portability
 

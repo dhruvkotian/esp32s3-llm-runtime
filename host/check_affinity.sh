@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Worker-affinity policy regression.
 #
 # The attention worker's core is configurable (auto | same | 0 | 1). On the

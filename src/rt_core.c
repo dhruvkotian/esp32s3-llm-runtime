@@ -1,9 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Layer 1 core facade. See rt_core.h.
 
 #include "rt_core.h"
 
+#include <stdio.h>
 #include <string.h>
 
+#include "platform/rt_platform.h"
 #include "rt_manifest.h"
 
 void rt_core_init(rt_core_t *c)
@@ -14,15 +17,54 @@ void rt_core_init(rt_core_t *c)
     memset(c, 0, sizeof(*c));
 }
 
+#ifdef RT_TEST_FAULTS
+// Test-only: make the nth model_commit() appear to fail after it has already
+// succeeded, so the post-commit rollback path can be exercised. Never
+// compiled into a shipped build.
+static int test_fail_commit_after = 0;
+static int test_commit_count = 0;
+static int test_fail_rollback = 0;
+
+void rt_core_test_fail_commit_after(int n)
+{
+    test_fail_commit_after = n;
+    test_commit_count = 0;
+}
+
+void rt_core_test_fail_rollback(int on)
+{
+    test_fail_rollback = on;
+}
+
+static bool test_commit_should_fail(void)
+{
+    if (test_fail_commit_after <= 0) {
+        return false;
+    }
+    test_commit_count++;
+    return test_commit_count == test_fail_commit_after;
+}
+#endif
+
+static void drop_live_model(rt_core_t *c)
+{
+    if (c->moe_bound) {
+        moe_unbind(&c->llm);
+        c->moe_bound = false;
+    }
+    llm_free_state(&c->llm);
+    tok_free(&c->tok);
+    c->model_loaded = false;
+}
+
 int rt_core_load(rt_core_t *c, const char *m8_path)
 {
     if (!c || !m8_path) {
         return RT_ERR_ARG;
     }
 
-    // Stage and validate the new model before touching the current one, so a
-    // bad path or a corrupt blob leaves a working model in place. The stage
-    // owns its blob; model_commit copies the weights into the int8 arena.
+    // Stage the candidate first. A bad path, a corrupt blob or a failed
+    // manifest check never touches the running model.
     model_stage_t st;
     memset(&st, 0, sizeof(st));
     int rc = model_stage_file(m8_path, &st);
@@ -30,20 +72,76 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
         return rc;
     }
 
-    // A reload replaces the model; the sidecar belongs to the old model.
-    rt_core_free(c);
+    bool can_roll_back = c->model_loaded;
+
+    // Remember the full active configuration, not just the weights: a failed
+    // switch must not silently downgrade a MoE model to dense.
+    bool had_moe = c->moe_bound;
+    char saved_moe[64];
+    snprintf(saved_moe, sizeof(saved_moe), "%s", c->moe_path);
+    int saved_top_k = had_moe ? rt_core_top_k(c) : 1;
+    int saved_access = had_moe ? rt_core_access(c) : 1;
+
+    // The candidate needs the whole int8 arena, so the old arena has to go.
+    // Its blob stays in c->active as the rollback source.
+    drop_live_model(c);
 
     rc = model_commit(&st, &c->llm, &c->tok);
+#ifdef RT_TEST_FAULTS
+    if (rc == MODEL_OK && test_commit_should_fail()) {
+        drop_live_model(c);
+        rc = MODEL_ERR_SANITY;
+    }
+#endif
+    if (rc == MODEL_OK) {
+        model_stage_free(&c->active);
+        c->active = st;
+        memset(&st, 0, sizeof(st));
+        c->model_loaded = true;
+        c->moe_bound = false;
+        c->moe_path[0] = '\0';
+        return RT_OK;
+    }
+
     model_stage_free(&st);
-    if (rc != MODEL_OK) {
-        // model_commit leaves both objects empty on failure.
-        memset(&c->llm, 0, sizeof(c->llm));
-        memset(&c->tok, 0, sizeof(c->tok));
+
+    if (!can_roll_back) {
+        drop_live_model(c);
         return rc;
     }
-    c->model_loaded = true;
-    c->moe_bound = false;
-    return RT_OK;
+
+    // Re-commit the previous model from its retained blob. The candidate's
+    // partial allocations were already released by model_commit().
+    int rr = model_commit(&c->active, &c->llm, &c->tok);
+#ifdef RT_TEST_FAULTS
+    if (rr == MODEL_OK && test_fail_rollback) {
+        drop_live_model(c);
+        rr = MODEL_ERR_ROLLBACK;
+    }
+#endif
+    if (rr == MODEL_OK) {
+        c->model_loaded = true;
+        c->moe_bound = false;
+        if (had_moe && saved_moe[0]) {
+            int mr = rt_core_bind_moe(c, saved_moe);
+            if (mr == RT_OK) {
+                moe_set_top_k(&c->llm, saved_top_k);
+                moe_set_access(&c->llm, saved_access);
+            } else {
+                // The model is usable, but the previous configuration is not
+                // fully restored. Say so rather than pretending it is.
+                RT_LOGE("core", "sidecar restore failed rc=%d; model is dense",
+                        mr);
+            }
+        }
+        return rc;
+    }
+
+    // Rollback itself failed. Report that, not the original error: the state
+    // is now empty and the caller has to reload.
+    RT_LOGE("core", "rollback failed after rc=%d (rc=%d)", rc, rr);
+    drop_live_model(c);
+    return RT_ERR_ROLLBACK;
 }
 
 int rt_core_load_id(rt_core_t *c, const char *dir, const char *id)
@@ -97,6 +195,7 @@ int rt_core_bind_moe(rt_core_t *c, const char *moe_path){
         return rc;
     }
     c->moe_bound = true;
+    snprintf(c->moe_path, sizeof(c->moe_path), "%s", moe_path);
     return RT_OK;
 }
 
@@ -215,9 +314,8 @@ void rt_core_free(rt_core_t *c)
         return;
     }
     if (c->model_loaded) {
-        moe_unbind(&c->llm);
-        llm_free_state(&c->llm);
-        tok_free(&c->tok);
+        drop_live_model(c);
     }
+    model_stage_free(&c->active);
     memset(c, 0, sizeof(*c));
 }

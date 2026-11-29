@@ -2,11 +2,12 @@ name: CI
 
 # Gates that run on every push and pull request. See docs/ROADMAP.md.
 #
-# Deliberately absent: check-affinity, the host id regression and the
-# lifecycle test. All three need the stories260K weights and the MOE1
-# sidecar, which are not redistributable from this repository yet. Faking a
-# pass would be worse than reporting the gap, so the host job says so and
-# moves on. A redistributable fixture is a v0.2.0 deliverable.
+# Deliberately absent: `make run`, check-affinity, the lifecycle test and the
+# device acceptance run. The full host regression and affinity checks need the
+# stories260K research weights, and the board tests need the board. The
+# committed second model covers inspection, generation and atomic switching on
+# the host, so those gates do run. Faking a pass for the rest would be worse
+# than reporting the gap, so the host job says so and moves on.
 
 on:
   push:
@@ -40,12 +41,43 @@ jobs:
         working-directory: host
         run: make check-manifest
 
-      - name: Report model-dependent gates
+      - name: Second model (committed fixture)
         working-directory: host
         run: |
-          echo "::notice title=Skipped::check-affinity and the host id regression need"
-          echo "the stories260K weights and MOE1 sidecar, which are not in this"
-          echo "repository. See docs/ROADMAP.md (CI gates)."
+          ./build/manifest_probe inspect ../models/synthetic48-q8.m8 hash
+          out=$(./build/manifest_probe gen ../models synthetic48-q8 \
+            "Ben has a blue flower." 8)
+          echo "$out"
+          echo "$out" | grep -q "ids=410,459,423,423,412,300,419,261"
+
+      - name: Atomic model switch
+        working-directory: host
+        run: |
+          python3 make_test_model.py /tmp/a.m8 >/dev/null
+          make atomicity MODEL=/tmp/a.m8 MOE=- \
+            SECOND=../models/synthetic48-q8.m8 SECOND_MOE=-
+
+      - name: Report gates that need the board or research weights
+        working-directory: host
+        run: |
+          echo "::notice title=Skipped::make run and check-affinity need the"
+          echo "stories260K weights and MOE1 sidecar, which are not in this"
+          echo "repository. The lifecycle and device acceptance tests need the"
+          echo "board. See docs/ROADMAP.md (CI gates)."
+
+  untrusted:
+    name: Untrusted input (ASan/UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deterministic malformed-input regression
+        working-directory: host
+        run: make check-untrusted
+
+      - name: Fuzz smoke
+        working-directory: fuzz
+        run: make run-smoke
 
   provenance:
     name: Provenance verification
@@ -78,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [lifecycle_test, companion_probe]
+        example: [lifecycle_test, companion_probe, sd_install, model_switch_test]
     steps:
       - uses: actions/checkout@v4
 

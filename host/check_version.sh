@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # The runtime API version must have exactly one value.
 #
 # src/rt_version.h is what the code compares against a manifest's runtime_min.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // ESP-IDF backend for the Layer 1 platform boundary.
 
 #include "rt_platform.h"

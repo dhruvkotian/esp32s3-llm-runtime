@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Public runtime error codes.
 //
 // Shared by the Layer 1 facade (rt_core.h) and the Layer 2 adapter
@@ -26,4 +27,7 @@ enum {
     RT_ERR_INTEGRITY = -109,
     // No model in the directory carries the requested manifest id.
     RT_ERR_NOTFOUND = -110,
+    // A failed switch could not restore the previous model. The context is
+    // empty; this is the only outcome that loses the running model.
+    RT_ERR_ROLLBACK = -111,
 };

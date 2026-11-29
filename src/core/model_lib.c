@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Boot-time loader for the prequantized .m8 model format.
 //
 // The format is produced by tools/pack_model_m8.py and documented in
@@ -238,7 +239,15 @@ static int parse_header_impl(model_stage_t *st, bool verify_payload, bool log)
     }
     st->tensor_count = count;
 
-    const int kv = st->dim * st->kv_heads / st->heads;
+    // Compute in 64 bits: dim and kv_heads are both u16, so the product can
+    // exceed INT_MAX even though the ratio is small. The fuzz target found
+    // the signed overflow; the bound keeps every later use in int range.
+    int64_t kv64 = (int64_t)st->dim * st->kv_heads / st->heads;
+    if (kv64 <= 0 || kv64 > 65535) {
+        RT_LOGE(TAG, "kv_dim %lld out of range", (long long)kv64);
+        return MODEL_ERR_SHAPE;
+    }
+    const int kv = (int)kv64;
     bool seen[12] = { false };
     uint32_t qsum = 0, ssum = 0, nsum = 0, max_end = 0;
     for (int i = 0; i < count; i++) {
@@ -512,12 +521,21 @@ int model_probe_file(const char *path, model_info_t *info)
         return MODEL_ERR_SIZE;
     }
 
-    uint8_t hdr[M8_HEADER_BYTES];
+    // The 4 KiB header is heap-allocated rather than a stack array. On the
+    // device this function is reached from findModel() through three other
+    // frames, and a 4 KiB local pushed the chain past the 8 KiB Arduino loop
+    // stack. A transient buffer does not allocate the inference working set.
+    uint8_t *hdr = rt_alloc(M8_HEADER_BYTES, RT_MEM_SPIRAM | RT_MEM_8BIT);
+    if (!hdr) {
+        close(fd);
+        return MODEL_ERR_NOMEM;
+    }
     size_t got = 0;
-    while (got < sizeof(hdr)) {
-        ssize_t n = read(fd, hdr + got, sizeof(hdr) - got);
+    while (got < M8_HEADER_BYTES) {
+        ssize_t n = read(fd, hdr + got, M8_HEADER_BYTES - got);
         if (n <= 0) {
             close(fd);
+            rt_free(hdr);
             return MODEL_ERR_IO;
         }
         got += (size_t)n;
@@ -531,6 +549,7 @@ int model_probe_file(const char *path, model_info_t *info)
     int rc = parse_header_impl(&st, false, false);
     if (rc != MODEL_OK) {
         close(fd);
+        rt_free(hdr);
         return rc;
     }
 
@@ -539,6 +558,7 @@ int model_probe_file(const char *path, model_info_t *info)
     // reading the payload.
     if (lseek(fd, (off_t)M8_HEADER_BYTES + (off_t)st.tok_off, SEEK_SET) < 0) {
         close(fd);
+        rt_free(hdr);
         return MODEL_ERR_IO;
     }
     uint8_t buf[256];
@@ -549,12 +569,14 @@ int model_probe_file(const char *path, model_info_t *info)
         ssize_t n = read(fd, buf, want);
         if (n <= 0) {
             close(fd);
+            rt_free(hdr);
             return MODEL_ERR_IO;
         }
         crc = rt_crc32(crc, buf, (uint32_t)n);
         left -= (uint32_t)n;
     }
     close(fd);
+    rt_free(hdr);
 
     snprintf(info->name, sizeof(info->name), "%s", st.name);
     snprintf(info->build_id, sizeof(info->build_id), "%s", st.build_id);

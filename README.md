@@ -6,12 +6,16 @@ A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
-Status: **v0.1.0: Layer 1/2 runtime with the platform boundary, hardware
-regression passing, and a host port of the same core.** The library compiles
-with Arduino CLI 1.5.1 and ESP32 core 3.3.12, and the example reproduces the
-frozen ESP-IDF ids for top-1 and top-2 on the board and on x86-64 Linux. This
-is the first runtime release; it does not change the published firmware or the
-research baseline. See [`CHANGELOG.md`](CHANGELOG.md).
+Status: **v0.2.0: model contract.** A model is now a manifest plus a
+container, and it can be inspected, selected by id, integrity-checked and
+loaded without rebuilding the firmware. Loading is atomic and rollback-safe:
+a failed model load leaves the previous model generating its expected tokens.
+A failed sidecar bind leaves the new dense model usable. The release ships a
+second, genuinely trained redistributable checkpoint with
+a different geometry, and fuzzes the manifest and `.m8` parsers under
+AddressSanitizer and UndefinedBehaviorSanitizer. The v0.1.0 reference ids and
+throughput are unchanged. See [`CHANGELOG.md`](CHANGELOG.md) and
+[`docs/MODEL2.md`](docs/MODEL2.md).
 
 Every measured configuration is recorded in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
@@ -66,10 +70,19 @@ provenance record (`provenance/`), not a dependency.
 | `src/rt_manifest.h`, `src/rt_manifest.c` | manifest parser, inspect and id lookup |
 | `src/rt_version.h` | the runtime API version, checked against `library.properties` |
 | `src/LlmRuntime.h`, `src/LlmRuntime.cpp` | Layer 2 Arduino adapter |
+| `models/` | the committed second model and its manifest |
 | `tools/m8_manifest.py` | generate or check a manifest from a container |
+| `tools/gen_corpus.py`, `tools/train_tiny.py`, `tools/pack_m8.py` | corpus, training and packing for the second model |
+| `tools/sd_install.py`, `examples/sd_install/` | serial-to-SD installer |
 | `docs/MANIFEST.md` | the manifest contract |
+| `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
+| `docs/FUZZING.md` | parser fuzzing targets and campaigns |
 | `examples/companion_probe/` | hardware regression: load, top-1, top-2, ids |
+| `examples/model_switch_test/` | hardware acceptance: discovery, integrity, switching, rollback |
 | `host/` | x86-64 build of the same core with a POSIX platform backend |
+| `host/atomicity_test.c` | failure-injection harness for the load/rollback contract |
+| `host/untrusted_probe.c` | deterministic malformed-input suite under ASan/UBSan |
+| `fuzz/` | libFuzzer targets for the manifest, `.m8` and tokenizer parsers |
 | `SOURCES.base.sha256` | hashes of the original `798a075` copies |
 | `SOURCES.sha256` | hashes of the current core files |
 | `provenance/` | the core diff and provenance notes |
@@ -341,13 +354,66 @@ Artifacts for these captures:
 | `companion_probe.ino.bin` | 399,200 | `c9cf7652ccf8550c536ef8e1a14d437bd7434f80ee988fb19d05a28a3cb1778a` |
 | `companion_probe.ino.elf` | 7,482,632 | `51ba2794f1886cdfda6cf3474929d5e4d631786f3e9625ab400a1338841afdc8` |
 
+## Hardware regression (2026-11-29): v0.2.0 model contract
+
+`examples/model_switch_test` is the acceptance test for the release. It uses
+only the public API and names no dimensions. The raw capture is
+`logs/hw/model_switch_2026-11-29.log` (2,337 B, SHA-256
+`ff7963b496b4aa5a43386401e85849716d04f03349309656a8d22f1c2c899e72`), taken
+from the reset pulse through `SWITCH_DONE`.
+
+Result: `SWITCH checks=23 fails=0 pass=1`.
+
+| Check group | Result |
+|---|---|
+| find both models by manifest id | PASS, paths never hardcoded |
+| inspect and hash both containers and the MoE sidecar | PASS |
+| dimensions read from the containers | 64/5 for A, 48/4 for B |
+| load A, generate, compare published ids | `378,432,383,286,261,376,298,315` |
+| load B, generate, compare host ids | `410,459,423,423,412,300,419,261` |
+| switch back to A, generate | ids reproduce exactly |
+| truncated candidate | rejected, A still generates |
+| missing candidate | rejected, A still generates |
+| memory before, between and after | reported, no leak |
+
+The second model ran at 579.92 tok/s for 8 tokens on the fp32 K/V fallback
+(load 80,837 us, TTFT 20,712 us). It is a 48-dimensional model with
+`head_size = 12`; see [`docs/MODEL2.md`](docs/MODEL2.md) for why that selects
+the fp32 cache and for the heap-corruption bug the board run found. The
+reference model's v0.1.0 figures are unchanged.
+
+Build artifacts:
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| `model_switch_test.ino.bin` | 413,440 | `63c5a4ee3ac1a6aa84e9c5a3d8b353d6b291cfc60aefb3c3b185ed13e7813a86` |
+| `model_switch_test.ino.elf` | 7,576,328 | `155365bc2ba68cf8bc9ad688be8d63259b4c1ac2f3863b1f5594490673841ef5` |
+
+The host side of the same contract is `host/atomicity_test.c`: 11 checks that
+inject a truncated header, bad magic, corrupt payload, bad header CRC, an
+unknown manifest id, an allocation failure, a post-commit failure, a failed
+rollback and a reload after a failed rollback. Every case must leave the
+previous model generating its expected tokens. All 11 pass.
+
+Parser hardening is covered by `fuzz/fuzz_manifest.c`, `fuzz/fuzz_m8.c` and
+`fuzz/fuzz_tokenizer.c`, and by the deterministic 56-case
+`host/untrusted_probe.c` suite under ASan/UBSan. The campaigns found three
+real defects in the tokenizer and model loader; all three are fixed and the
+fixes are recorded in `provenance/`. See [`docs/FUZZING.md`](docs/FUZZING.md).
+
 ## Scope and limitations
 
 - **Greedy only.** Non-greedy sampling returns `RT_ERR_UNSUPPORTED`; the
   temperature/top-p/seed fields are reserved. Greedy is the only mode that is
   bit-exact with the frozen captures.
-- **No model cache yet.** `MODEL_CACHE_SLOTS` and multi-model switching are a
-  later phase. The model blob is freed on `end()`.
+- **One resident model.** Switching between models is supported, and a failed
+  model load rolls back to the previous model from a retained blob. Two models
+  cannot be active at once, and there is no cache of several loaded models.
+  The blob is freed on `end()`.
+- **Kernel shape guard.** INT8 weights are general, but the INT8 K/V cache
+  requires `head_size == 8`. Other head sizes automatically use the fp32 K/V
+  cache. That path is correct and tested, and it is slower than the INT8 KV
+  fast path.
 - **Blocking generation.** The attention worker runs on the core opposite the
   caller (core 0 under Arduino, core 1 under ESP-IDF); `generate()` is
   serialised by the caller. No async API yet.
@@ -358,4 +424,12 @@ Artifacts for these captures:
 
 ## Licence
 
-GPL-3.0-only, matching ParoClaw and the inference firmware.
+The runtime code is GPL-3.0-only; the full text is [`LICENSE`](LICENSE). That
+licence matches ParoClaw and the inference firmware.
+
+Model assets are licensed separately. The committed `synthetic48-q8` weights
+are CC0-1.0 and its embedded tokenizer is MIT; see
+[`models/LICENSE`](models/LICENSE) and [`models/README.md`](models/README.md).
+The runtime licence does not grant redistribution rights for weights or
+tokenizer assets, and an SPDX identifier in a manifest is metadata rather than
+a grant.

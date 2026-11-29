@@ -76,7 +76,7 @@ manifest is relative to the manifest's directory and may not contain `..`.
 | `container.bytes` | yes | Whole-file size. Must equal the file on disk. |
 | `container.sha256` | no | Whole-file hash. Required to use `RT_INSPECT_HASH`. |
 | `config.*` | yes | Must match the container header exactly. |
-| `config.weights`, `config.kv` | yes | `int8` only in v0.2.0. |
+| `config.weights`, `config.kv` | yes | `int8` only in v0.2.0. See the KV kernel note below. |
 | `tokenizer.source` | yes | `embedded` only. |
 | `tokenizer.crc32` | no | CRC-32 of the embedded tokenizer bytes. |
 | `memory.weights_bytes` | yes | Declared weight footprint. Advisory until v0.4.0. |
@@ -154,6 +154,14 @@ against a manifest you already trust.
 where `kv_dim = dim * kv_heads / heads`. The second term is the per-head
 scale.
 
+`config.kv` declares the model's intended KV precision, but the runtime
+chooses the cache implementation from the shape. The INT8 K cache packs two
+8-wide heads into one 16-byte record, so it is used only when
+`head_size = dim / heads` is 8. Other head sizes keep INT8 weights and use the
+fp32 K/V cache. `memory.kv_bytes` is still the exact INT8 footprint; the fp32
+cache is a separate allocation. The second model in `models/` is an example:
+it has `head_size = 12` and runs on the fp32 fallback.
+
 `weights_bytes` is the container's own `q_bytes + scale_bytes + norm_bytes`.
 It is declared, not enforced: the internal/PSRAM split depends on the heap at
 load time, and the planner that makes it predictable lands in v0.4.0. Until
@@ -190,13 +198,19 @@ rc = rt_core_load_id(&core, "/sdcard/models", "stories260k-q8");
 sidecar. An incompatible or corrupt model is rejected before the running model
 is touched.
 
-Atomicity has one honest limit. A model that passes inspection can still fail
-during commit: the int8 arena may not fit, or the on-device sanity fingerprint
-may disagree. The old model is freed before the new arena is allocated, because
-holding two arenas at once does not fit on this board. So "inspect fails" and
-"validation fails" leave the old model usable, while a commit failure does not.
-A future release can keep the previous stage resident for rollback; that costs
-the same memory as the model itself.
+Atomicity is a load contract. A candidate that fails inspection or validation
+never touches the running model. A candidate that fails during commit is rolled
+back from the retained blob of the previous model: the previous model is
+re-committed and keeps generating its expected ids. The retained blob costs one
+model file of PSRAM (290 KB for stories260K) and avoids a second int8 arena,
+which does not fit on this board. Only a failed rollback empties the context and
+reports `RT_ERR_ROLLBACK`.
+
+A declared sidecar is attached after the model commits. If the new model loads
+but the sidecar cannot be bound, the new dense model stays loaded and usable and
+the call reports the sidecar error. That is not a model-load failure, and it
+does not restore the previous model. `bindMoe()` can be retried once the file is
+fixed, and a failed bind never leaves a half-bound sidecar.
 
 ## Error codes
 

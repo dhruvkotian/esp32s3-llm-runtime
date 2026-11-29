@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Layer 2 Arduino runtime adapter. See LlmRuntime.h.
 
 #include "LlmRuntime.h"

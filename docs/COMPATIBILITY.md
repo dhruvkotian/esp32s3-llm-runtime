@@ -33,10 +33,35 @@ assuming it.
 | D4 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K + MOE1 sidecar | INT8 weights, INT8 KV | top-2, worker on core 0 | 512 | SDMMC 1-bit | `XTENSA_PIE_ASM` | 123.01 / 123.02 tok/s | t1A and t2A MATCH | `logs/runtime_phase1f*.log` |
 | D5 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K + MOE1 sidecar | INT8 weights, INT8 KV | top-1 + top-2, worker on core 0 (`auto`) | 512 | SDMMC 1-bit | `XTENSA_PIE_ASM` | 211.25 tok/s (top-1) / 123.02 tok/s (top-2) | t1A and t2A MATCH | `logs/runtime_phase2a_affinity_5.log` |
 | D6 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K + MOE1 sidecar | INT8 weights, INT8 KV | top-1, worker pinned to core 1 (caller's core) | 512 | SDMMC 1-bit | `XTENSA_PIE_ASM` | 194.94 tok/s | t1A MATCH | `logs/runtime_phase2a_affinity_5.log` |
+| D7 | ESP32-S3 | 8 MB OPI | 16 MB | synthetic48-q8, dim 48 / hidden 128 / 4 layers / head_size 12 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | SDMMC 1-bit | `XTENSA_PIE_ASM` | 579.92 tok/s | host ids MATCH, 23/23 device checks | `logs/hw/model_switch_2026-11-29.log` |
 | H1 | x86-64 host | n/a | n/a | stories260K `.m8` + `moe.bin` | INT8 weights, INT8 KV | top-1 + top-2 | 512 | file I/O | `HOST_PORTABLE` | not comparable | t1A and t2A MATCH | `host/logs/host_probe_1.log` |
+| H2 | x86-64 host | n/a | n/a | synthetic48-q8 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | file I/O | `HOST_PORTABLE` | not comparable | 16/16 top-1 vs independent fp32 reference | `host/`, `tools/ref_check.py` |
 
 D2 and D3 are kept deliberately: they record the cost of the `__riscv` guard
 bug (about 2x) and prove that ids alone cannot detect it. Both were correct.
+
+D7 is an 8-token generation after a 15-token prompt, so its rate is a short
+run on a small model, not a like-for-like comparison with D5. It is included
+because it is the only board row for the second model and the fp32 KV path.
+
+## Kernel shape constraints
+
+The INT8 K cache packs two 8-wide heads into one 16-byte record, so one
+16-lane dot product can score two KV heads at once. That layout requires
+`head_size == 8`.
+
+Models with a different head size keep INT8 weights and use the fp32 K/V
+cache. The runtime selects this automatically; the model and manifest do not
+need a special case. The fallback was added in v0.2.0 after a board run found
+that `quant_query()` wrote past `qpad` for `head_size = 12`. The ASan/UBSan
+regression in `host/check_untrusted.sh` now generates 32 tokens with
+`synthetic48-q8`, which crosses the point where the fast path would have been
+read.
+
+This is a kernel constraint, not a model-format constraint. v0.3.0 documents
+and enforces the full supported envelope; the INT8 KV guard is already in
+place.
+
 
 ## Reading the throughput column
 
@@ -75,6 +100,7 @@ every ESP32-S3 application, and should be re-benchmarked under a real load.
 
 - Affinity under an application load (camera, audio, SD reads). D5/D6 are an
   idle loop; the default is opposite-caller, which is tested but not universal.
-- Context lengths other than 512.
+- Context lengths other than 256 (`synthetic48-q8`) and 512 (`stories260K`).
+- Head sizes other than 8: these run, but on the fp32 KV fallback. There is no
+  INT8 KV throughput row for them.
 - Boards other than the ESP32-S3.
-- `.m8` models other than stories260K.

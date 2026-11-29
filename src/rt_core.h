@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Layer 1 core facade over the validated ESP32-S3 int8 engine.
 //
 // This header is the only Layer 1 surface a host adapter should need. It does
@@ -29,9 +30,17 @@ extern "C" {
 
 // One generation context. The engine has no per-model globals, so two cores do
 // not corrupt each other; the SiLU/exp LUTs are initialised once per process.
+//
+// `active` keeps the validated blob of the loaded model in PSRAM. It is the
+// rollback source: if a switch fails after the old arena has been freed, the
+// old model is re-committed from these bytes. It costs one blob of PSRAM
+// (290 KB for stories260K) and makes a failed switch recoverable without a
+// second int8 arena, which does not fit on this board.
 typedef struct {
     llm_t llm;
     tokenizer_t tok;
+    model_stage_t active;
+    char moe_path[64];      // last bound sidecar, for rollback
     bool model_loaded;
     bool moe_bound;
 } rt_core_t;
@@ -39,17 +48,16 @@ typedef struct {
 // Zero the context. Safe to call on an already-zeroed struct.
 void rt_core_init(rt_core_t *c);
 
-// Load an .m8 model. Frees any previously loaded model first. On failure the
-// context is left empty (model_loaded == false).
+// Load an .m8 model. A failed switch leaves the previous model loaded and
+// usable: the old blob is retained and re-committed if the candidate fails.
+// Only a failed rollback empties the context (RT_ERR_ROLLBACK).
 int rt_core_load(rt_core_t *c, const char *m8_path);
 
 // Load by manifest id from a directory. The model is inspected first, so an
 // incompatible or corrupt blob never disturbs a running model. On success the
 // declared sidecar is bound and top-k is left at 1.
 //
-// A failure after the container has been accepted (allocation or the sanity
-// fingerprint) can still empty the context; inspect-then-load removes the
-// common failure, not every one. See docs/MANIFEST.md.
+// A failed load leaves the previous model usable, as with rt_core_load().
 int rt_core_load_id(rt_core_t *c, const char *dir, const char *id);
 
 // Stage and bind an MOE1 sidecar. Requires a loaded model. moe_bind() consumes

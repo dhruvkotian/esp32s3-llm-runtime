@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Host regression for the Layer 1 core.
 //
 // Runs the same two arms as examples/companion_probe on the host: load the

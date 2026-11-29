@@ -34,9 +34,9 @@ deliberately:
 | Memory | 8 MB OPI PSRAM, 16 MB flash |
 | Toolchain | Arduino CLI 1.5.1, ESP32 Arduino core 3.3.12 |
 | Reference firmware | ESP-IDF 5.4.4 |
-| Quantisation | INT8 weights, INT8 KV cache |
+| Quantisation | INT8 weights; INT8 KV cache when `head_size` is 8, otherwise fp32 KV |
 | MoE | `MOE1` sidecar, 4 experts, top-1 and top-2, access mode 1 |
-| Context | 512 tokens |
+| Context | 256 and 512 tokens |
 | Sampling | greedy only |
 | Storage | SDMMC 1-bit at 40 MHz |
 | Dot-product backend | `XTENSA_PIE_ASM` |
@@ -74,12 +74,12 @@ model and answer "can I run this, and why not" without loading it.
       SHA-256 detects corruption; a signature establishes who produced the
       model. A build may support integrity without supporting signatures.
       v0.2.0 implements integrity and refuses a declared signature.
-- [ ] Loading is atomic: a failed inspect or load leaves the previous model
+- [x] Loading is atomic: a failed inspect or load leaves the previous model
       usable.
 - [x] A model can be selected by id from a directory, not only by a path.
 - [x] A converter wraps the existing `.m8` and `.moe` files into the manifest
       format. Arbitrary checkpoint formats are not added in this release.
-- [ ] The host build can inspect and load at least two redistributable test
+- [x] The host build can inspect and load at least two redistributable test
       models with different shapes.
 - [x] Error codes distinguish "unsupported feature", "corrupt", "wrong
       runtime", and "does not fit memory".
@@ -103,7 +103,9 @@ envelope. Specialised kernels remain, behind explicit shape guards.
 - [ ] A supported envelope is documented and enforced at load time.
 - [ ] Generic dimensions work where practical. The 64-dimensional fast path,
       SIMD kernels and tiled paths are retained with explicit shape guards;
-      they are not replaced by generic loops merely to claim generality.
+      they are not replaced by generic loops merely to claim generality. The
+      INT8 KV `head_size == 8` guard landed in v0.2.0; the rest of the
+      envelope is still to be enforced.
 - [ ] Dense and MoE models run through the same public API.
 - [ ] MoE can be enabled per layer, not only for the whole model.
 - [ ] top-k is supported from 1 to the expert count.
@@ -111,8 +113,8 @@ envelope. Specialised kernels remain, behind explicit shape guards.
 - [ ] Expert-cache policy and statistics (hit rate, bytes fetched, fetch time)
       are exposed. The staging mechanism lands in v0.4.0.
 - [ ] Frozen ids are recorded per model and checked on the host and the board.
-- [ ] At least two synthetic models with different shapes are part of the test
-      suite.
+- [x] At least two synthetic models with different shapes are part of the test
+      suite. `synthetic48-q8` landed in v0.2.0.
 
 **Dependencies.** v0.2.0 manifest and inspect API.
 
@@ -224,15 +226,19 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | Host build | every push | wired in `.github/workflows/ci.yml` |
 | `check-backend` | every push | wired in `.github/workflows/ci.yml` |
 | Provenance verification | every push | wired; clones the public base tree |
-| Arduino example compile | every push | wired, both examples |
+| Arduino example compile | every push | wired, four examples |
 | `check-version` | every push | wired; compares `rt_version.h` with `library.properties` |
 | `check-manifest` | every push | wired; synthetic container, no weights needed |
-| `check-affinity` and host regression | every push | needs a redistributable model fixture |
-| Lifecycle and placement | self-hosted runner | needs the board |
+| `check-untrusted` | every push | wired; ASan/UBSan, deterministic cases plus model 2 |
+| Fuzz smoke | every push | wired; short libFuzzer runs on all three parsers |
+| Atomicity failure injection | every push | wired; 11 checks on the host |
+| Host regression on the committed second model | every push | wired; inspect, generate and atomic switch |
+| `check-affinity` and `make run` | self-hosted runner | need the stories260K research weights |
+| Lifecycle, placement and device acceptance | self-hosted runner | need the board |
 
-The model-dependent gate is blocked on a fixture that can be redistributed.
-The fixture is a v0.2.0 deliverable. Until then the job skips with an explicit
-notice rather than reporting a false pass.
+The committed second model removed the fixture blocker for inspection,
+generation and atomic switching. Gates that need the reference weights or the
+board still print an explicit notice rather than reporting a false pass.
 
 ## Security, integrity and determinism
 

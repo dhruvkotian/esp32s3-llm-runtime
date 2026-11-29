@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Model manifest parser and model inspector. See rt_manifest.h.
 //
 // The parser is deliberately small and strict. It understands exactly the
@@ -394,7 +395,7 @@ static int parse_container(jsp *j, rt_manifest_t *m)
         return RT_ERR_UNSUPPORTED;
     }
     if (version > 1) {
-        RT_LOGE(TAG, "container v%u needs a newer runtime", version);
+        RT_LOGE(TAG, "container v%u needs a newer runtime", (unsigned)version);
         return RT_ERR_RUNTIME_TOO_OLD;
     }
     m->container_version = version;
@@ -871,7 +872,7 @@ int rt_manifest_parse(const char *text, size_t bytes, rt_manifest_t *out)
     }
     if (out->schema != RT_MANIFEST_SCHEMA) {
         RT_LOGE(TAG, "manifest schema %u, runtime supports %u",
-                out->schema, RT_MANIFEST_SCHEMA);
+                (unsigned)out->schema, (unsigned)RT_MANIFEST_SCHEMA);
         return out->schema > RT_MANIFEST_SCHEMA ? RT_ERR_RUNTIME_TOO_OLD
                                                 : RT_ERR_MANIFEST;
     }
@@ -892,8 +893,9 @@ int rt_manifest_parse(const char *text, size_t bytes, rt_manifest_t *out)
         rt_version_check((int)out->runtime_min[0], (int)out->runtime_min[1],
                          (int)out->runtime_min[2]) < 0) {
         RT_LOGE(TAG, "manifest needs runtime %u.%u.%u, this is %s",
-                out->runtime_min[0], out->runtime_min[1],
-                out->runtime_min[2], RT_VERSION_STRING);
+                (unsigned)out->runtime_min[0],
+                (unsigned)out->runtime_min[1],
+                (unsigned)out->runtime_min[2], RT_VERSION_STRING);
         return RT_ERR_RUNTIME_TOO_OLD;
     }
     return RT_OK;
@@ -1279,13 +1281,6 @@ int rt_model_inspect_manifest(const char *manifest_path, unsigned flags,
 // Discovery
 // ---------------------------------------------------------------------------
 
-#define RT_FIND_MAX 32
-
-static int name_cmp(const void *a, const void *b)
-{
-    return strcmp((const char *)a, (const char *)b);
-}
-
 int rt_model_find(const char *dir, const char *id, rt_model_info_t *out)
 {
     if (!dir || !id || !out) {
@@ -1295,28 +1290,22 @@ int rt_model_find(const char *dir, const char *id, rt_model_info_t *out)
     if (!d) {
         return RT_ERR_NO_MODEL;
     }
-    char names[RT_FIND_MAX][RT_MANIFEST_MAX_PATH + 1];
-    size_t count = 0;
+    // One pass with constant stack. This used to collect up to 32 names of 97
+    // bytes each, about 3 KB, and the default Arduino loop stack is 8 KB, so
+    // the first on-device call overflowed it. Keep only the lexicographically
+    // first matching manifest, which is the same choice the sorted scan made.
+    char best[RT_MANIFEST_MAX_PATH + 1];
+    best[0] = '\0';
     struct dirent *e;
     const char *suffix = ".manifest.json";
     size_t sl = strlen(suffix);
-    while ((e = readdir(d)) != NULL && count < RT_FIND_MAX) {
+    while ((e = readdir(d)) != NULL) {
         size_t n = strlen(e->d_name);
         if (n <= sl || strcmp(e->d_name + n - sl, suffix) != 0) {
             continue;
         }
-        snprintf(names[count], sizeof(names[count]), "%s", e->d_name);
-        count++;
-    }
-    closedir(d);
-    if (count == 0) {
-        return RT_ERR_NOTFOUND;
-    }
-    qsort(names, count, sizeof(names[0]), name_cmp);
-
-    for (size_t i = 0; i < count; i++) {
         char path[RT_MANIFEST_MAX_PATH + 1];
-        int w = snprintf(path, sizeof(path), "%s/%s", dir, names[i]);
+        int w = snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
         if (w < 0 || (size_t)w >= sizeof(path)) {
             continue;
         }
@@ -1324,11 +1313,18 @@ int rt_model_find(const char *dir, const char *id, rt_model_info_t *out)
         if (rt_manifest_load(path, &m) != RT_OK) {
             continue;
         }
-        if (strcmp(m.id, id) == 0) {
-            return rt_model_inspect_manifest(path, RT_INSPECT_DEFAULT, out);
+        if (strcmp(m.id, id) != 0) {
+            continue;
+        }
+        if (best[0] == '\0' || strcmp(path, best) < 0) {
+            snprintf(best, sizeof(best), "%s", path);
         }
     }
-    return RT_ERR_NOTFOUND;
+    closedir(d);
+    if (best[0] == '\0') {
+        return RT_ERR_NOTFOUND;
+    }
+    return rt_model_inspect_manifest(best, RT_INSPECT_DEFAULT, out);
 }
 
 // ---------------------------------------------------------------------------

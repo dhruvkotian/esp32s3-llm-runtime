@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Public runtime API version.
 //
 // This is the third of the three independent version numbers in
@@ -11,9 +12,9 @@
 #pragma once
 
 #define RT_VERSION_MAJOR 0
-#define RT_VERSION_MINOR 1
+#define RT_VERSION_MINOR 2
 #define RT_VERSION_PATCH 0
-#define RT_VERSION_STRING "0.1.0"
+#define RT_VERSION_STRING "0.2.0"
 
 // 0 when the running runtime satisfies a `runtime_min` of maj.min.patch.
 static inline int rt_version_check(int maj, int min, int patch)

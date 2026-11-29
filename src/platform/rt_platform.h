@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Layer 1 platform boundary.
 //
 // The core engine includes only this header for platform services: memory,

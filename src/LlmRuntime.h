@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Layer 2 Arduino runtime adapter.
 //
 // LlmRuntime owns everything board-specific: PSRAM checks, SD mount, model
@@ -74,8 +75,8 @@ class LlmRuntime {
   struct ModelInfo {
     char id[33] = {0};
     char name[49] = {0};
-    char path[96] = {0};
-    char moePath[96] = {0};
+    char path[128] = {0};
+    char moePath[128] = {0};
     char licenseWeights[49] = {0};
     bool manifest = false;   // false = legacy model, no manifest on disk
     bool hasMoe = false;

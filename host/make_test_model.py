@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """Write a tiny but structurally valid .m8 container for parser tests.
 
-This is not a usable model: every weight is zero and the tokenizer blob is
-arbitrary bytes. It exists so the manifest and inspect paths can be tested
-without the stories260K weights, which are not redistributed from this
-repository. The header, tensor table, byte totals and payload hash are all
-real, so model_probe_file() accepts it.
+This is not a useful model: every weight is zero. The tokenizer is a minimal
+but real 259-token byte-fallback vocabulary, so the container can also be
+loaded and committed by the atomicity test, not only inspected. It exists so
+the manifest, inspect and load paths can be tested without the stories260K
+weights, which are not redistributed from this repository. The header, tensor
+table, byte totals and payload hash are all real, so model_probe_file()
+accepts it.
 
     host/make_test_model.py /tmp/model.m8
 """
@@ -21,13 +24,26 @@ HIDDEN = 16
 LAYERS = 1
 HEADS = 2
 KV_HEADS = 1
-VOCAB = 16
-SEQ = 8
-CTX = 8
+VOCAB = 3 + 256
+SEQ = 64
+CTX = 64
 
 HEADER_BYTES = 4096
-TOKENIZER_BYTES = 64
 Q8, F32 = 1, 2
+
+
+def tokenizer_blob():
+    """A 259-token vocabulary: <unk>, <s>, </s>, then the 256 byte tokens."""
+    entries = [b"<unk>", b"<s>", b"</s>"]
+    entries += [("<0x%02X>" % i).encode() for i in range(256)]
+    out = bytearray(struct.pack("<i", 6))
+    for text in entries:
+        out += struct.pack("<fi", 0.0, len(text))
+        out += text
+    return bytes(out)
+
+
+TOKENIZER_BYTES = len(tokenizer_blob())
 
 
 def align(n, a):
@@ -82,9 +98,10 @@ def build():
                             data_bytes, 0xFFFFFFFF, 0))
 
     tok_off = align(off, 4)
-    payload_len = tok_off + TOKENIZER_BYTES
+    tok = tokenizer_blob()
+    payload_len = tok_off + len(tok)
     payload = bytearray(payload_len)
-    payload[tok_off:tok_off + TOKENIZER_BYTES] = b"TOK0" + bytes(TOKENIZER_BYTES - 4)
+    payload[tok_off:tok_off + len(tok)] = tok
 
     h = bytearray(HEADER_BYTES)
     h[0:4] = b"M8B1"
@@ -98,7 +115,7 @@ def build():
     h[73] = 16
     struct.pack_into("<H", h, 74, len(entries))
     struct.pack_into("<III", h, 76, q_bytes, scale_bytes, norm_bytes)
-    struct.pack_into("<II", h, 88, tok_off, TOKENIZER_BYTES)
+    struct.pack_into("<II", h, 88, tok_off, len(tok))
     h[96] = 0
     h[97] = 0
     struct.pack_into("<I", h, 100, 0)

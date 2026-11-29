@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // llama2.c tokenizer (SentencePiece BPE with byte fallback), ported from run.c.
 //
 // File layout: int32 max_token_length, then vocab_size entries of
@@ -25,10 +26,20 @@ void tok_free(tokenizer_t *t)
 int tok_parse(tokenizer_t *t, const uint8_t *blob, size_t size, int vocab_size)
 {
     memset(t, 0, sizeof(*t));
-    if (size < 8 || vocab_size <= 0) {
+    // The encoder emits a raw byte as id (byte + 3), so the vocabulary must
+    // contain the 256 byte tokens at ids 3..258. A smaller vocab would make
+    // tok_encode() index past vocab[], which the fuzz target found. Reject it
+    // at the parse boundary instead of trusting the caller.
+    if (size < 8 || vocab_size < 3 + 256) {
         return -1;
     }
     memcpy(&t->max_token_length, blob, 4);
+    // tok_encode() sizes its scratch buffer from this field, so a negative or
+    // absurd value turns into a huge allocation. Real tokenizers are far
+    // below this bound; the fuzz target found the unbounded case.
+    if (t->max_token_length <= 0 || t->max_token_length > 1024) {
+        return -1;
+    }
     t->vocab_size = vocab_size;
     t->vocab = calloc((size_t)vocab_size, sizeof(char *));
     t->scores = calloc((size_t)vocab_size, sizeof(float));
@@ -77,7 +88,8 @@ static int str_lookup(const tokenizer_t *t, const char *s)
 
 int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out, int cap)
 {
-    if (!t || !text || !out) {
+    if (!t || !text || !out || t->vocab_size < 3 + 256 ||
+        t->max_token_length <= 0 || t->max_token_length > 1024) {
         return -1;
     }
     int n = 0;

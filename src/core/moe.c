@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Synthetic MoE prototype: FFN-only experts swapped into the int8 arena.
 //
 // The sidecar format and the intent are described in moe.h. This file only

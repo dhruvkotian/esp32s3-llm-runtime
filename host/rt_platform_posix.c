@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // POSIX backend for the Layer 1 platform boundary.
 //
 // This is the host port used by host_probe: it implements the same services as
@@ -13,19 +14,34 @@
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
 // ---------------------------------------------------------------- memory ----
 
+#ifdef RT_TEST_FAULTS
+// Implemented by rt_faults.c in the atomicity test build.
+int rt_fault_alloc_trip(void);
+#define RT_FAULT_ALLOC() rt_fault_alloc_trip()
+#else
+#define RT_FAULT_ALLOC() 0
+#endif
+
 void *rt_alloc(size_t bytes, unsigned flags) {
   (void)flags;
+  if (RT_FAULT_ALLOC()) {
+    return NULL;
+  }
   return malloc(bytes);
 }
 
 void *rt_alloc_aligned(size_t align, size_t bytes, unsigned flags) {
   (void)flags;
+  if (RT_FAULT_ALLOC()) {
+    return NULL;
+  }
   void *p = NULL;
   if (align < sizeof(void *)) {
     align = sizeof(void *);
@@ -38,6 +54,9 @@ void *rt_alloc_aligned(size_t align, size_t bytes, unsigned flags) {
 
 void *rt_calloc(size_t count, size_t size, unsigned flags) {
   (void)flags;
+  if (RT_FAULT_ALLOC()) {
+    return NULL;
+  }
   return calloc(count, size);
 }
 
@@ -47,8 +66,11 @@ void rt_free(void *p) { free(p); }
 // engine's placement checks succeed, and treat every pointer as internal so
 // the single-slab path is taken.
 size_t rt_largest_free(unsigned flags) {
+  // The host has no allocator hook that reports the largest block. Report the
+  // total free heap instead; tests use it as a trend, not as a board model.
   (void)flags;
-  return (size_t)1 << 30;
+  struct mallinfo2 mi = mallinfo2();
+  return mi.fordblks;
 }
 
 bool rt_ptr_internal(const void *p) {

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Regenerate SOURCES.sha256 and provenance/core-vs-798a075.patch.
 #
 # Run from the repository root. The base tree is read from the research repo

@@ -13,3 +13,14 @@ host/models/
 .DS_Store
 __pycache__/
 *.pyc
+
+# Training and fuzz artifacts
+runs/
+fuzz/corpus/
+fuzz/fuzz_manifest
+fuzz/fuzz_m8
+fuzz/fuzz_tokenizer
+fuzz/crash-*
+fuzz/leak-*
+fuzz/timeout-*
+fuzz/oom-*

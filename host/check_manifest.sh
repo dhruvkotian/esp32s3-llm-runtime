@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Manifest and inspect regression test.
 #
 # Uses a synthetic container from make_test_model.py, so it runs in CI without

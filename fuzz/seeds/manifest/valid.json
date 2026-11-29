@@ -1,0 +1,58 @@
+{
+  "manifest_version": 1,
+  "id": "stories260k-q8",
+  "name": "stories260K q8",
+  "container": {
+    "format": "m8",
+    "version": 1,
+    "bytes": 290816,
+    "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+  },
+  "config": {
+    "dim": 64,
+    "hidden": 172,
+    "layers": 5,
+    "heads": 8,
+    "kv_heads": 4,
+    "vocab": 512,
+    "seq": 512,
+    "ctx": 512,
+    "weights": "int8",
+    "kv": "int8"
+  },
+  "tokenizer": {
+    "source": "embedded",
+    "crc32": "0xfd879e2c"
+  },
+  "memory": {
+    "weights_bytes": 277472,
+    "kv_bytes": 245760
+  },
+  "features": [
+    "top1",
+    "moe",
+    "top2"
+  ],
+  "integrity": {
+    "algorithm": "sha256",
+    "signature": "none"
+  },
+  "licenses": {
+    "runtime": "GPL-3.0-only",
+    "weights": "unspecified: local research fixture",
+    "tokenizer": "unspecified: local research fixture"
+  },
+  "runtime_min": "0.1.0",
+  "moe": {
+    "format": "moe1",
+    "version": 1,
+    "file": "moe.bin",
+    "bytes": 707456,
+    "sha256": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+    "experts": 4,
+    "top_k": [
+      1,
+      2
+    ]
+  }
+}

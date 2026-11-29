@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Model manifest: the compatibility contract for a loadable model.
 //
 // A model is a `.m8` container plus an optional `<base>.manifest.json`. The

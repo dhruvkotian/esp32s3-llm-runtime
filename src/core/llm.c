@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Minimal llama2.c (legacy v0) inference for the ESP32-S3.
 //
 // Two paths run from the same model buffer:
@@ -1011,6 +1012,11 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
                        uint64_t *aprof)
 {
     const int kv = m->kv_dim, hs = m->head_size;
+    // The int8 K cache packs two heads of exactly 8 values into each 16-byte
+    // record. A larger head cannot be addressed that way, so those models keep
+    // the fp32 K/V cache even when the weights are int8. Without this guard
+    // quant_query() writes past qpad and corrupts the heap.
+    const bool kv8 = q8 && hs == 8;
     const float att_scale = 1.0f / sqrtf((float)hs);
     const int tsplit = (pos + 1 < m->hot) ? pos + 1 : m->hot;
     const size_t loff = (size_t)l * m->ctx * kv;
@@ -1040,7 +1046,7 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
         const float qs = m->qscale[h];
 #endif
 #if KV_INT8
-        if (q8) {
+        if (kv8) {
             // Hot window in fp32.
             for (int t = 0; t < tsplit; t++) {
                 att[t] = dot_f32_head(qh, khotb + (size_t)t * hs, hs) * att_scale;
@@ -1077,14 +1083,14 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
 #endif
         // Fold the V scale only on the int8 path; the fp32 path wants plain
         // normalised scores for the whole window.
-        int fold_at = q8 ? tsplit : pos + 1;
+        int fold_at = kv8 ? tsplit : pos + 1;
 #if !KV_INT8
         // q8 selects int8 weights, not the int8 KV cache, so it can be true in
         // a build with no int8 V path at all. Never fold there, or the fold
         // loop would dereference vs, which is NULL.
         fold_at = pos + 1;
 #endif
-        float vmax = softmax_fold(att, pos + 1, q8, fold_at, vsb);
+        float vmax = softmax_fold(att, pos + 1, kv8, fold_at, vsb);
 #if !KV_INT8
         (void)vmax;
 #endif
@@ -1102,7 +1108,7 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
         }
         ACYC(1);
 #if KV_INT8
-        if (q8 && pos >= tsplit) {
+        if (kv8 && pos >= tsplit) {
             // Fold the V scale into the softmax weight, quantise the weights
             // per head, then accumulate each output element with one SIMD dot
             // over positions. The V rows are contiguous in t because the
@@ -1217,9 +1223,17 @@ void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
 static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
 {
     const int dim = m->dim, kv = m->kv_dim, hid = m->hidden_dim, hs = m->head_size;
+    // See attn_heads(): the int8 K/V cache is only valid for 8-wide heads.
+    const bool kv8 = q8 && hs == 8;
 
     if (token < 0 || token >= m->vocab_size) {
         return -1;
+    }
+    // The KV cache is indexed by position and has exactly ctx slots. Without
+    // this guard a caller that forwards past the context writes beyond the
+    // cache; the synthetic fixture with a short ctx found it under ASan.
+    if (pos < 0 || pos >= m->ctx) {
+        return -3;
     }
     if (q8 && !m->int8_ready) {
         return -2;
@@ -1249,7 +1263,7 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
         float *k;
         float *v;
 #if KV_INT8
-        if (q8) {
+        if (kv8) {
             k = m->ktmp;
             v = m->vtmp;
         } else {
@@ -1313,7 +1327,7 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
             }
         }
 #if KV_INT8
-        if (q8 && pos >= m->hot) {
+        if (kv8 && pos >= m->hot) {
             // Quantise the freshly written K/V for this position. One scale
             // per head per position keeps the error local to 8 values, and the
             // hot window above still holds the exact fp32 copy for t < tsplit.
@@ -1344,7 +1358,7 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
         PROF(1);
 
 #if KV_INT8
-        if (q8 && pos >= m->hot) {
+        if (kv8 && pos >= m->hot) {
             // One quantisation of the query per position. The integer dot
             // below consumes this instead of dequantising K to fp32. Below
             // `hot` every position is served from the fp32 mirror, so skip it.

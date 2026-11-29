@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // ESP32-S3 int8 dot product using the 128-bit vector registers.
 //
 // The S3 vector unit can multiply-accumulate 16 signed 8-bit lanes per

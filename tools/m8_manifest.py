@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """Generate or check a model manifest from an existing .m8 / MOE1 pair.
 
 The manifest is the compatibility contract described in docs/MANIFEST.md.
@@ -229,15 +230,19 @@ def main():
     ap.add_argument("--runtime-min", default="0.1.0",
                     help="oldest runtime API version that can load this model")
     ap.add_argument("--license-runtime", default="GPL-3.0-only")
-    ap.add_argument("--license-weights", required=True,
+    ap.add_argument("--license-weights",
                     help="licence of the weights, recorded per model")
-    ap.add_argument("--license-tokenizer", required=True,
+    ap.add_argument("--license-tokenizer",
                     help="licence of the tokenizer assets")
     ap.add_argument("--features", help="override the derived feature list")
     ap.add_argument("--out", help="output path (default: <model>.manifest.json)")
     ap.add_argument("--check", action="store_true",
                     help="compare with the manifest on disk instead of writing")
     args = ap.parse_args()
+    if not args.check and (not args.license_weights or
+                           not args.license_tokenizer):
+        ap.error("--license-weights and --license-tokenizer are required "
+                 "unless --check")
 
     try:
         manifest = build_manifest(args)

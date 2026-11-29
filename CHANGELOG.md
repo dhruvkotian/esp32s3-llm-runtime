@@ -4,7 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-11-29
+
+The model contract release. A compatible checkpoint can be selected, inspected
+and loaded without rebuilding the firmware, and a failed model load leaves the
+previous model usable.
 
 ### Added
 
@@ -21,31 +25,103 @@ All notable changes to this project are documented here. The format follows
 - `rt_core_load_id()` and the Layer 2 `inspectModel()`, `findModel()` and
   `loadModelById()`: select a checkpoint by manifest id, inspect it first, then
   load and bind the sidecar it declares.
-- `tools/m8_manifest.py`: derive a manifest from a container and sidecar, or
-  `--check` for drift. Hand-edited derived fields cannot pass.
-- `host/check_manifest.sh` (30 assertions, synthetic container) and
-  `host/check_version.sh`, both wired into CI.
-- `.github/workflows/ci.yml`: host build, backend regression, version
-  consistency, manifest regression, provenance regeneration and both Arduino
-  example builds on every push.
-- `docs/ROADMAP.md`: the versioned technical roadmap, release contracts,
-  architecture boundary, security and licensing rules.
+- Atomic loading with rollback. The validated blob is retained as the rollback
+  source; a candidate is staged and validated, the old arena is freed, and a
+  failed commit re-commits the previous model. The retained blob costs one
+  model file of PSRAM and avoids a second int8 arena.
+- `host/atomicity_test.c` and `host/rt_faults.c`: 11 failure-injection checks
+  covering truncated headers, bad magic, corrupt payload, bad header CRC, an
+  unknown manifest id, an allocation sweep, a post-commit failure, a failed
+  rollback, reload after a failed rollback and switch-back reproducibility.
+- `models/synthetic48-q8.m8` and its manifest: a second, genuinely trained
+  checkpoint with a different geometry (dim 48, hidden 128, 4 layers, 4 heads,
+  2 KV heads, vocab 512, ctx 256). The corpus is self-authored CC0; the
+  tokenizer is MIT; the weights are CC0-1.0. See `docs/MODEL2.md`.
+- `tools/gen_corpus.py`, `tools/train_tiny.py`, `tools/pack_m8.py`,
+  `host/tok_encode.c` and `tools/ref_check.py`: the corpus, training, packing
+  and independent fp32 reference pipeline for the second model.
+- `fuzz/fuzz_manifest.c`, `fuzz/fuzz_m8.c`, `fuzz/fuzz_tokenizer.c` and the
+  `fuzz/Makefile` targets. The campaigns ran 3.7M manifest, 227K `.m8` and
+  2.16M tokenizer executions after the fixes.
+- `host/untrusted_probe.c` and `host/check_untrusted.sh`: 56 deterministic
+  malformed-input cases under ASan/UBSan, plus a 32-token generation with the
+  second model to exercise the fp32 KV fallback.
+- `examples/sd_install/` and `tools/sd_install.py`: a serial-to-SD installer
+  with 4 KiB chunks, per-chunk acknowledgement and a device-computed SHA-256.
+- `examples/model_switch_test/`: 23-check hardware acceptance for discovery by
+  id, integrity, loading, switching, failed-switch rollback and memory.
+- `docs/FUZZING.md`, `docs/MODEL2.md`, and a v0.2.0 section in
+  `docs/COMPATIBILITY.md`.
+- CI: an untrusted-input job, second-model and atomicity steps, and a four-
+  example Arduino matrix.
 
 ### Changed
 
-- New error codes distinguish a bad manifest (`RT_ERR_MANIFEST`), corruption
-  (`RT_ERR_CORRUPT`), a newer container/schema/runtime requirement
-  (`RT_ERR_RUNTIME_TOO_OLD`), a hash mismatch (`RT_ERR_INTEGRITY`) and a
-  missing id (`RT_ERR_NOTFOUND`).
-- The runtime API version now has one source of truth, `src/rt_version.h`,
-  checked against `library.properties` in CI.
+- Runtime API version and `library.properties` are now `0.2.0`.
+- `tools/m8_manifest.py --check` no longer requires `--license-weights` and
+  `--license-tokenizer`; they are required only when writing a manifest.
+- `rt_model_find()` scans a directory in one pass with constant stack and
+  keeps only the lexicographically first matching manifest. The previous
+  version put a 32 by 97 byte name array on the stack.
+- `model_probe_file()` heap-allocates the 4 KiB header instead of placing it
+  on the stack. Both changes keep the device inspect path inside the 8 KiB
+  Arduino loop stack.
+- `tools/sd_install.py` compares the device read-back hash against the correct
+  field.
+- `host/make_test_model.py` now emits a real 259-token byte-fallback tokenizer
+  and a context large enough for the test prompt. The fixture can be loaded and
+  committed, not only inspected.
+
+### Fixed
+
+- `tok_parse()` could overflow the heap when the vocabulary was smaller than
+  259 tokens.
+- `max_token_length` was trusted for an unbounded allocation.
+- `dim * kv_heads` could overflow a signed intermediate in the model geometry
+  check.
+- `llm_forward_int8()` did not reject a position outside the context. A caller
+  that forwarded past `ctx` wrote beyond the KV cache. The runtime now returns
+  an error, and the short-context synthetic fixture exercises the guard under
+  ASan.
+- The INT8 K/V fast path assumed `head_size == 8`. With `head_size = 12` the
+  query packing wrote four bytes past `qpad` and corrupted the heap on unload.
+  The runtime now uses INT8 weights with the fp32 K/V cache for other head
+  sizes. This also removed the accuracy drift the broken path introduced:
+  the independent fp32 reference agrees on 16 of 16 tokens.
+- `rt_model_find()` overflowed the 8 KiB Arduino loop stack with a 3 KB local
+  array on the first on-device call.
+- `model_probe_file()` overflowed the same stack with a 4 KiB header buffer.
 
 ### Notes
 
-- v0.2.0 is in progress. Loading is atomic up to commit: inspect and
-  validation failures leave the running model in place, but a commit failure
-  (allocation or sanity) still empties it. Holding two int8 arenas at once does
-  not fit on this board. `docs/MANIFEST.md` states the limit.
+- The atomicity contract is now: **a failed model load must leave the
+  previously active model usable.** It is proven by failure injection at each
+  stage on the host and by truncated and missing candidates on the board. A
+  failed rollback is the only case that empties the context, and it reports
+  `RT_ERR_ROLLBACK`. A sidecar that fails to bind after the new model has
+  committed is not a model-load failure: the new dense model stays usable and
+  the call reports the sidecar error.
+- Integrity and authenticity remain separate. The manifest records a SHA-256
+  and accepts only `"signature": "none"`; a declared signature is
+  `RT_ERR_UNSUPPORTED`.
+- The second model has no sanity fingerprint. Loading warns and proceeds;
+  the host ids and the independent fp32 reference are the correctness evidence.
+- The second model has `head_size = 12`, so it runs on the fp32 K/V fallback.
+  It is correct and tested, but its throughput is not comparable with the
+  INT8 KV reference rows.
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| Device acceptance | `SWITCH checks=23 fails=0 pass=1` |
+| Host atomicity | `atomicity checks=11 fails=0` |
+| Untrusted input | `untrusted checks=56 fails=0` |
+| Reference model | t1A and t2A still `MATCH`; 211.25 / 123.02 tok/s unchanged |
+| Second model on device | 579.92 tok/s for 8 tokens, fp32 KV, ctx 256 |
+
+The device capture is `logs/hw/model_switch_2026-11-29.log` (2,337 B,
+SHA-256 `ff7963b496b4aa5a43386401e85849716d04f03349309656a8d22f1c2c899e72`).
 
 ## [0.1.0] - 2026-11-29
 
@@ -115,4 +191,5 @@ load before assuming it.
 - No model cache or multi-model switching yet.
 - Affinity is measured on an idle loop, not under an application load.
 
+[0.2.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.2.0
 [0.1.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.1.0

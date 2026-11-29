@@ -1,6 +1,11 @@
 --- a/src/core/bench_cfg.h
 +++ b/src/core/bench_cfg.h
-@@ -31,11 +31,15 @@
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ #pragma once
+ #define BENCH_MODE 0
+ #define HOT_POS 16
+@@ -31,11 +32,15 @@
  // Experiment: split the attention heads across both cores. The worker core
  // handles the upper half of the heads with its own softmax scratch, one
  // notification pair per layer.
@@ -16,9 +21,21 @@
 +#endif
  #define DMA_ACTIVE 1
  #define V_TILE 64
+--- a/src/core/dot_s8.S
++++ b/src/core/dot_s8.S
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ // ESP32-S3 int8 dot product using the 128-bit vector registers.
+ //
+ // The S3 vector unit can multiply-accumulate 16 signed 8-bit lanes per
 --- a/src/core/llm.c
 +++ b/src/core/llm.c
-@@ -10,17 +10,13 @@
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ // Minimal llama2.c (legacy v0) inference for the ESP32-S3.
+ //
+ // Two paths run from the same model buffer:
+@@ -10,17 +11,13 @@
  
  #include "llm.h"
  #include "bench_cfg.h"
@@ -39,7 +56,7 @@
  #if DMA_PREFETCH
  #include "esp_async_memcpy.h"
  #endif
-@@ -29,11 +25,11 @@
+@@ -29,11 +26,11 @@
  
  static void *al(size_t n, bool internal, bool align16)
  {
@@ -55,7 +72,7 @@
      }
      return p;
  }
-@@ -123,9 +119,13 @@
+@@ -123,9 +120,13 @@
  // Same 16-lane MAC loop as dot_s8.S, but inlined so the compiler keeps the
  // ACCX clear outside the row loop. Calling the out-of-line kernel once per row
  // cost ~25 cycles per row, which is more than the dot itself at dim 64.
@@ -70,7 +87,7 @@
      int32_t acc;
      int32_t cnt = n >> 4;
      __asm__ volatile(
-@@ -143,6 +143,54 @@
+@@ -143,6 +144,54 @@
          :
          : "a14", "memory");
      return acc;
@@ -125,7 +142,7 @@
  }
  
  static bool take(size_t *off, size_t n, size_t size, size_t *out)
-@@ -312,10 +360,10 @@
+@@ -312,10 +361,10 @@
  {
      static bool luts_ready;
      if (!luts_ready) {
@@ -138,7 +155,7 @@
      }
  }
  
-@@ -377,12 +425,12 @@
+@@ -377,12 +426,12 @@
      if (!m->x || !m->xb || !m->xb2 || !m->qbuf || !m->hb || !m->hb2 ||
          !m->att || !m->logits || !m->key_cache || !m->value_cache ||
          (m->hot > 0 && (!m->khot || !m->vhot))) {
@@ -153,7 +170,7 @@
          return -4;
      }
  #endif
-@@ -397,7 +445,7 @@
+@@ -397,7 +446,7 @@
          || !m->vbuf0 || !m->vbuf1
  #endif
          ) {
@@ -162,7 +179,7 @@
          return -4;
      }
  #endif
-@@ -407,7 +455,7 @@
+@@ -407,7 +456,7 @@
      }
      m->qx = al(m->stride_max, true, true);
      if (!m->qx) {
@@ -171,7 +188,7 @@
          return -4;
      }
  
-@@ -420,11 +468,11 @@
+@@ -420,11 +469,11 @@
      m->rope_cos = al(rope_n * sizeof(float), false, false);
      m->rope_sin = al(rope_n * sizeof(float), false, false);
      if (!m->rope_cos || !m->rope_sin) {
@@ -185,7 +202,7 @@
          for (int pos = 0; pos < m->ctx; pos++) {
              for (int j = 0; j < m->rope_stride; j++) {
                  int i = j * 2;
-@@ -435,8 +483,8 @@
+@@ -435,8 +484,8 @@
                  m->rope_sin[(size_t)pos * m->rope_stride + j] = sinf(val);
              }
          }
@@ -196,7 +213,7 @@
      }
      return 0;
  }
-@@ -447,7 +495,7 @@
+@@ -447,7 +496,7 @@
      // The worker blocks on a notification between layers, so deleting it here
      // is safe as long as no forward pass is in flight.
      if (m->attn_task) {
@@ -205,7 +222,7 @@
          m->attn_task = NULL;
      }
  #endif
-@@ -516,13 +564,14 @@
+@@ -516,13 +565,14 @@
  {
      luts_init_once();
      memset(m, 0, sizeof(*m));
@@ -222,7 +239,7 @@
          return -2;
      }
      m->dim = dim;
-@@ -590,7 +639,7 @@
+@@ -590,7 +640,7 @@
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (off != size) {
@@ -231,7 +248,7 @@
      }
      return 0;
  }
-@@ -654,6 +703,7 @@
+@@ -654,6 +704,7 @@
  
  int llm_int8_alloc(llm_t *m, bool prefer_internal)
  {
@@ -239,7 +256,7 @@
      qspec_t specs[8];
      build_qspecs(m, specs);
  
-@@ -670,7 +720,7 @@
+@@ -670,7 +721,7 @@
      }
  
      uint8_t *slab = prefer_internal ? al(total, true, true) : NULL;
@@ -248,7 +265,7 @@
          free(slab);
          slab = NULL;
      }
-@@ -680,10 +730,10 @@
+@@ -680,10 +731,10 @@
          // heap spans several regions). Allocate biggest-first so the small
          // matrices can use the smaller regions instead of one 55 KB matrix
          // being pushed into PSRAM.
@@ -261,7 +278,7 @@
      }
      m->int8_slab = slab;
  
-@@ -717,7 +767,7 @@
+@@ -717,7 +768,7 @@
                               // the worker alive; otherwise the whole 260,608 B
                               // fits internal and the worker cannot start.
                               prefer_internal && i != 0)) {
@@ -270,7 +287,7 @@
              return -1;
          }
      }
-@@ -729,7 +779,7 @@
+@@ -729,7 +780,7 @@
          } else if (!specs[i].q->scale) {
              specs[i].q->scale = al(n, prefer_internal, false);
              if (!specs[i].q->scale) {
@@ -279,7 +296,7 @@
                  return -1;
              }
          }
-@@ -744,13 +794,13 @@
+@@ -744,13 +795,13 @@
                              &m->wo, &m->w1, &m->w2, &m->w3 };
      for (int i = 0; i < 8; i++) {
          size_t n = (size_t)all[i]->rows * all[i]->stride;
@@ -295,7 +312,7 @@
               (unsigned)in_sram, (unsigned)in_psram, m->int8_slab ? "yes" : "no");
  }
  
-@@ -760,7 +810,7 @@
+@@ -760,7 +811,7 @@
      build_qspecs(m, specs);
      for (int i = 0; i < 8; i++) {
          if (!specs[i].q->q || !specs[i].q->scale) {
@@ -304,7 +321,7 @@
              return -1;
          }
          qmat_fill(specs[i].q, specs[i].src);
-@@ -794,12 +844,12 @@
+@@ -794,12 +845,12 @@
  {
      size_t w = llm_int8_bytes(m);
      size_t kv = 2 * (size_t)m->n_layers * m->ctx * m->kv_dim * sizeof(float);
@@ -319,7 +336,7 @@
               (unsigned)kv8, (unsigned)kvs, (unsigned)(kv8 + kvs));
  #endif
  }
-@@ -885,7 +935,7 @@
+@@ -885,7 +936,7 @@
      async_memcpy_config_t cfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
      cfg.backlog = 4;
      if (esp_async_memcpy_install(&cfg, (async_memcpy_handle_t *)&m->dma) != ESP_OK) {
@@ -328,7 +345,17 @@
          m->dma = NULL;
          return -1;
      }
-@@ -966,12 +1016,12 @@
+@@ -961,17 +1012,22 @@
+                        uint64_t *aprof)
+ {
+     const int kv = m->kv_dim, hs = m->head_size;
++    // The int8 K cache packs two heads of exactly 8 values into each 16-byte
++    // record. A larger head cannot be addressed that way, so those models keep
++    // the fp32 K/V cache even when the weights are int8. Without this guard
++    // quant_query() writes past qpad and corrupts the heap.
++    const bool kv8 = q8 && hs == 8;
+     const float att_scale = 1.0f / sqrtf((float)hs);
+     const int tsplit = (pos + 1 < m->hot) ? pos + 1 : m->hot;
      const size_t loff = (size_t)l * m->ctx * kv;
  
  #define ACYC(idx) do { \
@@ -343,7 +370,42 @@
          float *qh = m->qbuf + h * hs;
          const int g = h / m->kv_mul;
          const size_t hoff = (size_t)(l * m->n_kv_heads + g) * m->hot * hs;
-@@ -1098,19 +1148,16 @@
+@@ -990,7 +1046,7 @@
+         const float qs = m->qscale[h];
+ #endif
+ #if KV_INT8
+-        if (q8) {
++        if (kv8) {
+             // Hot window in fp32.
+             for (int t = 0; t < tsplit; t++) {
+                 att[t] = dot_f32_head(qh, khotb + (size_t)t * hs, hs) * att_scale;
+@@ -1027,14 +1083,14 @@
+ #endif
+         // Fold the V scale only on the int8 path; the fp32 path wants plain
+         // normalised scores for the whole window.
+-        int fold_at = q8 ? tsplit : pos + 1;
++        int fold_at = kv8 ? tsplit : pos + 1;
+ #if !KV_INT8
+         // q8 selects int8 weights, not the int8 KV cache, so it can be true in
+         // a build with no int8 V path at all. Never fold there, or the fold
+         // loop would dereference vs, which is NULL.
+         fold_at = pos + 1;
+ #endif
+-        float vmax = softmax_fold(att, pos + 1, q8, fold_at, vsb);
++        float vmax = softmax_fold(att, pos + 1, kv8, fold_at, vsb);
+ #if !KV_INT8
+         (void)vmax;
+ #endif
+@@ -1052,7 +1108,7 @@
+         }
+         ACYC(1);
+ #if KV_INT8
+-        if (q8 && pos >= tsplit) {
++        if (kv8 && pos >= tsplit) {
+             // Fold the V scale into the softmax weight, quantise the weights
+             // per head, then accumulate each output element with one SIMD dot
+             // over positions. The V rows are contiguous in t because the
+@@ -1098,19 +1154,16 @@
  }
  
  #if DUAL_CORE
@@ -365,7 +427,7 @@
      }
  }
  
-@@ -1121,18 +1168,29 @@
+@@ -1121,18 +1174,29 @@
      if (m->dc_ready) {
          return 0;
      }
@@ -404,7 +466,7 @@
      return 0;
  }
  #endif
-@@ -1140,20 +1198,20 @@
+@@ -1140,29 +1204,37 @@
  void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
  {
      const int dim = m->dim, hid = m->hidden_dim;
@@ -431,7 +493,24 @@
  }
  
  static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
-@@ -1178,9 +1236,9 @@
+ {
+     const int dim = m->dim, kv = m->kv_dim, hid = m->hidden_dim, hs = m->head_size;
++    // See attn_heads(): the int8 K/V cache is only valid for 8-wide heads.
++    const bool kv8 = q8 && hs == 8;
+ 
+     if (token < 0 || token >= m->vocab_size) {
+         return -1;
+     }
++    // The KV cache is indexed by position and has exactly ctx slots. Without
++    // this guard a caller that forwards past the context writes beyond the
++    // cache; the synthetic fixture with a short ctx found it under ASan.
++    if (pos < 0 || pos >= m->ctx) {
++        return -3;
++    }
+     if (q8 && !m->int8_ready) {
+         return -2;
+     }
+@@ -1178,9 +1250,9 @@
      }
  
      // Section timing: only accumulated on the int8 path.
@@ -443,7 +522,34 @@
                    m->prof[idx] += (uint64_t)(now_ - pt); pt = now_; } \
      } while (0)
  
-@@ -1301,9 +1359,9 @@
+@@ -1191,7 +1263,7 @@
+         float *k;
+         float *v;
+ #if KV_INT8
+-        if (q8) {
++        if (kv8) {
+             k = m->ktmp;
+             v = m->vtmp;
+         } else {
+@@ -1255,7 +1327,7 @@
+             }
+         }
+ #if KV_INT8
+-        if (q8 && pos >= m->hot) {
++        if (kv8 && pos >= m->hot) {
+             // Quantise the freshly written K/V for this position. One scale
+             // per head per position keeps the error local to 8 values, and the
+             // hot window above still holds the exact fp32 copy for t < tsplit.
+@@ -1286,7 +1358,7 @@
+         PROF(1);
+ 
+ #if KV_INT8
+-        if (q8 && pos >= m->hot) {
++        if (kv8 && pos >= m->hot) {
+             // One quantisation of the query per position. The integer dot
+             // below consumes this instead of dequantising K to fp32. Below
+             // `hot` every position is served from the fp32 mirror, so skip it.
+@@ -1301,9 +1373,9 @@
              m->attn_l = l;
              m->attn_pos = pos;
              m->attn_q8 = q8;
@@ -455,7 +561,7 @@
          } else {
              attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
          }
-@@ -1344,7 +1402,7 @@
+@@ -1344,7 +1416,7 @@
              PROF(5);
              mm_f(m->xb2, m->hb, m->f_w2 + (size_t)l * hid * dim, dim, hid);
          }
@@ -464,7 +570,7 @@
          for (int i = 0; i < dim; i++) {
              m->x[i] += m->xb2[i];
          }
-@@ -1353,8 +1411,8 @@
+@@ -1353,8 +1425,8 @@
              // The residual add used to sit inside that window, so charge it
              // here to keep prof[6]'s published "w2 + residual" meaning. Then
              // reset the section timer so PROF(7) is only norm + logits.
@@ -477,7 +583,12 @@
              }
 --- a/src/core/llm.h
 +++ b/src/core/llm.h
-@@ -55,6 +55,8 @@
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ #pragma once
+ 
+ #include <stdbool.h>
+@@ -55,6 +56,8 @@
      int8_t *a8;              // folded softmax weights for the V dot
      // Dual-core attention split (DUAL_CORE in bench_cfg.h). The worker core
      // runs the upper half of the heads with its own scratch buffers.
@@ -486,7 +597,7 @@
      float *att2;
      int8_t *a8_2;
      void *attn_task;         // worker task handle (opaque here)
-@@ -108,6 +110,26 @@
+@@ -108,6 +111,26 @@
  // Parse a llama2.c v0 model already resident in memory.
  int llm_parse(llm_t *m, uint8_t *raw, size_t size, int ctx);
  
@@ -515,7 +626,12 @@
  // *m must not hold live allocations. Used by llm_parse() and the .m8 loader.
 --- a/src/core/model_lib.c
 +++ b/src/core/model_lib.c
-@@ -21,12 +21,14 @@
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ // Boot-time loader for the prequantized .m8 model format.
+ //
+ // The format is produced by tools/pack_model_m8.py and documented in
+@@ -21,12 +22,14 @@
  #include <sys/stat.h>
  #include <unistd.h>
  
@@ -536,7 +652,7 @@
  
  static const char *TAG = "model";
  
-@@ -90,31 +92,21 @@
+@@ -90,31 +93,21 @@
  }
  
  // CRC over the 4 KiB header with the header_crc32 field treated as zero.
@@ -573,7 +689,7 @@
  }
  
  static bool expected_shape(int id, uint32_t rows, uint32_t cols,
-@@ -146,12 +138,12 @@
+@@ -146,12 +139,12 @@
          return MODEL_ERR_SIZE;
      }
      if (memcmp(h + OFF_MAGIC, M8_MAGIC, 4) != 0) {
@@ -588,7 +704,7 @@
                   rd16(h + OFF_VERSION), rd16(h + OFF_HEADER_BYTES));
          return MODEL_ERR_VERSION;
      }
-@@ -159,27 +151,27 @@
+@@ -159,27 +152,27 @@
      uint32_t payload_bytes = rd32(h + OFF_PAYLOAD_BYTES);
      if (file_bytes != st->file_bytes ||
          payload_bytes != st->file_bytes - M8_HEADER_BYTES) {
@@ -621,7 +737,7 @@
              return MODEL_ERR_SHA;
          }
      }
-@@ -196,14 +188,14 @@
+@@ -196,14 +189,14 @@
          st->heads <= 0 || st->kv_heads <= 0 || st->vocab <= 0 ||
          st->seq <= 0 || st->ctx <= 0 || st->ctx > st->seq ||
          st->heads % st->kv_heads != 0 || st->dim % st->heads != 0) {
@@ -638,7 +754,7 @@
                   h[OFF_QUANT_BITS], h[OFF_ROW_ALIGN]);
          return MODEL_ERR_VERSION;
      }
-@@ -215,12 +207,12 @@
+@@ -215,12 +208,12 @@
      st->tok_bytes = rd32(h + OFF_TOK_BYTES);
      if (st->tok_off % 4 != 0 || st->tok_bytes < 8 ||
          (uint64_t)st->tok_off + st->tok_bytes > st->payload_bytes) {
@@ -653,7 +769,7 @@
                                         st->tok_bytes);
      }
  
-@@ -229,7 +221,7 @@
+@@ -229,7 +222,7 @@
      st->sanity_crc = rd32(h + OFF_SANITY_CRC);
      if (st->sanity_prompt_len > 8 || st->sanity_topk > 32 ||
          (st->sanity_prompt_len > 0 && st->sanity_topk == 0)) {
@@ -662,7 +778,7 @@
          return MODEL_ERR_SHAPE;
      }
      for (int i = 0; i < 8; i++) {
-@@ -241,7 +233,7 @@
+@@ -241,12 +234,20 @@
  
      int count = rd16(h + OFF_TENSOR_COUNT);
      if (count <= 0 || count > M8_MAX_TENSORS) {
@@ -671,7 +787,21 @@
          return MODEL_ERR_SHAPE;
      }
      st->tensor_count = count;
-@@ -264,14 +256,14 @@
+ 
+-    const int kv = st->dim * st->kv_heads / st->heads;
++    // Compute in 64 bits: dim and kv_heads are both u16, so the product can
++    // exceed INT_MAX even though the ratio is small. The fuzz target found
++    // the signed overflow; the bound keeps every later use in int range.
++    int64_t kv64 = (int64_t)st->dim * st->kv_heads / st->heads;
++    if (kv64 <= 0 || kv64 > 65535) {
++        RT_LOGE(TAG, "kv_dim %lld out of range", (long long)kv64);
++        return MODEL_ERR_SHAPE;
++    }
++    const int kv = (int)kv64;
+     bool seen[12] = { false };
+     uint32_t qsum = 0, ssum = 0, nsum = 0, max_end = 0;
+     for (int i = 0; i < count; i++) {
+@@ -264,14 +265,14 @@
          t->tier = e[32];
  
          if (t->id < 1 || t->id > 11 || seen[t->id]) {
@@ -688,7 +818,7 @@
                       t->id, (unsigned)t->rows, (unsigned)t->cols);
              return MODEL_ERR_SHAPE;
          }
-@@ -285,12 +277,12 @@
+@@ -285,12 +286,12 @@
                  t->data_offset % 16 != 0 ||
                  t->scale_offset == M8_NO_SCALE || t->scale_offset % 4 != 0 ||
                  t->scale_bytes != (uint64_t)t->rows * 4) {
@@ -703,7 +833,7 @@
                  return MODEL_ERR_SHAPE;
              }
              qsum += t->data_bytes;
-@@ -308,7 +300,7 @@
+@@ -308,7 +309,7 @@
              if (t->data_bytes != (uint64_t)t->rows * t->cols * 4 ||
                  t->data_offset % 4 != 0 ||
                  (uint64_t)t->data_offset + t->data_bytes > st->payload_bytes) {
@@ -712,7 +842,7 @@
                  return MODEL_ERR_SHAPE;
              }
              nsum += t->data_bytes;
-@@ -316,41 +308,41 @@
+@@ -316,41 +317,41 @@
                  max_end = t->data_offset + t->data_bytes;
              }
          } else {
@@ -762,7 +892,7 @@
                   st->sanity_prompt_len, st->sanity_topk,
                   (unsigned)st->sanity_crc);
      }
-@@ -392,20 +384,20 @@
+@@ -392,20 +393,20 @@
      snprintf(st->path, sizeof(st->path), "%s", path);
      int fd = open(path, O_RDONLY);
      if (fd < 0) {
@@ -787,7 +917,7 @@
          close(fd);
          return MODEL_ERR_NOMEM;
      }
-@@ -417,7 +409,7 @@
+@@ -417,7 +418,7 @@
          }
          ssize_t n = read(fd, blob + off, want);
          if (n <= 0) {
@@ -796,7 +926,7 @@
                       (unsigned)off, (unsigned)sz);
              free(blob);
              close(fd);
-@@ -442,25 +434,24 @@
+@@ -442,25 +443,24 @@
  {
      memset(st, 0, sizeof(*st));
      snprintf(st->path, sizeof(st->path), "partition:%s", label);
@@ -830,7 +960,7 @@
          free(blob);
          return MODEL_ERR_IO;
      }
-@@ -479,7 +470,7 @@
+@@ -479,7 +479,7 @@
  {
      int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
      if (fd < 0) {
@@ -839,7 +969,7 @@
          return MODEL_ERR_IO;
      }
      size_t off = 0;
-@@ -490,7 +481,7 @@
+@@ -490,7 +490,7 @@
          }
          ssize_t n = write(fd, st->blob + off, want);
          if (n <= 0) {
@@ -848,8 +978,52 @@
                       (unsigned)st->file_bytes);
              close(fd);
              return MODEL_ERR_IO;
-@@ -560,7 +551,7 @@
+@@ -521,12 +521,21 @@
+         return MODEL_ERR_SIZE;
+     }
+ 
+-    uint8_t hdr[M8_HEADER_BYTES];
++    // The 4 KiB header is heap-allocated rather than a stack array. On the
++    // device this function is reached from findModel() through three other
++    // frames, and a 4 KiB local pushed the chain past the 8 KiB Arduino loop
++    // stack. A transient buffer does not allocate the inference working set.
++    uint8_t *hdr = rt_alloc(M8_HEADER_BYTES, RT_MEM_SPIRAM | RT_MEM_8BIT);
++    if (!hdr) {
++        close(fd);
++        return MODEL_ERR_NOMEM;
++    }
+     size_t got = 0;
+-    while (got < sizeof(hdr)) {
+-        ssize_t n = read(fd, hdr + got, sizeof(hdr) - got);
++    while (got < M8_HEADER_BYTES) {
++        ssize_t n = read(fd, hdr + got, M8_HEADER_BYTES - got);
+         if (n <= 0) {
              close(fd);
++            rt_free(hdr);
+             return MODEL_ERR_IO;
+         }
+         got += (size_t)n;
+@@ -540,6 +549,7 @@
+     int rc = parse_header_impl(&st, false, false);
+     if (rc != MODEL_OK) {
+         close(fd);
++        rt_free(hdr);
+         return rc;
+     }
+ 
+@@ -548,6 +558,7 @@
+     // reading the payload.
+     if (lseek(fd, (off_t)M8_HEADER_BYTES + (off_t)st.tok_off, SEEK_SET) < 0) {
+         close(fd);
++        rt_free(hdr);
+         return MODEL_ERR_IO;
+     }
+     uint8_t buf[256];
+@@ -558,12 +569,14 @@
+         ssize_t n = read(fd, buf, want);
+         if (n <= 0) {
+             close(fd);
++            rt_free(hdr);
              return MODEL_ERR_IO;
          }
 -        crc = esp_rom_crc32_le(crc, buf, (uint32_t)n);
@@ -857,7 +1031,11 @@
          left -= (uint32_t)n;
      }
      close(fd);
-@@ -596,7 +587,7 @@
++    rt_free(hdr);
+ 
+     snprintf(info->name, sizeof(info->name), "%s", st.name);
+     snprintf(info->build_id, sizeof(info->build_id), "%s", st.build_id);
+@@ -596,7 +609,7 @@
      *count = 0;
      DIR *d = opendir(dir);
      if (!d) {
@@ -866,7 +1044,7 @@
          return MODEL_ERR_IO;
      }
      size_t n = 0;
-@@ -612,7 +603,7 @@
+@@ -612,7 +625,7 @@
          model_info_t info;
          int rc = model_probe_file(path, &info);
          if (rc != MODEL_OK) {
@@ -875,7 +1053,7 @@
              continue;
          }
          if (out && n < cap) {
-@@ -687,27 +678,27 @@
+@@ -687,27 +700,27 @@
          buf[4 * i + 2] = (uint8_t)(bits >> 16);
          buf[4 * i + 3] = (uint8_t)(bits >> 24);
      }
@@ -907,7 +1085,7 @@
                   (unsigned)crc, (unsigned)st->sanity_crc, ids[0]);
          return MODEL_ERR_SANITY;
      }
-@@ -721,7 +712,7 @@
+@@ -721,7 +734,7 @@
              }
          }
          if (best != (int)st->sanity_ids[i]) {
@@ -916,7 +1094,7 @@
                       i, best, (int)st->sanity_ids[i]);
              return MODEL_ERR_SANITY;
          }
-@@ -730,7 +721,7 @@
+@@ -730,7 +743,7 @@
              return MODEL_ERR_SANITY;
          }
      }
@@ -925,7 +1103,7 @@
               st->sanity_topk, (unsigned)crc,
               st->sanity_ids[0], st->sanity_ids[1], st->sanity_ids[2]);
      return MODEL_OK;
-@@ -747,7 +738,7 @@
+@@ -747,7 +760,7 @@
              qmat_t *q = qmat_for(m, t->id);
              if (!q || q->rows != (int)t->rows || q->cols != (int)t->cols ||
                  q->stride != (int)t->stride) {
@@ -934,7 +1112,7 @@
                  return MODEL_ERR_SHAPE;
              }
              memcpy(q->q, st->payload + t->data_offset, t->data_bytes);
-@@ -775,7 +766,7 @@
+@@ -775,7 +788,7 @@
      int rc = llm_init_config(m, st->dim, st->hidden, st->layers, st->heads,
                               st->kv_heads, st->vocab, st->seq, st->ctx);
      if (rc != 0) {
@@ -943,7 +1121,7 @@
          return MODEL_ERR_NOMEM;
      }
      // No legacy fp32 buffer; the int8 path only reads the RMS norms.
-@@ -783,10 +774,10 @@
+@@ -783,10 +796,10 @@
      m->raw_size = 0;
  
      size_t norm_n = (size_t)2 * st->layers * st->dim + st->dim;
@@ -957,7 +1135,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -795,7 +786,7 @@
+@@ -795,7 +808,7 @@
      m->f_rms_final = m->rms_store + (size_t)2 * st->layers * st->dim;
  
      if (llm_int8_alloc(m, true) != 0) {
@@ -966,7 +1144,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -808,20 +799,26 @@
+@@ -808,20 +821,26 @@
      llm_int8_report(m);
  
      if (tok_parse(tk, st->payload + st->tok_off, st->tok_bytes, st->vocab) != 0) {
@@ -995,7 +1173,7 @@
      return MODEL_OK;
  }
  
-@@ -940,7 +937,7 @@
+@@ -940,7 +959,7 @@
              return MODEL_ERR_NOMEM;
          }
          if (ctx->cache[i].blob) {
@@ -1004,7 +1182,7 @@
                       (unsigned)ctx->cache[i].file_bytes);
              model_stage_free(&ctx->cache[i]);
          }
-@@ -950,7 +947,7 @@
+@@ -950,7 +969,7 @@
      ctx->cache[i] = *st;
      memset(st, 0, sizeof(*st));
      ctx->cache_tick[i] = ++ctx->tick;
@@ -1013,7 +1191,7 @@
               (unsigned)ctx->cache[i].file_bytes, model_cache_count(ctx),
               MODEL_CACHE_SLOTS);
      return MODEL_OK;
-@@ -1056,15 +1053,15 @@
+@@ -1056,15 +1075,15 @@
  
      int rc = model_compat(ctx, st);
      if (rc != MODEL_OK) {
@@ -1032,7 +1210,7 @@
      if (rc != MODEL_OK) {
          // Unreachable after model_compat, but never leave a half-copied arena.
          copy_stage_into_llm(&ctx->active, ctx->m);
-@@ -1072,21 +1069,21 @@
+@@ -1072,21 +1091,21 @@
          return rc;
      }
  
@@ -1060,7 +1238,7 @@
                       model_strerror(rr));
              return MODEL_ERR_ROLLBACK;
          }
-@@ -1105,7 +1102,7 @@
+@@ -1105,7 +1124,7 @@
              model_stage_free(&old);
          }
      }
@@ -1069,9 +1247,21 @@
               ctx->active.name, (unsigned)ctx->active.file_bytes,
               model_cache_count(ctx), MODEL_CACHE_SLOTS);
      return MODEL_OK;
+--- a/src/core/model_lib.h
++++ b/src/core/model_lib.h
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ #pragma once
+ 
+ #include <stdbool.h>
 --- a/src/core/moe.c
 +++ b/src/core/moe.c
-@@ -16,12 +16,7 @@
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ // Synthetic MoE prototype: FFN-only experts swapped into the int8 arena.
+ //
+ // The sidecar format and the intent are described in moe.h. This file only
+@@ -16,12 +17,7 @@
  #include <sys/stat.h>
  #include <unistd.h>
  
@@ -1085,7 +1275,7 @@
  
  static const char *TAG = "moe";
  
-@@ -113,26 +108,16 @@
+@@ -113,26 +109,16 @@
  static uint32_t header_crc(const uint8_t *hdr)
  {
      static const uint8_t zero4[4] = { 0, 0, 0, 0 };
@@ -1116,7 +1306,7 @@
  }
  
  // Validate the header and every derived range. `st->file_bytes` and `blob`
-@@ -144,12 +129,12 @@
+@@ -144,12 +130,12 @@
          return MOE_ERR_SIZE;
      }
      if (memcmp(h + OFF_MAGIC, MOE_MAGIC, 4) != 0) {
@@ -1131,7 +1321,7 @@
                   rd16(h + OFF_VERSION), rd16(h + OFF_HEADER_BYTES));
          return MOE_ERR_VERSION;
      }
-@@ -157,18 +142,18 @@
+@@ -157,18 +143,18 @@
      uint32_t payload_bytes = rd32(h + OFF_PAYLOAD_BYTES);
      if (file_bytes != st->file_bytes ||
          payload_bytes != st->file_bytes - MOE_HEADER_BYTES) {
@@ -1153,7 +1343,7 @@
          return MOE_ERR_HEADER_CRC;
      }
  
-@@ -178,12 +163,12 @@
+@@ -178,12 +164,12 @@
      uint16_t experts = rd16(h + OFF_EXPERTS);
      if (dim == 0 || hidden == 0 || layers == 0 || layers > MOE_MAX_LAYERS ||
          experts == 0 || experts > MOE_MAX_EXPERTS) {
@@ -1168,7 +1358,7 @@
          return MOE_ERR_SHAPE;
      }
  
-@@ -220,7 +205,7 @@
+@@ -220,7 +206,7 @@
          st->w2q_bytes != rows2 * stride2 ||
          st->w1s_bytes != rows1 * 4 || st->w3s_bytes != rows1 * 4 ||
          st->w2s_bytes != rows2 * 4) {
@@ -1177,7 +1367,7 @@
                   (unsigned)dim, (unsigned)hidden, (unsigned)layers);
          return MOE_ERR_SHAPE;
      }
-@@ -230,25 +215,25 @@
+@@ -230,25 +216,25 @@
      uint32_t slen[3] = { st->w1s_bytes, st->w2s_bytes, st->w3s_bytes };
      for (int i = 0; i < 3; i++) {
          if (qoff[i] % 16 != 0 || soff[i] % 4 != 0) {
@@ -1207,7 +1397,7 @@
          return MOE_ERR_SHAPE;
      }
  
-@@ -256,22 +241,22 @@
+@@ -256,22 +242,22 @@
          uint8_t digest[32];
          if (sha256_payload(st->blob + MOE_HEADER_BYTES, payload_bytes,
                             digest) != 0) {
@@ -1235,7 +1425,7 @@
                   (unsigned)st->router_bytes, (unsigned)st->expert_bytes,
                   experts, (unsigned)st->w1q_bytes, (unsigned)st->w2q_bytes,
                   (unsigned)st->w3q_bytes);
-@@ -285,7 +270,7 @@
+@@ -285,7 +271,7 @@
      snprintf(st->path, sizeof(st->path), "%s", path);
      int fd = open(path, O_RDONLY);
      if (fd < 0) {
@@ -1244,7 +1434,7 @@
          return MOE_ERR_IO;
      }
      struct stat sb;
-@@ -298,8 +283,8 @@
+@@ -298,8 +284,8 @@
      // The S3 vector kernels use vld.128, so the expert blocks must stay
      // 16-byte aligned. Mode A copied into an aligned arena and hid this;
      // mode B hands the sidecar bytes to the kernel directly.
@@ -1255,7 +1445,7 @@
      if (!blob) {
          close(fd);
          return MOE_ERR_NOMEM;
-@@ -329,26 +314,25 @@
+@@ -329,26 +315,25 @@
  {
      memset(st, 0, sizeof(*st));
      snprintf(st->path, sizeof(st->path), "partition:%s", label);
@@ -1291,7 +1481,7 @@
          free(blob);
          return MOE_ERR_IO;
      }
-@@ -368,7 +352,7 @@
+@@ -368,7 +353,7 @@
      }
      int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
      if (fd < 0) {
@@ -1300,7 +1490,7 @@
          return MOE_ERR_IO;
      }
      size_t off = 0;
-@@ -379,7 +363,7 @@
+@@ -379,7 +364,7 @@
          }
          ssize_t n = write(fd, st->blob + off, want);
          if (n <= 0) {
@@ -1309,7 +1499,7 @@
                       (unsigned)st->file_bytes);
              close(fd);
              return MOE_ERR_IO;
-@@ -431,7 +415,7 @@
+@@ -431,7 +416,7 @@
      const size_t s2 = (size_t)m->w2.stride;
      const size_t r1 = (size_t)layer * hid;
      const size_t r2 = (size_t)layer * dim;
@@ -1318,7 +1508,7 @@
      *copy_us = 0;
  
      if (c->access == 2) {
-@@ -450,7 +434,7 @@
+@@ -450,7 +435,7 @@
          m->w2.scale = (float *)(blk + c->st.w2s_off);
          c->ptr_expert = e;
          c->stats.direct_calls++;
@@ -1327,7 +1517,7 @@
          return false;
      }
  
-@@ -473,7 +457,7 @@
+@@ -473,7 +458,7 @@
      c->cur[layer] = e;
      c->stats.copies++;
      c->stats.copy_bytes += c->layer_bytes;
@@ -1336,7 +1526,7 @@
      c->stats.copy_us += *copy_us;
      return false;
  }
-@@ -497,7 +481,7 @@
+@@ -497,7 +482,7 @@
      const int experts = c->st.experts;
      const int dim = c->st.dim;
      const int k = c->top_k;
@@ -1345,7 +1535,7 @@
  
      float rlog[MOE_MAX_EXPERTS];
      memset(rlog, 0, sizeof(rlog));
-@@ -589,9 +573,9 @@
+@@ -589,9 +574,9 @@
          const int resident = (c->access == 2) ? c->ptr_expert : c->cur[layer];
          uint64_t cpy = 0;
          const bool hit = ensure_expert(m, c, layer, e1, &cpy);
@@ -1357,7 +1547,7 @@
          const int after = (c->access == 2) ? c->ptr_expert : c->cur[layer];
  
          rec.resident_before = (int8_t)resident;
-@@ -610,7 +594,7 @@
+@@ -610,7 +595,7 @@
          }
          rec.copy_us = (uint32_t)cpy;
          rec.compute_us = (uint32_t)comp;
@@ -1366,7 +1556,7 @@
          trace_push(c, &rec);
          return;
      }
-@@ -639,13 +623,13 @@
+@@ -639,13 +624,13 @@
  
      uint64_t cpy0 = 0, cpy1 = 0;
      const bool h0 = ensure_expert(m, c, layer, first, &cpy0);
@@ -1384,7 +1574,7 @@
  
      float *ff1 = (first == e1) ? c->buf0 : c->buf1;
      float *ff2 = (first == e1) ? c->buf1 : c->buf0;
-@@ -683,7 +667,7 @@
+@@ -683,7 +668,7 @@
                                         : refills * c->layer_bytes;
      rec.copy_us = (uint32_t)(cpy0 + cpy1);
      rec.compute_us = (uint32_t)(comp0 + comp1);
@@ -1393,7 +1583,7 @@
      trace_push(c, &rec);
  }
  
-@@ -695,7 +679,7 @@
+@@ -695,7 +680,7 @@
      if (!c || layer < 0 || layer >= c->st.layers) {
          return;
      }
@@ -1402,7 +1592,7 @@
      c->stats.ffn_calls[layer]++;
  }
  
-@@ -714,7 +698,7 @@
+@@ -714,7 +699,7 @@
      const int dim = st->dim, hid = st->hidden, layers = st->layers;
      const int experts = st->experts;
      if (m->dim != dim || m->hidden_dim != hid || m->n_layers != layers) {
@@ -1411,7 +1601,7 @@
                   dim, hid, layers, m->dim, m->hidden_dim, m->n_layers);
          moe_stage_free(st);
          return MOE_ERR_SHAPE;
-@@ -725,7 +709,7 @@
+@@ -725,7 +710,7 @@
      // blob must be 16-byte aligned (vld.128 requirement). Mode A hid this by
      // copying into the aligned arena.
      if (((uintptr_t)st->blob & 15) != 0) {
@@ -1420,7 +1610,7 @@
          moe_stage_free(st);
          return MOE_ERR_SHAPE;
      }
-@@ -736,13 +720,13 @@
+@@ -736,13 +721,13 @@
          m->w2.stride != stride2 ||
          !m->w1.q || !m->w1.scale || !m->w2.q || !m->w2.scale ||
          !m->w3.q || !m->w3.scale) {
@@ -1437,7 +1627,7 @@
      if (!c) {
          moe_stage_free(st);
          return MOE_ERR_NOMEM;
-@@ -756,10 +740,10 @@
+@@ -756,10 +741,10 @@
      c->access = MOE_ACCESS_MODE;
      c->layer_bytes = (uint32_t)(2 * hid * stride1 + dim * stride2 +
                                  (2 * hid + dim) * 4);
@@ -1452,7 +1642,7 @@
      if (!c->buf0 || !c->buf1) {
          free(c->buf0);
          free(c->buf1);
-@@ -769,8 +753,8 @@
+@@ -769,8 +754,8 @@
      }
      // Optional: the four-way experiment needs it, the published build does
      // not. A failed allocation disables tracing but not the MoE path.
@@ -1463,7 +1653,7 @@
      c->trace_n = 0;
      c->cur_prompt = 0;
      c->cur_token = 0;
-@@ -790,7 +774,7 @@
+@@ -790,7 +775,7 @@
      m->moe = c;
      m->moe_ffn = moe_ffn;
      m->moe_ffn_done = moe_ffn_done;
@@ -1472,9 +1662,63 @@
                    "arena w1 %dx%d/%d w2 %dx%d/%d w3 %dx%d/%d",
               experts, layers, MOE_ACCESS_MODE,
               MOE_ACCESS_MODE == 2 ? "direct PSRAM" : "arena copy",
+--- a/src/core/moe.h
++++ b/src/core/moe.h
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ #pragma once
+ 
+ #include <stdbool.h>
+--- a/src/core/tokenizer.c
++++ b/src/core/tokenizer.c
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ // llama2.c tokenizer (SentencePiece BPE with byte fallback), ported from run.c.
+ //
+ // File layout: int32 max_token_length, then vocab_size entries of
+@@ -25,10 +26,20 @@
+ int tok_parse(tokenizer_t *t, const uint8_t *blob, size_t size, int vocab_size)
+ {
+     memset(t, 0, sizeof(*t));
+-    if (size < 8 || vocab_size <= 0) {
++    // The encoder emits a raw byte as id (byte + 3), so the vocabulary must
++    // contain the 256 byte tokens at ids 3..258. A smaller vocab would make
++    // tok_encode() index past vocab[], which the fuzz target found. Reject it
++    // at the parse boundary instead of trusting the caller.
++    if (size < 8 || vocab_size < 3 + 256) {
+         return -1;
+     }
+     memcpy(&t->max_token_length, blob, 4);
++    // tok_encode() sizes its scratch buffer from this field, so a negative or
++    // absurd value turns into a huge allocation. Real tokenizers are far
++    // below this bound; the fuzz target found the unbounded case.
++    if (t->max_token_length <= 0 || t->max_token_length > 1024) {
++        return -1;
++    }
+     t->vocab_size = vocab_size;
+     t->vocab = calloc((size_t)vocab_size, sizeof(char *));
+     t->scores = calloc((size_t)vocab_size, sizeof(float));
+@@ -77,7 +88,8 @@
+ 
+ int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out, int cap)
+ {
+-    if (!t || !text || !out) {
++    if (!t || !text || !out || t->vocab_size < 3 + 256 ||
++        t->max_token_length <= 0 || t->max_token_length > 1024) {
+         return -1;
+     }
+     int n = 0;
+--- a/src/core/tokenizer.h
++++ b/src/core/tokenizer.h
+@@ -1,3 +1,4 @@
++// SPDX-License-Identifier: GPL-3.0-only
+ #pragma once
+ 
+ #include <stddef.h>
 --- /dev/null
 +++ b/src/core/dot_s8_backend.h
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: GPL-3.0-only
 +// Which int8 dot-product backend this build selected.
 +//
 +// This is the single source of truth for the backend, so a build cannot claim
