@@ -24,6 +24,11 @@ All notable changes to this project are documented here. The format follows
   smaller requirement. Values outside 16..seq are refused before the live
   model is touched. `host/kv_probe.c` proves a short context reproduces the
   full-context logits bit for bit.
+- v0.4.0 Stage 3C cache lifecycle: `generate()` and `generateTokens()` start a
+  fresh sequence by invalidating the KV cache before the first write, and
+  `resetContext()` clears the sequence without unloading the model. A prompt
+  that does not fit returns `RT_ERR_CTX` (`-116`) before anything is written;
+  a generation that reaches the context limit sets `stats().contextLimited`.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

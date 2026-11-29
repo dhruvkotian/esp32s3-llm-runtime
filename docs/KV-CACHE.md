@@ -109,7 +109,7 @@ splits at `tsplit = min(pos + 1, hot)`.
 | Score buffer | `attn_heads()` | `att` or `att2` |
 | Folded weights | `attn_heads()` | `a8` or `a8_2` |
 
-## Length invariant
+## Length invariant and lifecycle
 
 `length` is the number of valid positions. `forward_impl()` enforces:
 
@@ -127,6 +127,22 @@ is bounded by `length`: attention loops to `pos`, and `pos < length` on entry.
 The first write to a position overwrites the fp32 cache, the hot mirror and,
 where applicable, the int8 copy and its scale. Stale bytes are therefore never
 observable, which is the property the lifecycle requires.
+
+The public operations are:
+
+| Operation | Effect |
+|---|---|
+| `generate()` / `generateTokens()` | start a new sequence, invalidate the KV cache, prefill from position 0 |
+| `resetContext()` | invalidate the KV cache and the MoE cache, keep the model loaded |
+| `loadModel()` | free the old working set, allocate an empty cache for the new model |
+| `bindMoe()` | reset the sequence and the expert cache after the sidecar binds |
+| `end()` | free the cache with the rest of the run state |
+
+A prompt that does not fit the configured context returns `RT_ERR_CTX`
+(`-116`) before any position is written. If generation reaches the context
+limit before `maxTokens`, it returns the tokens it produced and sets
+`stats().contextLimited`; the tokens are valid, only the request was longer
+than the context.
 
 ## Measured footprint
 

@@ -107,6 +107,8 @@ class LlmRuntime {
     uint32_t psramLargest = 0;
     uint32_t internalFree = 0;
     uint32_t internalLargest = 0;
+    // True when the configured context, not maxTokens, ended generation.
+    bool contextLimited = false;
     float tokensPerSecond = 0.0f;
   };
 
@@ -237,8 +239,16 @@ class LlmRuntime {
   // Returns the number of tokens generated, or a negative code.
   int generate(const char *prompt, const GenerateOptions &opt,
                TokenCallback cb = nullptr, void *user = nullptr);
+  // Starts a fresh sequence. The prompt is prefilled from position 0; any KV
+  // state from an earlier call is invalidated. Returns RT_ERR_CTX when the
+  // prompt does not fit the configured context.
   int generateTokens(const int *ids, int count, const GenerateOptions &opt,
                      TokenCallback cb = nullptr, void *user = nullptr);
+
+  // Clear the active sequence: KV cache, MoE cache and the retained prefix.
+  // Safe between generate() calls and after a failed generate(). Does not
+  // unload the model.
+  bool resetContext();
 
   const Stats &stats() const;
   State state() const;

@@ -36,6 +36,11 @@ enum {
     // largest allocation that did not fit.
     RT_ERR_PLAN_INTERNAL = -112,   // internal SRAM cannot hold the model
     RT_ERR_PLAN_PSRAM = -113,      // PSRAM cannot hold the model
-    RT_ERR_PLAN_FRAGMENTED = -114, // total free is enough, no block is
+    RT_ERR_PLAN_FRAGMENTED = -114, // total free is enough, no block is large
     RT_ERR_PLAN_SWITCH = -115,     // the switch peak does not fit
+
+    // The prompt or the requested generation does not fit in the configured
+    // context. Nothing was written; reduce the prompt or raise
+    // Config::contextLength (up to the model's seq).
+    RT_ERR_CTX = -116,
 };

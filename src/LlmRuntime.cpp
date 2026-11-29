@@ -79,6 +79,7 @@ static const char *rtErrorString(int rc) {
     case RT_ERR_PLAN_PSRAM: return "insufficient PSRAM";
     case RT_ERR_PLAN_FRAGMENTED: return "no contiguous block";
     case RT_ERR_PLAN_SWITCH: return "switch peak does not fit";
+    case RT_ERR_CTX: return "context exhausted";
     default: return "unknown error";
   }
 }
@@ -827,14 +828,20 @@ int LlmRuntime::generateTokens(const int *ids, int count,
     return RT_ERR_ARG;
   }
 
+  // A new call is a new sequence. Invalidate the KV cache before anything is
+  // written, so no earlier conversation can be read even if this call fails.
+  rt_core_reset_cache(&impl_->core);
+
   const int ctx = impl_->core.llm.ctx;
   if (count >= ctx) {
-    setError(impl_, RT_ERR_ARG, "generateTokens: prompt fills the context");
-    return RT_ERR_ARG;
+    setError(impl_, RT_ERR_CTX, "generateTokens: prompt fills the context");
+    return RT_ERR_CTX;
   }
   int maxTok = opt.maxTokens;
+  bool limited = false;
   if (maxTok > ctx - count) {
     maxTok = ctx - count;
+    limited = true;
   }
 
   int64_t t0 = esp_timer_get_time();
@@ -878,11 +885,22 @@ int LlmRuntime::generateTokens(const int *ids, int count,
   impl_->stats.genTokens = (uint32_t)produced;
   impl_->stats.ttftUs = (uint32_t)ttft;
   impl_->stats.genUs = genUs > 0 ? (uint32_t)genUs : 0;
+  impl_->stats.contextLimited = limited && produced == maxTok;
   impl_->stats.tokensPerSecond =
       genUs > 0 ? (float)((double)produced * 1e6 / (double)genUs) : 0.0f;
 
   clearError(impl_);
   return produced;
+}
+
+bool LlmRuntime::resetContext() {
+  if (!impl_ || (impl_->state != MODEL && impl_->state != MOE)) {
+    setError(impl_, RT_ERR_NOT_READY, "resetContext");
+    return false;
+  }
+  rt_core_reset_cache(&impl_->core);
+  clearError(impl_);
+  return true;
 }
 
 const LlmRuntime::Stats &LlmRuntime::stats() const {

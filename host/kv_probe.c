@@ -110,6 +110,13 @@ int main(int argc, char **argv)
     check(gap != 0, "a forward with a gap is refused");
     check(kv->length == n, "a refused forward leaves the length unchanged");
 
+    // A position at or beyond the capacity is refused for the same reason:
+    // the cache has no slot, and the caller has to reset or use a longer
+    // context.
+    int over = rt_core_forward(&core, ids[0], m->ctx, m->logits);
+    check(over != 0, "a forward past the capacity is refused");
+    check(kv->length == n, "a refused overflow leaves the length unchanged");
+
     // 3. Reset starts a new sequence with identical arithmetic.
     rt_core_reset_cache(&core);
     check(kv->length == 0, "reset empties the cache");
