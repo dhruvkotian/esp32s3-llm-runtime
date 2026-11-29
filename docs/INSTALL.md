@@ -54,8 +54,8 @@ From a release archive:
 
 ```sh
 mkdir -p ~/Arduino/libraries
-tar xzf esp32s3-llm-runtime-0.6.0.tar.gz -C /tmp
-cp -r /tmp/esp32s3-llm-runtime-0.6.0 ~/Arduino/libraries/
+tar xzf esp32s3-llm-runtime-0.6.1.tar.gz -C /tmp
+cp -r /tmp/esp32s3-llm-runtime-0.6.1 ~/Arduino/libraries/
 ```
 
 From a checkout:

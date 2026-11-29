@@ -1,0 +1,83 @@
+SERVE_VALIDATION begin
+arduino_core=3.3.12 cpu_mhz=240 backend=XTENSA_PIE_ASM
+[LlmRuntime] SD mounted in 49157 us
+Name: SK32G
+Type: SDHC
+Speed: 40.00 MHz (limit: 40.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+[LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
+[LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=338320 largest=286708
+[LlmRuntime] loaded /sdcard/models/default.m8 in 257605 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=6960744 largest=6946804, internal free=57088 largest=31732
+SERVE caps ctx=512 maxTokens=512 queue=4 features=0x000000f8
+SERVE model loaded=0 kv_bytes=1058272 state=2
+TEST A queue
+PASS  A1 the first four requests are accepted
+FAIL  A2 the fifth request is rejected while four are outstanding
+FAIL  A3 all four complete with ok
+FAIL  A4 every request produced at least one token
+FAIL  A5 the service is idle after the queue drains
+FAIL  A6 requests start in FIFO order, one at a time
+FAIL  A7 each stream carries only its own request id
+SERVE queue id=1 submit_us=3999068 queue_us=87 ttft_us=-3999155 exec_us=-3999155
+SERVE queue id=2 submit_us=3999115
+SERVE queue id=3 submit_us=3999174
+SERVE queue id=4 submit_us=3999195
+SERVE submit_max_us=58
+PASS  A8 submit stays non-blocking (under 5 ms)
+TEST B cancellation and timeout
+FAIL  B1 a queued request id can be cancelled
+FAIL  B2 the running request still completes normally
+FAIL  B3 the queued request reports cancelled with no tokens
+FAIL  B4 the request after a queued cancel succeeds
+FAIL  B5 a queued cancel leaves the running prefix reusable
+FAIL  B6 a running request id can be cancelled
+FAIL  B7 the running request reports cancelled
+FAIL  B8 cancellation keeps the tokens already delivered
+FAIL  B9 the service returns to idle after a cancel
+FAIL  B10 the model stays loaded after a cancel
+PASS  B11 the KV capacity stays allocated after a cancel
+SERVE cancel running tokens=0 latency_us=-254007363
+FAIL  B12 the request after a running cancel succeeds
+PASS  B13 a running cancel cleared the retained prefix
+FAIL  B14 a sink returning false maps to cancelled
+FAIL  B15 the sink stop ends generation early
+FAIL  B16 a timeout mid generation reports timeout
+FAIL  B17 a timeout keeps the tokens already delivered
+FAIL  B18 the timeout fires within one forward pass of the deadline
+SERVE timeout tokens=0 late_us=-254053382
+FAIL  B19 the request after a timeout succeeds
+PASS  B20 a timeout cleared the retained prefix
+TEST C streaming and output
+FAIL  C1 a normal request streams to completion
+PASS  C2 the sink and onDone agree on the token count
+FAIL  C3 the streamed text is non-empty
+FAIL  C4 a slow consumer still completes
+FAIL  C5 a slow consumer loses no tokens
+FAIL  C6 a slow consumer lengthens the request, so the sink blocks inference
+SERVE consumer fast_exec_us=0 slow_exec_us=0
+FAIL  C7 a full output ring returns false and maps to cancelled
+FAIL  C8 the bounded ring reported an overflow
+FAIL  C9 the consumer drained the events already queued
+SERVE ring capacity=8 stored=0 consumed=0 overflow=0
+FAIL  C10 two queued requests both complete
+PASS  C11 the two output streams never mix request ids
+TEST D resources and reliability
+SERVE stats submitted=5 completed=0 cancelled=0 timedOut=0 rejected=14 highWater=4 tokens=0 prefixReused=0
+PASS  D1 the queue high water reached the configured depth
+PASS  D2 the rejected submit was counted
+SERVE worker stack_free=6316 bytes
+PASS  D3 the worker stack kept at least 1 KiB free
+SERVE memory internal_min_free=36488 psram_min_free=6727760
+PASS  D4 internal SRAM low water stayed above 16 KiB
+PASS  D5 PSRAM low water stayed above 64 KiB
+SERVE batch ok=0 cancelled=0 timeout=0 other=100 submitted_delta=0
+PASS  D6 all 100 mixed requests reported a terminal result
+FAIL  D7 the service accepted all 100 requests
+FAIL  D8 the mixed run exercised cancel and timeout
+FAIL  D9 the service is idle after the mixed run
+PASS  D10 no internal heap leak across 100 requests
+PASS  D11 no PSRAM leak across 100 requests
+SERVE batch heap_delta=0 psram_delta=0

@@ -128,7 +128,7 @@ void LlmService::worker() {
         queued_--;
         runningCancel_ = false;
         runningId_ = job.id;
-        stats_.queueDepth = (uint32_t)queued_;
+        stats_.queueDepth = (uint32_t)(queued_ + 1);
         have = true;
       }
       stop = stopping_;
@@ -235,6 +235,7 @@ void LlmService::finish(const Job &job, llm::Result result, int tokens) {
   d.notified = true;
   runningId_ = 0;
   finishing_ = false;
+  stats_.queueDepth = (uint32_t)queued_;
   xSemaphoreGive(lock_);
   xSemaphoreGive(doneSem_);
 }
@@ -249,7 +250,8 @@ void LlmService::drainCancelled() {
       memset(&jobs_[head_], 0, sizeof(Job));
       head_ = (head_ + 1) % capacity_;
       queued_--;
-      stats_.queueDepth = (uint32_t)queued_;
+      stats_.queueDepth =
+          (uint32_t)(queued_ + (runningId_ != 0 ? 1 : 0));
       have = true;
     }
     xSemaphoreGive(lock_);
@@ -292,7 +294,11 @@ uint32_t LlmService::submit(const llm::Request &request, llm::TokenSink *sink) {
   }
 
   xSemaphoreTake(lock_, portMAX_DELAY);
-  if (stopping_ || queued_ >= capacity_) {
+  // capacity_ counts every accepted outstanding request, including the one
+  // owning the context. queued_ alone excludes the running job, so checking it
+  // against capacity_ would admit one extra request.
+  const int outstanding = queued_ + (runningId_ != 0 ? 1 : 0);
+  if (stopping_ || outstanding >= capacity_) {
     xSemaphoreGive(lock_);
     free(prompt);
     free(ids);
@@ -318,9 +324,11 @@ uint32_t LlmService::submit(const llm::Request &request, llm::TokenSink *sink) {
   tail_ = (tail_ + 1) % capacity_;
   queued_++;
   stats_.submitted++;
-  stats_.queueDepth = (uint32_t)queued_;
-  if ((uint32_t)queued_ > stats_.queueHighWater) {
-    stats_.queueHighWater = (uint32_t)queued_;
+  const uint32_t depth =
+      (uint32_t)(queued_ + (runningId_ != 0 ? 1 : 0));
+  stats_.queueDepth = depth;
+  if (depth > stats_.queueHighWater) {
+    stats_.queueHighWater = depth;
   }
   const uint32_t id = job.id;
   xSemaphoreGive(lock_);

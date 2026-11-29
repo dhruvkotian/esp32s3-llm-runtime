@@ -508,6 +508,33 @@ ownership and cancellation have their own semantics.
 **Out of scope.** Multi-device inference, training, and agent memory inside the
 runtime.
 
+### v0.6.1: Serving board acceptance
+
+**Objective.** Prove the v0.6.0 serving contract on the physical ESP32-S3, or
+fix what the board exposes.
+
+**Result.** The first board run hung and the queue accepted one extra request.
+Both were fixed: the dual-core attention worker now refreshes its completion
+target per pass and follows the caller's core, and `queueDepth` counts every
+outstanding request including the running one. The validation sketch then
+completed 51 checks with 0 failures, including 100 mixed requests and three
+init/shutdown cycles. Results are in
+`docs/SERVING-HARDWARE-VALIDATION.md`; the raw captures are in `logs/hw/`.
+
+**Acceptance criteria.**
+
+- [x] Queue depth, rejection and FIFO start order hold on hardware.
+- [x] Queued cancel, running cancel, sink cancel and whole-request timeout
+      leave the documented state.
+- [x] Streaming, slow consumer, bounded output backpressure and id isolation
+      hold on hardware.
+- [x] Resource watermarks and repeated-request leaks are recorded.
+- [x] 100 mixed requests and three init/shutdown cycles complete.
+- [x] The raw capture and the validation document are committed.
+
+**Out of scope.** Throughput claims, energy per token, and MoE expert-cache
+retention, which needs a MoE model and current-sense instrumentation.
+
 ## CI gates
 
 CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
@@ -578,6 +605,9 @@ v0.5.0 developer experience
    |
    v
 v0.6.0 serving and integration
+   |
+   v
+v0.6.1 serving board acceptance
 ```
 
 CI and provenance verification are continuous from v0.1.x and are not tied to a
@@ -591,6 +621,7 @@ Hard dependencies:
   benchmark.
 - v0.5.0 needs the v0.4.0 memory API.
 - v0.6.0 needs the v0.5.0 frozen public API and a streaming backend.
+- v0.6.1 needs the v0.6.0 serving layer and board access.
 
 ## Explicitly out of scope
 

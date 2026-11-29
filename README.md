@@ -6,12 +6,13 @@ A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
-Status: **v0.6.0: serving layer and ParoClaw integration.** An application can
+Status: **v0.6.1: serving layer and ParoClaw integration.** An application can
 still call the runtime directly, or submit requests through a backend contract
 with streaming, cancellation, timeouts, capabilities and a single-worker
 queue. The engine, the v0.1.0 reference ids and the published throughput are
-unchanged. See [`CHANGELOG.md`](CHANGELOG.md),
-[`docs/RELEASE_NOTES_v0.6.0.md`](docs/RELEASE_NOTES_v0.6.0.md),
+unchanged. v0.6.1 fixes the dual-core attention worker and the queue depth
+found by the board validation. See [`CHANGELOG.md`](CHANGELOG.md),
+[`docs/RELEASE_NOTES_v0.6.1.md`](docs/RELEASE_NOTES_v0.6.1.md),
 [`docs/SERVING.md`](docs/SERVING.md) and [`docs/API.md`](docs/API.md).
 
 Start at [`docs/INSTALL.md`](docs/INSTALL.md) and
@@ -90,6 +91,7 @@ provenance record (`provenance/`), not a dependency.
 | `docs/ENERGY.md` | v0.4.0 Stage 6: the energy harness, timing capture and the missing-instrument blocker |
 | `docs/API.md` | v0.5.0 Stage 1: public API tiers, compatibility policy and lifecycle contract |
 | `docs/SERVING.md` | v0.6.0: backend contract, one-worker queue, cancellation and ownership |
+| `docs/SERVING-HARDWARE-VALIDATION.md` | v0.6.1: board acceptance for queue, cancel, timeout, streaming and resources |
 | `docs/INSTALL.md` | v0.5.0 Stage 6: install, board settings, SD layout and the error codes |
 | `docs/TUTORIAL.md` | v0.5.0 Stage 6: first generation, ids, planning, context, MoE and benchmarking |
 | `docs/CONVERSION.md` | v0.5.0 Stage 6: checkpoint and container conversion, verify, deploy |

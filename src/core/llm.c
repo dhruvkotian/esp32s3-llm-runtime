@@ -1142,14 +1142,19 @@ static void attn_worker(void *arg)
     }
 }
 
-// Start the worker and pin the calling task to core 0 so the two halves truly
-// run in parallel. Called once from llm_forward_int8 on the first int8 token.
+// Match the attention worker to the calling task and core. Called from
+// llm_forward_int8 for each layer: the first call creates the worker, a later
+// call from a different task or core refreshes the notification target and
+// moves the worker.
 static int dc_start(llm_t *m)
 {
-    if (m->dc_ready) {
-        return 0;
-    }
+    const int caller_core = rt_task_core();
+    // The loader's sanity forward runs on the task that called loadModel(),
+    // which is not necessarily the task that later serves requests. Refresh
+    // the notification target on every pass, otherwise a second caller waits
+    // for a notification that was delivered to the loader's task.
     m->attn_main = rt_task_current();
+
     // The published default is the core the caller is not on. The ESP-IDF
     // firmware runs app_main on core 0, so that is core 1 there; the Arduino
     // loop task runs on core 1, so the worker moves to core 0. Creating it on
@@ -1157,18 +1162,29 @@ static int dc_start(llm_t *m)
     // that already own a core can pin 0 or 1 with llm_set_worker_core().
     int core = m->worker_core;
     if (core == LLM_WORKER_AUTO) {
-        core = (rt_task_core() == 0) ? 1 : 0;
+        core = (caller_core == 0) ? 1 : 0;
     } else if (core == LLM_WORKER_SAME) {
-        core = rt_task_core();
+        core = caller_core;
+    }
+    if (m->dc_ready && core == m->attn_core) {
+        return 0;
+    }
+    if (m->dc_ready) {
+        // The caller moved to another core. Between passes the worker only
+        // blocks in rt_task_wait(), so replacing it here is safe.
+        rt_task_stop(m->attn_task);
+        m->attn_task = NULL;
+        m->dc_ready = false;
     }
     if (rt_task_start(attn_worker, m, "attn1", core, 4096, 1,
                       &m->attn_task) != 0) {
         RT_LOGE(TAG, "attn worker create failed");
         return -1;
     }
+    m->attn_core = core;
     m->dc_ready = true;
     RT_LOGI(TAG, "attn worker ready on core %d (caller %d, policy %s)", core,
-            rt_task_core(),
+            caller_core,
             m->worker_core == LLM_WORKER_AUTO ? "auto"
             : m->worker_core == LLM_WORKER_SAME ? "same"
                                                 : "pinned");

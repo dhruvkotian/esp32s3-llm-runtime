@@ -676,7 +676,7 @@
                      (((size_t)(l * m->n_kv_heads + g) * hs + i) * m->ctx);
                  int32_t acc = llm_dot_s8(a8, row + tsplit, n);
                  xbh[i] += (float)acc * sa;
-@@ -1098,19 +1129,16 @@
+@@ -1098,74 +1129,124 @@
  }
  
  #if DUAL_CORE
@@ -699,8 +699,34 @@
      }
  }
  
-@@ -1121,51 +1149,88 @@
-     if (m->dc_ready) {
+-// Start the worker and pin the calling task to core 0 so the two halves truly
+-// run in parallel. Called once from llm_forward_int8 on the first int8 token.
++// Match the attention worker to the calling task and core. Called from
++// llm_forward_int8 for each layer: the first call creates the worker, a later
++// call from a different task or core refreshes the notification target and
++// moves the worker.
+ static int dc_start(llm_t *m)
+ {
+-    if (m->dc_ready) {
++    const int caller_core = rt_task_core();
++    // The loader's sanity forward runs on the task that called loadModel(),
++    // which is not necessarily the task that later serves requests. Refresh
++    // the notification target on every pass, otherwise a second caller waits
++    // for a notification that was delivered to the loader's task.
++    m->attn_main = rt_task_current();
++
++    // The published default is the core the caller is not on. The ESP-IDF
++    // firmware runs app_main on core 0, so that is core 1 there; the Arduino
++    // loop task runs on core 1, so the worker moves to core 0. Creating it on
++    // the caller's core would only time-slice the two halves. Applications
++    // that already own a core can pin 0 or 1 with llm_set_worker_core().
++    int core = m->worker_core;
++    if (core == LLM_WORKER_AUTO) {
++        core = (caller_core == 0) ? 1 : 0;
++    } else if (core == LLM_WORKER_SAME) {
++        core = caller_core;
++    }
++    if (m->dc_ready && core == m->attn_core) {
          return 0;
      }
 -    m->attn_main = (void *)xTaskGetCurrentTaskHandle();
@@ -711,27 +737,23 @@
 -                                            1, (TaskHandle_t *)&m->attn_task, 1);
 -    if (ok != pdPASS) {
 -        ESP_LOGE(TAG, "attn worker create failed");
-+    m->attn_main = rt_task_current();
-+    // The published default is the core the caller is not on. The ESP-IDF
-+    // firmware runs app_main on core 0, so that is core 1 there; the Arduino
-+    // loop task runs on core 1, so the worker moves to core 0. Creating it on
-+    // the caller's core would only time-slice the two halves. Applications
-+    // that already own a core can pin 0 or 1 with llm_set_worker_core().
-+    int core = m->worker_core;
-+    if (core == LLM_WORKER_AUTO) {
-+        core = (rt_task_core() == 0) ? 1 : 0;
-+    } else if (core == LLM_WORKER_SAME) {
-+        core = rt_task_core();
++    if (m->dc_ready) {
++        // The caller moved to another core. Between passes the worker only
++        // blocks in rt_task_wait(), so replacing it here is safe.
++        rt_task_stop(m->attn_task);
++        m->attn_task = NULL;
++        m->dc_ready = false;
 +    }
 +    if (rt_task_start(attn_worker, m, "attn1", core, 4096, 1,
 +                      &m->attn_task) != 0) {
 +        RT_LOGE(TAG, "attn worker create failed");
          return -1;
      }
++    m->attn_core = core;
      m->dc_ready = true;
 -    ESP_LOGI(TAG, "attn worker ready on core 1");
 +    RT_LOGI(TAG, "attn worker ready on core %d (caller %d, policy %s)", core,
-+            rt_task_core(),
++            caller_core,
 +            m->worker_core == LLM_WORKER_AUTO ? "auto"
 +            : m->worker_core == LLM_WORKER_SAME ? "same"
 +                                                : "pinned");
@@ -807,7 +829,7 @@
  
      if (q8) {
          const int8_t *row = m->tok_emb.q + (size_t)token * m->tok_emb.stride;
-@@ -1178,9 +1243,9 @@
+@@ -1178,9 +1259,9 @@
      }
  
      // Section timing: only accumulated on the int8 path.
@@ -819,7 +841,7 @@
                    m->prof[idx] += (uint64_t)(now_ - pt); pt = now_; } \
      } while (0)
  
-@@ -1191,16 +1256,16 @@
+@@ -1191,16 +1272,16 @@
          float *k;
          float *v;
  #if KV_INT8
@@ -843,7 +865,7 @@
  #endif
  
          if (q8) {
-@@ -1219,10 +1284,10 @@
+@@ -1219,10 +1300,10 @@
  
          for (int i = 0; i < dim; i += 2) {
              float fcr, fci;
@@ -858,7 +880,7 @@
              } else {
                  int head_dim = i % hs;
                  float freq = 1.0f / powf(10000.0f, (float)head_dim / (float)hs);
-@@ -1241,13 +1306,13 @@
+@@ -1241,13 +1322,13 @@
          }
          // Mirror the recent positions into internal SRAM. Written once per
          // position and never modified, so this is just a 32-byte copy per head.
@@ -876,7 +898,7 @@
                  for (int i = 0; i < hs; i++) {
                      kd[i] = ks[i];
                      vd[i] = vs[i];
-@@ -1255,15 +1320,15 @@
+@@ -1255,15 +1336,15 @@
              }
          }
  #if KV_INT8
@@ -896,7 +918,7 @@
              for (int g = 0; g < m->n_kv_heads; g++) {
                  quant_head(k + g * hs, kq + g * hs, ksc + (size_t)g * m->ctx, hs);
                  // V is stored transposed, [layer][kv_head][dim][pos], so the
-@@ -1273,11 +1338,11 @@
+@@ -1273,11 +1354,11 @@
                  quant_head(v + g * hs, vtmp8, vsc + (size_t)g * m->ctx, hs);
                  for (int i = 0; i < hs; i++) {
  #if DMA_PREFETCH
@@ -910,7 +932,7 @@
  #endif
                  }
              }
-@@ -1286,11 +1351,11 @@
+@@ -1286,11 +1367,11 @@
          PROF(1);
  
  #if KV_INT8
@@ -924,7 +946,7 @@
          }
  #endif
  
-@@ -1301,14 +1366,14 @@
+@@ -1301,14 +1382,14 @@
              m->attn_l = l;
              m->attn_pos = pos;
              m->attn_q8 = q8;
@@ -944,7 +966,7 @@
  #endif
          PROF(2);
  
-@@ -1323,12 +1388,23 @@
+@@ -1323,12 +1404,23 @@
          PROF(3);
  
          rmsnorm(m->xb, m->x, m->f_rms_ffn + (size_t)l * dim, dim, q8);
@@ -970,7 +992,7 @@
              } else {
                  llm_ffn_int8(m, l, m->xb, m->xb2);
              }
-@@ -1344,7 +1420,7 @@
+@@ -1344,7 +1436,7 @@
              PROF(5);
              mm_f(m->xb2, m->hb, m->f_w2 + (size_t)l * hid * dim, dim, hid);
          }
@@ -979,7 +1001,7 @@
          for (int i = 0; i < dim; i++) {
              m->x[i] += m->xb2[i];
          }
-@@ -1353,9 +1429,9 @@
+@@ -1353,9 +1445,9 @@
              // The residual add used to sit inside that window, so charge it
              // here to keep prof[6]'s published "w2 + residual" meaning. Then
              // reset the section timer so PROF(7) is only norm + logits.
@@ -992,7 +1014,7 @@
                  m->moe_ffn_done(m, l);
              }
          } else {
-@@ -1371,6 +1447,12 @@
+@@ -1371,6 +1463,12 @@
      }
      PROF(7);
  #undef PROF
@@ -1005,7 +1027,7 @@
      return 0;
  }
  
-@@ -1386,16 +1468,7 @@
+@@ -1386,16 +1484,7 @@
  
  void llm_drop_fp32_cache(llm_t *m)
  {
@@ -1039,7 +1061,7 @@
  // Per-row int8 quantized matrix. Rows are padded to a 16-byte stride so the
  // 128-bit loads in dot_s8.S are always aligned.
  typedef struct {
-@@ -40,23 +43,15 @@
+@@ -40,23 +43,16 @@
  
      // run state
      int ctx;
@@ -1067,10 +1089,11 @@
 -    int8_t *a8_2;
 +    // worker_core is LLM_WORKER_AUTO by default; see llm_set_worker_core().
 +    int worker_core;
++    int attn_core;           // core the live worker was created on
      void *attn_task;         // worker task handle (opaque here)
      void *attn_main;         // calling task handle, for the done notification
      int attn_l;
-@@ -69,21 +64,9 @@
+@@ -69,21 +65,9 @@
      int8_t *vbuf1;
      volatile int vdone0;
      volatile int vdone1;
@@ -1092,7 +1115,7 @@
  
      // Optional MoE FFN callback. Called after the FFN RMSNorm, in place of the
      // dense int8 FFN. It must compute the MoE contribution into `out` (dim
-@@ -96,6 +79,20 @@
+@@ -96,6 +80,20 @@
      // Instrumentation only; it never changes the weights or the arithmetic.
      void (*moe_ffn_done)(struct llm_t *m, int layer);
      void *moe;
@@ -1113,7 +1136,7 @@
  
      // Per-section timing, accumulated over int8 forward passes only.
      uint64_t prof[8];
-@@ -105,9 +102,64 @@
+@@ -105,9 +103,64 @@
      uint64_t aprof2[4];
  } llm_t;
  

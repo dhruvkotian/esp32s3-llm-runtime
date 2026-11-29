@@ -1,8 +1,9 @@
 # Capture index
 
-Every file here is an unedited raw UART capture from `/dev/ttyACM0` at 115200,
-taken with `esp32s3-inference/tools/capture_until.py`. Nothing was trimmed, and
-the trailing `RUNTIME_DONE` is printed by the sketch.
+Every file here is an unedited raw UART capture from `/dev/ttyACM0`. The
+early captures used 115200 with `esp32s3-inference/tools/capture_until.py`.
+Captures from v0.4.0 on use 921600 with `tools/capture_gate.py`. Nothing was
+trimmed, and the trailing `RUNTIME_DONE` is printed by the sketch.
 
 `runtime_probe_*` and `runtime_phase1*` match the frozen ids. `runtime_phase1b*`
 through `runtime_phase1e` and `runtime_single` are the scalar-fallback

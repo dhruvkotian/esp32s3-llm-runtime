@@ -1,8 +1,9 @@
 # Serving layer
 
-Status: **v0.6.0 stages 1 to 5.** This document describes the backend contract,
-the single-worker queue and the ownership rules. It is the reference for an
-application that submits work instead of calling `generate()` directly.
+Status: **v0.6.1.** This document describes the backend contract, the
+single-worker queue and the ownership rules. It is the reference for an
+application that submits work instead of calling `generate()` directly. Board
+results are in `docs/SERVING-HARDWARE-VALIDATION.md`.
 
 ## Why serving is separate
 
@@ -49,11 +50,14 @@ does not consume a queue slot.
 
 ## Queue behaviour under load
 
-- Depth is `Config::queueDepth`, 1 to 8, default 4.
+- Depth is `Config::queueDepth`, 1 to 8, default 4. The depth counts every
+  accepted outstanding request, including the one currently owning the
+  inference context, so depth 4 is one running plus three waiting.
 - `submit()` never blocks. When the queue is full it returns 0 immediately.
   A producer should back off or drop, not spin.
 - Queue wait adds latency but consumes no tokens. `stats().queueDepth` is the
-  current occupancy and `queueHighWater` the peak since `begin()`.
+  current outstanding count (running plus waiting) and `queueHighWater` the
+  peak since `begin()`.
 - A cancelled queued job still occupies its slot until it reaches the head. At
   the default depth that is bounded and keeps `onDone()` on the worker task.
 - `end()` stops acceptance, cancels the running job at its next checkpoint,
@@ -167,5 +171,8 @@ or after it is idle.
   the feature bits, the fake backend and the timeout boundary.
 - `examples/serve_demo` exercises two queued requests, a 1 ms timeout and an
   immediate cancel on hardware.
-- The board run should record `queueHighWater`, the cancel latency in forward
-  passes and the `kTimeout` token count in the release notes.
+- `examples/serve_validation` is the full board acceptance: queue, cancel,
+  timeout, streaming, backpressure, resources, 100 mixed requests and
+  init/shutdown cycles. The run and the raw capture are recorded in
+  `docs/SERVING-HARDWARE-VALIDATION.md`; the current result is 51 checks and 0
+  failures.

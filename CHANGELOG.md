@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-11-29
+
+### Fixed
+
+- Dual-core attention worker lost its completion target when the serving
+  worker generated on a different task from the one that loaded the model.
+  `dc_start()` recorded the caller of the first forward pass, which is the
+  model loader, so a later forward from the serving worker notified the loader
+  task and waited forever on its own handle. The first board request therefore
+  dequeued and stalled with no token and no `onDone()`. The worker now
+  refreshes `attn_main` on every pass and remembers the core it was created
+  on. If the caller moves to another core the worker is recreated; a same-core
+  caller keeps the existing worker. Fix in `src/core/llm.c` and `src/core/llm.h`.
+- `Config::queueDepth` admitted one extra request. `submit()` compared
+  `queued_`, which excludes the running job, with `capacity_`, so depth 4
+  accepted one running plus four waiting requests. The limit and the reported
+  `queueDepth` and `queueHighWater` now count every outstanding request,
+  including the one that owns the context. Fix in `src/LlmService.cpp` and
+  `docs/SERVING.md`.
+
+### Added
+
+- `examples/serve_validation/`: board acceptance for queue depth and FIFO
+  order, queued and running cancel, sink cancel, whole-request timeout,
+  streaming, slow consumer, bounded output backpressure, two streams, resource
+  watermarks, 100 mixed requests and three init/shutdown cycles. The sketch
+  prints one line per check and ends at `SERVE_VALIDATION_DONE`.
+- `docs/SERVING-HARDWARE-VALIDATION.md` with the measured results and the raw
+  captures under `logs/hw/`. The run completed 51 checks with 0 failures.
+- `serve_validation` is part of the Arduino example compile matrix.
+
+### Changed
+
+- `docs/SERVING.md` states the outstanding-request counting rule and links the
+  board results.
+
 ## [0.6.0] - 2026-11-29
 
 ### Added

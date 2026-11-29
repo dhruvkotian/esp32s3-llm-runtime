@@ -52,6 +52,7 @@ typedef struct llm_t {
     // runs the upper half of the heads with its own scratch buffers.
     // worker_core is LLM_WORKER_AUTO by default; see llm_set_worker_core().
     int worker_core;
+    int attn_core;           // core the live worker was created on
     void *attn_task;         // worker task handle (opaque here)
     void *attn_main;         // calling task handle, for the done notification
     int attn_l;
