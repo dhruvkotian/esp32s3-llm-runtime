@@ -197,9 +197,9 @@ memory on a particular board.
 
 ### Mixture of experts
 
-A `MOE1` sidecar supplies alternative FFN weights. Version 2 adds a per-layer
-mask, so a model can mix MoE and dense layers, and the router can select any
-`k` from 1 to the expert count. Version 3 adds a per-expert CRC-32 and enables
+A `MOE1` sidecar supplies alternative FFN weights and can carry up to 8
+experts. Version 2 adds a per-layer mask, so a model can mix MoE and dense
+layers, and the router can select any `k` from 1 to the expert count. Version 3 adds a per-expert CRC-32 and enables
 a streamed source: only the header and router stay mapped, and whole expert
 blocks are fetched into a bounded PSRAM hot set on demand. The default is the
 fully resident sidecar from v0.3.0. Ties are broken by expert id, so the same

@@ -302,13 +302,21 @@ block is fetched, verified and then the layer slice is copied out. The policy
 still means "no reuse across experts": the single slot is overwritten on every
 expert change.
 
+The expert cap rises from 4 to 8 in a separate commit with its own fixtures and
+envelope row. It is a limit, not a default: a 4-expert sidecar is unchanged.
+The fixed arrays make the cap static, so `sizeof(moe_ctx_t)` grows by 544 bytes
+of internal SRAM and the optional 4,096-record trace grows by 147,456 bytes of
+PSRAM, from 327,680 to 475,136. The resident default and the hot path are
+unchanged.
+
 The planner is not yet streamed-aware. `rt_plan.c` still counts the whole
 sidecar file as resident, which overestimates PSRAM use in streamed mode and is
 therefore conservative rather than unsafe. The explicit cache term and the
 reduced-capacity answer belong to Stage 4C.
 
-The host gate is `host/check_moe_cache.sh` (`make check-moe-cache`), 131 checks
+The host gate is `host/check_moe_cache.sh` (`make check-moe-cache`), 200 checks
 under ASan/UBSan. It compares resident and streamed logits bit for bit on
 finite synthetic weights, pins the LRU and STATIC counters, checks reset and
-rebind invalidation, and refuses a corrupt block, an undersized capacity and a
-streamed version 2 sidecar.
+rebind invalidation, fills the eight-slot arena from an 8-expert sidecar, and
+refuses a corrupt block, an undersized capacity and a streamed version 2
+sidecar.

@@ -143,6 +143,12 @@ from the default internal heap. `sizeof(char *)` is 4 on the target and 8 on a
 The trace is optional: a failed allocation disables tracing, not the MoE path.
 The planner still counts it because the published benchmark build uses it.
 
+With `MOE_MAX_EXPERTS` at 8, `sizeof(moe_trace_rec_t)` is 116 bytes, so row 40
+is 475,136 bytes; at the old cap of 4 it was 80 bytes and 327,680 bytes. Row 37
+grows by 544 bytes at the same time because the per-expert counters and the
+resolved router widen. The 4-expert sidecar still has the same payload, so the
+cap is a limit rather than a new default.
+
 `dense_blob` is the backbone FFN backup. It exists because mode A stages an
 expert into the backbone arena and a layer disabled after a transfer needs its
 rows back. The arena itself is the existing int8 slab, not a second allocation.

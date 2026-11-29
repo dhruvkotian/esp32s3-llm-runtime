@@ -53,6 +53,15 @@ All notable changes to this project are documented here. The format follows
   records the gap to the Stage 4 objective (no storage fetch, no bounded hot
   set, no policy, implicit entry identity, four-expert cap) and proposes an
   additive streamed source mode with a version 3 sidecar. No code changes.
+- v0.4.0 Stage 4B expert cap: `MOE_MAX_EXPERTS` rises from 4 to 8, so a
+  sidecar may carry up to eight experts and top-k may reach eight. The cap is
+  a limit, not a default: a 4-expert sidecar and the resident path are
+  unchanged, and the published throughput row still refers to the frozen
+  4-expert build. The fixed arrays grow `moe_ctx_t` by 544 bytes of internal
+  SRAM and `moe_trace_rec_t` by 36 bytes, so the optional 4,096-record trace
+  grows by 147,456 bytes of PSRAM to 475,136. `make check-moe` adds an
+  8-expert version 2 fixture and `make check-moe-cache` adds an 8-expert
+  version 3 fixture that fills the clamped eight-slot arena.
 - v0.4.0 Stage 4B streamed expert source and hot set: sidecar version 3 adds a
   per-expert CRC-32 table at header offset 260, and `moe_bind_ex()` selects
   `RESIDENT` (the default, unchanged) or `STREAMED`. A streamed bind maps only

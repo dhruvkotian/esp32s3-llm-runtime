@@ -39,8 +39,8 @@ assuming it.
 | D10 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K | INT8 weights, INT8 KV | none | 64 / 128 / 256 / 512 | SDMMC 1-bit | `XTENSA_PIE_ASM` | not a throughput row: 249 to 257 tok/s at positions 48 to 64 | cold and reused top-1 agree at every context, 40/40 checks | `logs/hw/kv_bench_2026-11-29.log` |
 | H1 | x86-64 host | n/a | n/a | stories260K `.m8` + `moe.bin` | INT8 weights, INT8 KV | top-1 + top-2 | 512 | file I/O | `HOST_PORTABLE` | not comparable | t1A and t2A MATCH | `host/logs/host_probe_1.log` |
 | H2 | x86-64 host | n/a | n/a | synthetic48-q8 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | file I/O | `HOST_PORTABLE` | not comparable | 16/16 top-1 vs independent fp32 reference | `host/`, `tools/ref_check.py` |
-| H3 | x86-64 host | n/a | n/a | synthetic fixtures, dim 8 / hidden 16 / 3 and 32 layers + version 2 sidecar | INT8 weights, fp32 KV | top-k 1..4, per-layer mask, modes A and B | 64 | file I/O | `HOST_PORTABLE` | not comparable | 340 checks under ASan/UBSan, including the LUT edges and the dense-after-experts control | `host/moe_probe.c`, `host/check_moe.sh` |
-| H4 | x86-64 host | n/a | n/a | synthetic fixtures, dim 8 / hidden 16 / 3 layers + version 3 sidecar | INT8 weights, fp32 KV | top-1 and top-2, streamed and resident, modes A and B, DISABLED/LRU/ORDER_AWARE/STATIC | 64 | file I/O | `HOST_PORTABLE` | not comparable | 131 checks under ASan/UBSan: bit-identical streamed and resident logits, LRU and STATIC counters, reset and rebind invalidation, corrupt-block and refusal cases | `host/moe_cache_probe.c`, `host/check_moe_cache.sh` |
+| H3 | x86-64 host | n/a | n/a | synthetic fixtures, dim 8 / hidden 16 / 3 and 32 layers + version 2 sidecar, including 8 experts | INT8 weights, fp32 KV | top-k 1..8, per-layer mask, modes A and B | 64 | file I/O | `HOST_PORTABLE` | not comparable | 516 checks under ASan/UBSan, including the LUT edges, the 8-expert expert cap and the dense-after-experts control | `host/moe_probe.c`, `host/check_moe.sh` |
+| H4 | x86-64 host | n/a | n/a | synthetic fixtures, dim 8 / hidden 16 / 3 layers + version 3 sidecar | INT8 weights, fp32 KV | top-1 and top-2, streamed and resident, modes A and B, DISABLED/LRU/ORDER_AWARE/STATIC | 64 | file I/O | `HOST_PORTABLE` | not comparable | 200 checks under ASan/UBSan: bit-identical streamed and resident logits, LRU and STATIC counters, reset and rebind invalidation, the eight-slot arena, corrupt-block and refusal cases | `host/moe_cache_probe.c`, `host/check_moe_cache.sh` |
 
 D2 and D3 are kept deliberately: they record the cost of the `__riscv` guard
 bug (about 2x) and prove that ids alone cannot detect it. Both were correct.
@@ -62,6 +62,12 @@ SD and flash read latency. Until then, the published throughput remains the
 resident D5 row, because RESIDENT is still the default and the streamed path is
 opt-in. H4's equality checks use finite synthetic weights, so a stale or
 partial block cannot pass by comparing zeros.
+
+H3 and H4 both cover the 8-expert cap. It is a limit, not a default: the
+4-expert rows and the published build use the same sidecar and the same
+resident path. The fixed arrays grow `moe_ctx_t` by 544 bytes of internal SRAM
+and the optional trace by 147,456 bytes of PSRAM; `docs/MOE.md` records the
+exact figures.
 
 D9 is the v0.4.0 Stage 1 row. It measures internal SRAM, PSRAM, SD and mapped
 flash before the memory planner exists. Its two tok/s values are 8-token smoke

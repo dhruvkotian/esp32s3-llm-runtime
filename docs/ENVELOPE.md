@@ -38,7 +38,7 @@ container:
 |---|---|---|
 | `DMA_PREFETCH=1` | `ctx % 64 == 0` | The V cache is stored in 64-position tiles. |
 | `KV_INT8=1` | `head_size == 8` for the INT8 K/V path | The query packing writes two 8-byte groups per head. Other head sizes keep INT8 weights and use the fp32 K/V cache. |
-| `MOE_ACCESS_MODE` | sidecar `layers <= 32`, `experts <= 4` | `moe_stats_t` and the trace buffer are fixed-size, and the layer mask is a `uint32`. |
+| `MOE_ACCESS_MODE` | sidecar `layers <= 32`, `experts <= 8` | `moe_stats_t` and the trace buffer are fixed-size, and the layer mask is a `uint32`. |
 
 `KV_INT8` is the default. The head-size guard is a runtime branch, not a load
 failure: `synthetic48-q8` has `head_size = 12` and runs on the fp32 K/V

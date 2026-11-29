@@ -1,14 +1,15 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# MoE generalisation regression test (v0.3.0).
+# MoE generalisation regression test (v0.3.0, expert cap 8 in v0.4.0).
 #
-# Builds four synthetic fixtures with make_test_model.py and runs moe_probe
+# Builds five synthetic fixtures with make_test_model.py and runs moe_probe
 # under ASan/UBSan against each:
 #
-#   1. version 2, 4 experts, 3 layers, every layer enabled
+#   1. version 2, 4 experts, 3 layers, every layer enabled enabled
 #   2. version 2, 4 experts, 3 layers, layer_mask 0 (dense control)
 #   3. version 1, 2 experts, 3 layers (every layer, no mask field)
 #   4. version 2, 2 experts, 32 layers (the envelope's layer maximum)
+#   5. version 2, 8 experts, 3 layers (the envelope's expert maximum)
 #
 # The sidecar weights are zero, so the router is a pure tie and the expected
 # selection order is the expert id ascending. That makes the deterministic
@@ -39,6 +40,8 @@ python3 make_test_model.py "$TMP/v1.m8" "$TMP/v1.moe" --layers 3 \
     --moe-version 1 --moe-experts 2 >/dev/null || exit 1
 python3 make_test_model.py "$TMP/deep.m8" "$TMP/deep.moe" --layers 32 \
     --moe-version 2 --moe-experts 2 >/dev/null || exit 1
+python3 make_test_model.py "$TMP/eight.m8" "$TMP/eight.moe" --layers 3 \
+    --moe-version 2 --moe-experts 8 >/dev/null || exit 1
 
 mkdir -p build
 # shellcheck disable=SC2086
@@ -60,4 +63,6 @@ ASAN_OPTIONS=detect_leaks=0 ./build/moe_probe "$TMP/v1.m8" "$TMP/v1.moe" 2 3 \
     0x7 || rc=1
 ASAN_OPTIONS=detect_leaks=0 ./build/moe_probe "$TMP/deep.m8" "$TMP/deep.moe" 2 32 \
     0xffffffff || rc=1
+ASAN_OPTIONS=detect_leaks=0 ./build/moe_probe "$TMP/eight.m8" "$TMP/eight.moe" 8 3 \
+    0x7 || rc=1
 exit $rc

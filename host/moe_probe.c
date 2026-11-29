@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Host regression for the v0.3.0 MoE generalisation.
+// Host regression for the v0.3.0 MoE generalisation and the v0.4.0 expert cap.
 //
 // Covers the deterministic top-k selection directly (moe_test_select, compiled
 // only under RT_TEST_FAULTS), then the runtime integration: per-layer masks,
@@ -90,6 +90,27 @@ static void test_select(void)
     float three[3] = { 2.0f, -1.0f, 0.5f };
     moe_test_select(three, 3, 3, sel, gate);
     check(sel[0] == 0 && sel[1] == 2 && sel[2] == 1, "select three experts");
+
+    // The 8-expert cap: a full ranking, then a uniform tie.
+    float eight[8] = { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f };
+    moe_test_select(eight, 8, 8, sel, gate);
+    int rank8 = 1;
+    for (int i = 0; i < 8; i++) {
+        if (sel[i] != 7 - i) {
+            rank8 = 0;
+        }
+    }
+    check(rank8, "select k8 descending order");
+
+    float tie8[8] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+    moe_test_select(tie8, 8, 8, sel, gate);
+    int tie8_ok = 1;
+    for (int i = 0; i < 8; i++) {
+        if (sel[i] != i || !closef(gate[i], 0.125f, 1e-6f)) {
+            tie8_ok = 0;
+        }
+    }
+    check(tie8_ok, "select 8-way tie ascending ids with uniform gates");
 }
 
 static void test_activation(void)

@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "rt_plan.h"
+#include "core/moe.h"
 
 static int failures;
 
@@ -418,11 +419,45 @@ static void test_context(void)
     check(pt.status == RT_PLAN_SUPPORTED, "ctx 16 is supported on this board");
 }
 
+static void test_moe(void)
+{
+    rt_plan_model_t m = stories260k();
+    rt_plan_config_t c = board();
+    rt_plan_item_t items[96];
+    rt_plan_t p;
+    m.moe = true;
+    m.moe_bytes = 707456;
+    m.moe_experts = 4;
+    m.moe_layers = 5;
+
+    check(rt_plan_compute(&m, &c, &p, items, 96) == 0, "moe plan computes");
+    check(p.status == RT_PLAN_SUPPORTED, "moe plan is supported");
+
+    int blob = find_item(items, (int)p.items, "moe sidecar blob");
+    int ctx = find_item(items, (int)p.items, "moe context");
+    int trace = find_item(items, (int)p.items, "moe trace");
+    check(blob >= 0 && items[blob].actual == 707456, "moe blob row");
+    check(ctx >= 0 && items[ctx].actual == moe_ctx_size(), "moe context row");
+    check(trace >= 0 &&
+              items[trace].actual ==
+                  (uint64_t)MOE_TRACE_MAX * sizeof(moe_trace_rec_t),
+          "moe trace row follows the record size");
+
+    // The fixed arrays make the cap static. Pinning the row catches an
+    // accidental expert-cap change that would otherwise only show up as a
+    // larger PSRAM allocation on the board.
+    check(MOE_MAX_EXPERTS == 8, "expert cap is 8");
+    check(sizeof(moe_trace_rec_t) == 116, "8-expert trace record is 116 B");
+    check(trace >= 0 && items[trace].actual == 475136,
+          "8-expert trace row is 475,136 B");
+}
+
 int main(void)
 {
     test_stories();
     test_synthetic48();
     test_context();
+    test_moe();
     test_switch();
     test_failures();
     test_item_capacity();

@@ -69,7 +69,7 @@
 #define MOE_HEADER_BYTES 4096
 #define MOE_OFF_LAYER_MASK 256
 #define MOE_OFF_EXPERT_CRC 260
-#define MOE_MAX_EXPERTS  4
+#define MOE_MAX_EXPERTS  8
 // Matches the envelope's 32-layer maximum and the width of llm_t.moe_layer_mask.
 #define MOE_MAX_LAYERS   32
 #define MOE_MAX_BYTES    (4 * 1024 * 1024)

@@ -14,6 +14,8 @@
 #   6. a corrupt expert block fails the forward before the kernels read it
 #   7. a capacity below one block, a streamed version 2 sidecar and a resident
 #      source with a policy are refused
+#   8. an 8-expert sidecar fills the whole clamped arena and its last expert
+#      matches the resident logits
 #
 # Run from host/: ./check_moe_cache.sh
 
@@ -38,6 +40,9 @@ python3 make_test_model.py "$TMP/v3.m8" "$TMP/v3b.moe" --layers 3 \
     >/dev/null || exit 1
 python3 make_test_model.py "$TMP/v2.m8" "$TMP/v2.moe" --layers 3 \
     --pattern 3 --moe-version 2 --moe-experts 4 >/dev/null || exit 1
+python3 make_test_model.py "$TMP/v3.m8" "$TMP/eight.moe" --layers 3 \
+    --pattern 5 --moe-version 3 --moe-experts 8 --moe-pattern 5 \
+    >/dev/null || exit 1
 
 # Flip one byte inside expert 0's w1q. The header stays valid, so only the
 # per-expert CRC can detect the change.
@@ -76,4 +81,5 @@ echo "PASS manifest tool accepts v3 and rejects a corrupt block"
     dot_s8_host.c rt_platform_posix.c -lm -lpthread || exit 1
 
 ASAN_OPTIONS=detect_leaks=0 ./build/moe_cache_probe "$TMP/v3.m8" \
-    "$TMP/v3a.moe" "$TMP/v3b.moe" "$TMP/v2.moe" "$TMP/corrupt.moe"
+    "$TMP/v3a.moe" "$TMP/v3b.moe" "$TMP/v2.moe" "$TMP/corrupt.moe" \
+    "$TMP/eight.moe"

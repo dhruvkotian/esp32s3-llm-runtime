@@ -184,8 +184,8 @@ def build_moe(version=1, experts=2, layer_mask=None, pattern=0):
     layers = CFG["layers"]
     if version not in (1, 2, 3):
         raise ValueError("moe version must be 1, 2 or 3")
-    if not 1 <= experts <= 4:
-        raise ValueError("experts must be 1..4")
+    if not 1 <= experts <= 8:
+        raise ValueError("experts must be 1..8")
     if layer_mask is None:
         layer_mask = (1 << layers) - 1
     if layer_mask >> layers:
@@ -275,7 +275,7 @@ def main():
     ap.add_argument("--moe-version", type=int, default=1, choices=(1, 2, 3),
                     help="sidecar version (2 adds the mask, 3 adds CRCs)")
     ap.add_argument("--moe-experts", type=int, default=2,
-                    help="expert count, 1..4")
+                    help="expert count, 1..8")
     ap.add_argument("--moe-layer-mask", type=lambda v: int(v, 0),
                     help="version 2+ layer mask (default: every layer)")
     ap.add_argument("--moe-pattern", type=int, default=0,

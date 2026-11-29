@@ -11,6 +11,7 @@
 //   <v2.moe> is version 2 and must be refused in streamed mode.
 //   <corrupt.moe> is <v3a.moe> with one byte of expert 0 changed and the header
 //   left intact, so only the per-expert CRC can catch it.
+//   <v3eight.moe> is optional and carries 8 experts, the new cap.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -251,6 +252,29 @@ static void test_static(rt_core_t *core, const char *str_path, int layers,
     check(s.cache_misses >= 1, "lru control missed the evicted expert");
 }
 
+static void test_eight(rt_core_t *core, const char *path, int experts,
+                       int layers, uint32_t expert_bytes)
+{
+    // The arena is clamped to MOE_MAX_CACHE_SLOTS, which is now also the
+    // expert cap, so a request for more blocks keeps all eight.
+    check(bind_stream(core, path, MOE_POLICY_LRU, 64 * expert_bytes, 0) ==
+              RT_OK,
+          "eight bind");
+    check(rt_core_moe_cache_capacity(core) == 8 * expert_bytes,
+          "eight capacity clamps to eight blocks");
+    check(rt_core_set_access(core, 1) == RT_OK, "eight access");
+    moe_force_expert(&core->llm, experts - 1);
+    rt_core_reset_cache(core);
+    moe_reset_stats(&core->llm);
+    check(fwd(core) == 0, "eight forward last expert");
+    moe_stats_t s;
+    moe_get_stats(&core->llm, &s);
+    check(s.cache_slots == 8, "eight slots");
+    check(s.cache_misses == 1, "eight cold miss is one block");
+    check(s.cache_hits == (uint32_t)(layers - 1),
+          "eight later layers hit the block");
+}
+
 static void test_reset(rt_core_t *core, const char *str_path, int layers,
                        uint32_t expert_bytes)
 {
@@ -362,9 +386,9 @@ static void test_errors(rt_core_t *core, const char *str_path,
 
 int main(int argc, char **argv)
 {
-    if (argc != 6) {
+    if (argc != 6 && argc != 7) {
         fprintf(stderr, "usage: %s <model.m8> <v3a.moe> <v3b.moe> <v2.moe> "
-                        "<corrupt.moe>\n", argv[0]);
+                        "<corrupt.moe> [v3eight.moe]\n", argv[0]);
         return 2;
     }
     const char *model = argv[1];
@@ -374,6 +398,7 @@ int main(int argc, char **argv)
     const char *str_b = argv[3];
     const char *v2 = argv[4];
     const char *corrupt = argv[5];
+    const char *eight = (argc == 7) ? argv[6] : NULL;
 
     // The expert geometry comes from a staged copy; staging also validates the
     // fixture before any test runs.
@@ -389,6 +414,20 @@ int main(int argc, char **argv)
     const uint32_t expert_bytes = st.expert_bytes;
     moe_stage_free(&st);
 
+    int eight_experts = 0, eight_layers = 0;
+    uint32_t eight_bytes = 0;
+    if (eight) {
+        moe_stage_t st8;
+        int rc8 = moe_stage_file(eight, &st8);
+        check(rc8 == MOE_OK, "stage the 8-expert sidecar");
+        if (rc8 == MOE_OK) {
+            eight_experts = st8.experts;
+            eight_layers = st8.layers;
+            eight_bytes = st8.expert_bytes;
+            moe_stage_free(&st8);
+        }
+    }
+
     rt_core_t core;
     rt_core_init(&core);
     check(rt_core_load(&core, model) == RT_OK, "load synthetic model");
@@ -401,6 +440,11 @@ int main(int argc, char **argv)
         test_reset(&core, str_a, layers, expert_bytes);
         test_rebind(&core, res_a, str_a, res_b, str_b, expert_bytes);
         test_errors(&core, str_a, corrupt, v2, expert_bytes);
+        if (eight && eight_experts == 8) {
+            test_equality(&core, eight, eight, eight_experts, eight_layers,
+                          eight_bytes);
+            test_eight(&core, eight, eight_experts, eight_layers, eight_bytes);
+        }
     }
     rt_core_free(&core);
 

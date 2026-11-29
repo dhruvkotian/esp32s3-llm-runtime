@@ -215,10 +215,12 @@ Status: 4A and 4B complete. `docs/EXPERT-CACHE.md` audits the v0.3.0
 mechanism and records the 4B implementation. A STREAMED source reads the
 header and router at bind and fetches whole expert blocks from the file or
 partition into a bounded PSRAM hot set, with per-block CRC-32 from sidecar
-version 3, per-slot sidecar identity, and DISABLED, LRU, ORDER_AWARE and
-STATIC policies. RESIDENT stays the default, so the published throughput and
-frozen artifacts are unchanged. 4C integrates the cache with the planner, 4D
-compares policies on the board and 4E covers failure and lifecycle cases.
+version 3, arena sidecar identity, and DISABLED, LRU, ORDER_AWARE and
+STATIC policies. The expert cap rises from 4 to 8 in a separate commit; the
+4-expert sidecar and the resident hot path are unchanged. RESIDENT stays the
+default, so the published throughput and frozen artifacts are unchanged. 4C
+integrates the cache with the planner, 4D compares policies on the board and
+4E covers failure and lifecycle cases.
 
 The sub-stages:
 

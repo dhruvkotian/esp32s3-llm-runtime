@@ -27,7 +27,7 @@ little-endian. Offsets in the header are relative to the payload, except
 | 56 | u16 | dim | model embedding width |
 | 58 | u16 | hidden | model FFN width |
 | 60 | u16 | layers | model layer count, at most 32 |
-| 62 | u16 | experts | expert count, 1 to 4 |
+| 62 | u16 | experts | expert count, 1 to 8 |
 | 64 | u8 | row_align | 16 |
 | 65 | u8[3] | reserved | zero |
 | 68 | u32 | model_sanity_crc | sanity fingerprint of expert 0's source model, advisory |
@@ -77,7 +77,7 @@ version, not a reinterpretation of version 2.
 
 A missing or mismatched expert table is rejected at bind time:
 
-- `experts` outside 1 to 4 is `MOE_ERR_SHAPE`.
+- `experts` outside 1 to 8 is `MOE_ERR_SHAPE`.
 - A tensor size that does not match the declared geometry is `MOE_ERR_SHAPE`.
 - `expert_off + experts * expert_bytes` beyond the payload is
   `MOE_ERR_SHAPE`.
@@ -206,6 +206,21 @@ The public controls are `rt_core_bind_moe_ex()`, `rt_core_set_moe_cache()`,
 fields (`moeSource`, `moePolicy`, `moeCacheBytes`, `moeStaticMask`) and
 `LlmRuntime::setMoeCache()` changes the policy without rebinding.
 
+## Expert cap
+
+The format cap is 8 experts. The cap is a limit, not a default: a 4-expert
+sidecar still has the same payload, routing and resident behavior as v0.3.0,
+and the published artifacts are unchanged. The fixed-size arrays that make the
+cap static are the per-expert counters, the trace record and the hot-set
+bookkeeping.
+
+On the target the cap raises `sizeof(moe_ctx_t)` by 544 bytes in internal SRAM
+and `sizeof(moe_trace_rec_t)` by 36 bytes, so the 4,096-record trace buffer
+grows by 147,456 bytes of PSRAM, from 327,680 to 475,136. The trace allocation
+is optional at bind time: if it fails, tracing is disabled and the MoE path
+still runs. The planner counts it at the compile-time maximum. Stage 4C adds
+the streamed cache term; it does not resize the trace.
+
 ## Integrity
 
 - `header_crc32` covers the header with the CRC field zeroed. A mismatch is
@@ -278,22 +293,24 @@ experiment judged against these numbers.
 
 ## Evidence
 
-`host/check_moe.sh` builds four synthetic fixtures and runs 340 checks under
-ASan/UBSan: deterministic selection for `k = 1..4`, equal-score ties, gate
+`host/check_moe.sh` builds five synthetic fixtures and runs 516 checks under
+ASan/UBSan: deterministic selection for `k = 1..8`, equal-score ties, gate
 sums, a partial mask, both access modes, a mask-0 dense control compared
 bit-for-bit with the same model loaded without a sidecar, a version 1 sidecar,
-and a 32-layer version 2 sidecar at the envelope maximum. The dense control is
-repeated after experts have been staged, because that is when a disabled layer
-could still be holding expert weights.
+a 32-layer version 2 sidecar at the layer maximum, and an 8-expert version 2
+sidecar at the expert maximum. The dense control is repeated after experts have
+been staged, because that is when a disabled layer could still be holding
+expert weights.
 
-`host/check_moe_cache.sh` adds 131 checks over version 3 fixtures with finite,
+`host/check_moe_cache.sh` adds 200 checks over version 3 fixtures with finite,
 expert-dependent weights: resident and streamed logits are bit-identical for
 every expert in both access modes and for the learned top-1 and top-2 routes;
 LRU miss, hit and eviction counts are pinned; a STATIC pinned expert survives a
 sequence that evicts it under LRU; reset invalidates the hot set; a rebind to a
 different sidecar does not reuse a stale block; a corrupt block fails the
-forward and a later good block still runs; and a capacity below one block, a
-streamed version 2 sidecar and a resident source with a policy are refused.
+forward and a later good block still runs; an 8-expert sidecar fills the
+clamped eight-slot arena; and a capacity below one block, a streamed version 2
+sidecar and a resident source with a policy are refused.
 
 The same probe pins the silu/exp interpolation edges. Those tables are part of
 the FFN the MoE hook calls, and the clamp index used to read one entry past the
