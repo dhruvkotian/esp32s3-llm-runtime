@@ -21,6 +21,8 @@
 
 extern void moe_test_select(const float *logits, int experts, int k, int *sel,
                             float *gate);
+extern float llm_test_silu(float x);
+extern float llm_test_exp(float x);
 
 static int fails = 0;
 static int checks = 0;
@@ -88,6 +90,22 @@ static void test_select(void)
     float three[3] = { 2.0f, -1.0f, 0.5f };
     moe_test_select(three, 3, 3, sel, gate);
     check(sel[0] == 0 && sel[1] == 2 && sel[2] == 1, "select three experts");
+}
+
+static void test_activation(void)
+{
+    // The interpolation clamps t to LUT_N and reads i + 1. These calls sit on
+    // both clamps, so an undersized table is a global-buffer-overflow under
+    // ASan rather than a silent read.
+    check(llm_test_silu(16.0f) == 16.0f, "silu at the upper clamp");
+    check(llm_test_silu(1e30f) == 1e30f, "silu far above the table");
+    check(llm_test_silu(-1e30f) > -1e-3f && llm_test_silu(-1e30f) <= 0.0f,
+          "silu far below the table is finite and near zero");
+    check(llm_test_silu(15.999f) > 15.0f, "silu just below the clamp");
+    check(closef(llm_test_exp(0.0f), 1.0f, 1e-6f), "exp at zero");
+    check(llm_test_exp(-16.0f) > 0.0f, "exp at the table end");
+    check(llm_test_exp(-1e30f) >= 0.0f && llm_test_exp(-1e30f) < 1e-6f,
+          "exp far below the table is finite and near zero");
 }
 
 static void reset_arm(rt_core_t *c, int k)
@@ -282,6 +300,7 @@ int main(int argc, char **argv)
     }
 
     test_select();
+    test_activation();
     test_runtime(argv[1], argv[2], experts, layers, mask);
 
     printf("moe checks=%d fails=%d\n", checks, fails);

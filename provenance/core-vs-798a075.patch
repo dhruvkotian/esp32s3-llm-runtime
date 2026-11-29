@@ -72,7 +72,21 @@
      }
      return p;
  }
-@@ -123,9 +120,13 @@
+@@ -50,8 +47,11 @@
+ #define SILU_STEP 32.0f      // 1024 entries over [-16, 16]
+ #define EXP_STEP  64.0f      // 1024 entries over [-16, 0]
+ 
+-static float s_silu[LUT_N + 1];
+-static float s_exp[LUT_N + 1];
++// Two extra entries: t can clamp to exactly LUT_N, and the interpolation reads
++// i + 1. Static storage zero-fills the sentinel, and f is 0 at i == LUT_N, so
++// the result is unchanged while the read stays in bounds.
++static float s_silu[LUT_N + 2];
++static float s_exp[LUT_N + 2];
+ 
+ static void build_luts(void)
+ {
+@@ -123,9 +123,13 @@
  // Same 16-lane MAC loop as dot_s8.S, but inlined so the compiler keeps the
  // ACCX clear outside the row loop. Calling the out-of-line kernel once per row
  // cost ~25 cycles per row, which is more than the dot itself at dim 64.
@@ -87,7 +101,7 @@
      int32_t acc;
      int32_t cnt = n >> 4;
      __asm__ volatile(
-@@ -143,6 +144,54 @@
+@@ -143,6 +147,54 @@
          :
          : "a14", "memory");
      return acc;
@@ -142,7 +156,7 @@
  }
  
  static bool take(size_t *off, size_t n, size_t size, size_t *out)
-@@ -312,10 +361,10 @@
+@@ -312,13 +364,29 @@
  {
      static bool luts_ready;
      if (!luts_ready) {
@@ -155,7 +169,26 @@
      }
  }
  
-@@ -377,12 +426,12 @@
++#ifdef RT_TEST_FAULTS
++// Test-only: exercise the interpolation edges (x >= 16 and x <= -16) so the
++// host ASan run proves the sentinel entry is in bounds.
++float llm_test_silu(float x)
++{
++    luts_init_once();
++    return silu_fast(x);
++}
++
++float llm_test_exp(float x)
++{
++    luts_init_once();
++    return exp_fast(x);
++}
++#endif
++
+ // Allocate the per-token scratch, the K/V caches and the rotary table. Split
+ // out of llm_parse so the .m8 loader can reuse it: the loader knows the
+ // dimensions from the blob header and does not have a legacy fp32 buffer.
+@@ -377,12 +445,12 @@
      if (!m->x || !m->xb || !m->xb2 || !m->qbuf || !m->hb || !m->hb2 ||
          !m->att || !m->logits || !m->key_cache || !m->value_cache ||
          (m->hot > 0 && (!m->khot || !m->vhot))) {
@@ -170,7 +203,7 @@
          return -4;
      }
  #endif
-@@ -397,7 +446,7 @@
+@@ -397,7 +465,7 @@
          || !m->vbuf0 || !m->vbuf1
  #endif
          ) {
@@ -179,7 +212,7 @@
          return -4;
      }
  #endif
-@@ -407,7 +456,7 @@
+@@ -407,7 +475,7 @@
      }
      m->qx = al(m->stride_max, true, true);
      if (!m->qx) {
@@ -188,7 +221,7 @@
          return -4;
      }
  
-@@ -420,11 +469,11 @@
+@@ -420,11 +488,11 @@
      m->rope_cos = al(rope_n * sizeof(float), false, false);
      m->rope_sin = al(rope_n * sizeof(float), false, false);
      if (!m->rope_cos || !m->rope_sin) {
@@ -202,7 +235,7 @@
          for (int pos = 0; pos < m->ctx; pos++) {
              for (int j = 0; j < m->rope_stride; j++) {
                  int i = j * 2;
-@@ -435,8 +484,8 @@
+@@ -435,8 +503,8 @@
                  m->rope_sin[(size_t)pos * m->rope_stride + j] = sinf(val);
              }
          }
@@ -213,7 +246,7 @@
      }
      return 0;
  }
-@@ -447,7 +496,7 @@
+@@ -447,7 +515,7 @@
      // The worker blocks on a notification between layers, so deleting it here
      // is safe as long as no forward pass is in flight.
      if (m->attn_task) {
@@ -222,7 +255,7 @@
          m->attn_task = NULL;
      }
  #endif
-@@ -510,19 +559,71 @@
+@@ -510,19 +578,71 @@
      memset(m, 0, sizeof(*m));
  }
  
@@ -299,7 +332,7 @@
          return -2;
      }
      m->dim = dim;
-@@ -590,7 +691,7 @@
+@@ -590,7 +710,7 @@
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (off != size) {
@@ -308,7 +341,7 @@
      }
      return 0;
  }
-@@ -654,6 +755,7 @@
+@@ -654,6 +774,7 @@
  
  int llm_int8_alloc(llm_t *m, bool prefer_internal)
  {
@@ -316,7 +349,7 @@
      qspec_t specs[8];
      build_qspecs(m, specs);
  
-@@ -670,7 +772,7 @@
+@@ -670,7 +791,7 @@
      }
  
      uint8_t *slab = prefer_internal ? al(total, true, true) : NULL;
@@ -325,7 +358,7 @@
          free(slab);
          slab = NULL;
      }
-@@ -680,10 +782,10 @@
+@@ -680,10 +801,10 @@
          // heap spans several regions). Allocate biggest-first so the small
          // matrices can use the smaller regions instead of one 55 KB matrix
          // being pushed into PSRAM.
@@ -338,7 +371,7 @@
      }
      m->int8_slab = slab;
  
-@@ -717,7 +819,7 @@
+@@ -717,7 +838,7 @@
                               // the worker alive; otherwise the whole 260,608 B
                               // fits internal and the worker cannot start.
                               prefer_internal && i != 0)) {
@@ -347,7 +380,7 @@
              return -1;
          }
      }
-@@ -729,7 +831,7 @@
+@@ -729,7 +850,7 @@
          } else if (!specs[i].q->scale) {
              specs[i].q->scale = al(n, prefer_internal, false);
              if (!specs[i].q->scale) {
@@ -356,7 +389,7 @@
                  return -1;
              }
          }
-@@ -744,13 +846,13 @@
+@@ -744,13 +865,13 @@
                              &m->wo, &m->w1, &m->w2, &m->w3 };
      for (int i = 0; i < 8; i++) {
          size_t n = (size_t)all[i]->rows * all[i]->stride;
@@ -372,7 +405,7 @@
               (unsigned)in_sram, (unsigned)in_psram, m->int8_slab ? "yes" : "no");
  }
  
-@@ -760,7 +862,7 @@
+@@ -760,7 +881,7 @@
      build_qspecs(m, specs);
      for (int i = 0; i < 8; i++) {
          if (!specs[i].q->q || !specs[i].q->scale) {
@@ -381,7 +414,7 @@
              return -1;
          }
          qmat_fill(specs[i].q, specs[i].src);
-@@ -794,12 +896,12 @@
+@@ -794,12 +915,12 @@
  {
      size_t w = llm_int8_bytes(m);
      size_t kv = 2 * (size_t)m->n_layers * m->ctx * m->kv_dim * sizeof(float);
@@ -396,7 +429,7 @@
               (unsigned)kv8, (unsigned)kvs, (unsigned)(kv8 + kvs));
  #endif
  }
-@@ -885,7 +987,7 @@
+@@ -885,7 +1006,7 @@
      async_memcpy_config_t cfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
      cfg.backlog = 4;
      if (esp_async_memcpy_install(&cfg, (async_memcpy_handle_t *)&m->dma) != ESP_OK) {
@@ -405,7 +438,7 @@
          m->dma = NULL;
          return -1;
      }
-@@ -961,17 +1063,22 @@
+@@ -961,17 +1082,22 @@
                         uint64_t *aprof)
  {
      const int kv = m->kv_dim, hs = m->head_size;
@@ -430,7 +463,7 @@
          float *qh = m->qbuf + h * hs;
          const int g = h / m->kv_mul;
          const size_t hoff = (size_t)(l * m->n_kv_heads + g) * m->hot * hs;
-@@ -990,7 +1097,7 @@
+@@ -990,7 +1116,7 @@
          const float qs = m->qscale[h];
  #endif
  #if KV_INT8
@@ -439,7 +472,7 @@
              // Hot window in fp32.
              for (int t = 0; t < tsplit; t++) {
                  att[t] = dot_f32_head(qh, khotb + (size_t)t * hs, hs) * att_scale;
-@@ -1027,14 +1134,14 @@
+@@ -1027,14 +1153,14 @@
  #endif
          // Fold the V scale only on the int8 path; the fp32 path wants plain
          // normalised scores for the whole window.
@@ -456,7 +489,7 @@
  #if !KV_INT8
          (void)vmax;
  #endif
-@@ -1052,7 +1159,7 @@
+@@ -1052,7 +1178,7 @@
          }
          ACYC(1);
  #if KV_INT8
@@ -465,7 +498,7 @@
              // Fold the V scale into the softmax weight, quantise the weights
              // per head, then accumulate each output element with one SIMD dot
              // over positions. The V rows are contiguous in t because the
-@@ -1098,19 +1205,16 @@
+@@ -1098,19 +1224,16 @@
  }
  
  #if DUAL_CORE
@@ -487,7 +520,7 @@
      }
  }
  
-@@ -1121,18 +1225,29 @@
+@@ -1121,18 +1244,29 @@
      if (m->dc_ready) {
          return 0;
      }
@@ -526,7 +559,7 @@
      return 0;
  }
  #endif
-@@ -1140,29 +1255,37 @@
+@@ -1140,29 +1274,37 @@
  void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
  {
      const int dim = m->dim, hid = m->hidden_dim;
@@ -570,7 +603,7 @@
      if (q8 && !m->int8_ready) {
          return -2;
      }
-@@ -1178,9 +1301,9 @@
+@@ -1178,9 +1320,9 @@
      }
  
      // Section timing: only accumulated on the int8 path.
@@ -582,7 +615,7 @@
                    m->prof[idx] += (uint64_t)(now_ - pt); pt = now_; } \
      } while (0)
  
-@@ -1191,7 +1314,7 @@
+@@ -1191,7 +1333,7 @@
          float *k;
          float *v;
  #if KV_INT8
@@ -591,7 +624,7 @@
              k = m->ktmp;
              v = m->vtmp;
          } else {
-@@ -1255,7 +1378,7 @@
+@@ -1255,7 +1397,7 @@
              }
          }
  #if KV_INT8
@@ -600,7 +633,7 @@
              // Quantise the freshly written K/V for this position. One scale
              // per head per position keeps the error local to 8 values, and the
              // hot window above still holds the exact fp32 copy for t < tsplit.
-@@ -1286,7 +1409,7 @@
+@@ -1286,7 +1428,7 @@
          PROF(1);
  
  #if KV_INT8
@@ -609,7 +642,7 @@
              // One quantisation of the query per position. The integer dot
              // below consumes this instead of dequantising K to fp32. Below
              // `hot` every position is served from the fp32 mirror, so skip it.
-@@ -1301,9 +1424,9 @@
+@@ -1301,9 +1443,9 @@
              m->attn_l = l;
              m->attn_pos = pos;
              m->attn_q8 = q8;
@@ -621,7 +654,7 @@
          } else {
              attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
          }
-@@ -1323,8 +1446,11 @@
+@@ -1323,8 +1465,11 @@
          PROF(3);
  
          rmsnorm(m->xb, m->x, m->f_rms_ffn + (size_t)l * dim, dim, q8);
@@ -634,7 +667,7 @@
                  // MoE callback: routing, expert access and (for top-2) the
                  // selected-logit weighted combination. It writes the FFN
                  // contribution to xb2; the residual add stays here.
-@@ -1344,7 +1470,7 @@
+@@ -1344,7 +1489,7 @@
              PROF(5);
              mm_f(m->xb2, m->hb, m->f_w2 + (size_t)l * hid * dim, dim, hid);
          }
@@ -643,7 +676,7 @@
          for (int i = 0; i < dim; i++) {
              m->x[i] += m->xb2[i];
          }
-@@ -1353,9 +1479,9 @@
+@@ -1353,9 +1498,9 @@
              // The residual add used to sit inside that window, so charge it
              // here to keep prof[6]'s published "w2 + residual" meaning. Then
              // reset the section timer so PROF(7) is only norm + logits.
@@ -2397,7 +2430,7 @@
  #pragma once
  
  #include <stdbool.h>
-@@ -46,14 +47,21 @@
+@@ -46,16 +47,24 @@
  //   112  u32 w2_s_off; 116 w2_s_bytes
  //   120  u32 w3_q_off; 124 w3_q_bytes
  //   128  u32 w3_s_off; 132 w3_s_bytes
@@ -2418,9 +2451,13 @@
  #define MOE_HEADER_BYTES 4096
 +#define MOE_OFF_LAYER_MASK 256
  #define MOE_MAX_EXPERTS  4
- #define MOE_MAX_LAYERS   16
+-#define MOE_MAX_LAYERS   16
++// Matches the envelope's 32-layer maximum and the width of llm_t.moe_layer_mask.
++#define MOE_MAX_LAYERS   32
  #define MOE_MAX_BYTES    (4 * 1024 * 1024)
-@@ -98,7 +106,9 @@
+ 
+ // How the selected expert's weights reach the matrix kernels.
+@@ -98,7 +107,9 @@
      char path[64];
      char name[32];
      char build[32];
@@ -2430,7 +2467,7 @@
      uint32_t model_sanity_crc;
      uint32_t router_off, router_bytes;
      uint32_t expert_off, expert_bytes;
-@@ -118,25 +128,42 @@
+@@ -118,25 +129,42 @@
      uint32_t repeats;           // consecutive route calls that kept the expert
      uint32_t direct_calls;      // mode B: pointer retargets to an expert block
      uint64_t direct_bytes;      // mode B: expert FFN weight bytes addressed
@@ -2479,7 +2516,7 @@
  } moe_stats_t;
  
  // One record per layer per forward token. Written during the timed pass and
-@@ -157,6 +184,11 @@
+@@ -157,6 +185,11 @@
      uint8_t retargets;          // 0/1/2 (mode B)
      uint8_t top_k;
      uint8_t access;             // 1 = A, 2 = B
@@ -2491,7 +2528,7 @@
      uint32_t bytes_copied;
      uint32_t psram_bytes;
      uint32_t copy_us;
-@@ -192,13 +224,22 @@
+@@ -192,13 +225,22 @@
  
  // Runtime experiment controls. The compile-time MOE_ACCESS_MODE remains the
  // published default; these only change the current bound context, so one image

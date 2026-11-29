@@ -26,7 +26,7 @@ little-endian. Offsets in the header are relative to the payload, except
 | 24 | u8[32] | payload_sha256 | SHA-256 of the payload |
 | 56 | u16 | dim | model embedding width |
 | 58 | u16 | hidden | model FFN width |
-| 60 | u16 | layers | model layer count, at most 16 |
+| 60 | u16 | layers | model layer count, at most 32 |
 | 62 | u16 | experts | expert count, 1 to 4 |
 | 64 | u8 | row_align | 16 |
 | 65 | u8[3] | reserved | zero |
@@ -116,6 +116,9 @@ backbone model. A mask of 0 is a valid control: no layer uses MoE, and the
 model behaves exactly like the dense model. Bits at or above `layers` are
 invalid and the sidecar is rejected with `MOE_ERR_SHAPE`.
 
+The mask is a `uint32`, so 32 layers is the format maximum. That matches the
+runtime envelope; a sidecar with more layers is rejected with `MOE_ERR_SHAPE`.
+
 The runtime can override the mask after binding:
 
 ```c
@@ -191,6 +194,18 @@ cache, so nothing is chosen or evicted by a heuristic. The counters measure
 that baseline. Choosing between resident experts, prefetching and a larger
 staging pool is the v0.4.0 memory work, and it will be judged against these
 numbers.
+
+## Evidence
+
+`host/check_moe.sh` builds four synthetic fixtures and runs 325 checks under
+ASan/UBSan: deterministic selection for `k = 1..4`, equal-score ties, gate
+sums, a partial mask, both access modes, a mask-0 dense control compared
+bit-for-bit with the same model loaded without a sidecar, a version 1 sidecar,
+and a 32-layer version 2 sidecar at the envelope maximum.
+
+The same probe pins the silu/exp interpolation edges. Those tables are part of
+the FFN the MoE hook calls, and the clamp index used to read one entry past the
+end.
 
 ## What is deliberately not in the sidecar
 

@@ -110,6 +110,10 @@ envelope. Specialised kernels remain, behind explicit shape guards.
       INT8 KV `head_size == 8` guard landed in v0.2.0, and the full envelope is
       enforced as of this release. `synthetic48-q8` exercises a different
       geometry end to end.
+- [x] Dimensions, heads, layers, strides, lookup tables, vector tile sizes and
+      stack assumptions are audited. `docs/ENVELOPE.md` records each guard. The
+      audit found and fixed a one-entry overflow read in the silu/exp
+      interpolation and raised the MOE1 layer cap to the envelope's 32.
 - [x] Dense and MoE models run through the same public API. A sidecar version 2
       layer mask of 0 is checked for bit-exact dense equivalence.
 - [x] MoE can be enabled per layer, not only for the whole model. The sidecar

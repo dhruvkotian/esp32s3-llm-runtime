@@ -21,7 +21,7 @@ The bounds live in `src/core/llm.h` (`LLM_ENV_*`), are re-exported by
 |---|---|---|
 | `dim` | 8 to 4096, even | RoPE pairs adjacent dimensions, so the table has `dim / 2` entries. The lower bound keeps the smallest synthetic fixture valid. |
 | `hidden` | 16 to 16384 | The FFN scratch is `hidden` floats. Rows are padded to a 16-byte stride, so `hidden` itself need not be a multiple of 16. |
-| `layers` | 1 to 32 | Dense layers are allocated per model. The MOE1 sidecar has its own tighter cap of 16. |
+| `layers` | 1 to 32 | Dense layers are allocated per model. The MOE1 sidecar uses the same 32-layer cap because its mask is a `uint32`. |
 | `heads` | 1 to 64 | Attention is split across two cores by head; 64 covers the validated models with room to spare. |
 | `kv_heads` | 1 to 64 | Must divide `heads`; the ratio is the query grouping factor. |
 | `heads % kv_heads` | 0 | `kv_mul = heads / kv_heads` indexes the shared K/V head. |
@@ -38,11 +38,30 @@ container:
 |---|---|---|
 | `DMA_PREFETCH=1` | `ctx % 64 == 0` | The V cache is stored in 64-position tiles. |
 | `KV_INT8=1` | `head_size == 8` for the INT8 K/V path | The query packing writes two 8-byte groups per head. Other head sizes keep INT8 weights and use the fp32 K/V cache. |
-| `MOE_ACCESS_MODE` | sidecar `layers <= 16`, `experts <= 4` | `moe_stats_t` and the trace buffer are fixed-size. |
+| `MOE_ACCESS_MODE` | sidecar `layers <= 32`, `experts <= 4` | `moe_stats_t` and the trace buffer are fixed-size, and the layer mask is a `uint32`. |
 
 `KV_INT8` is the default. The head-size guard is a runtime branch, not a load
 failure: `synthetic48-q8` has `head_size = 12` and runs on the fp32 K/V
 fallback, which is correct and slower.
+
+## Kernel shape guards
+
+The specialised kernels stay, and each one states the shape it needs. The
+envelope is what makes those guards sufficient.
+
+| Kernel or table | Assumption | Guard |
+|---|---|---|
+| int8 matmul (`dot_s8_i`, `llm_mm_s8_64`) | 16-byte aligned rows, `stride` a multiple of 16 | Every row stride is `(cols + 15) & ~15`; `quant_vec()` zero-fills `cols..stride`, so the vector tail is real data, not a read past the activation. |
+| 64-column tile | `stride == 64` means the activation is exactly four vector registers | The fast path is selected by the stride, not by `dim`, so a padded 49..64 column matrix takes it safely. |
+| INT8 K/V cache | `head_size == 8`, because two 8-wide heads share a 16-byte record | `kv8 = q8 && head_size == 8` in `forward_impl()`; other head sizes use fp32 K/V. |
+| RoPE table | `dim` is even | Envelope rule; `rope_stride = dim / 2`. |
+| silu/exp interpolation | index `i + 1` must exist when `t` clamps to `LUT_N` | The tables have `LUT_N + 2` entries; the extra static entry is zero and is multiplied by `f == 0`. |
+| Inspect path | 8 KiB Arduino loop stack | Header parsing is heap-backed and `rt_model_find()` uses constant stack. |
+
+The LUT sentinel is the one audit finding that changed code: the tables were
+`LUT_N + 1` entries, so `silu(16.0f)` and `exp(-16.0f)` read one float past
+the end. The arithmetic at the clamp is unchanged. `host/check_moe.sh` pins
+both edges under ASan.
 
 ## Asking before loading
 

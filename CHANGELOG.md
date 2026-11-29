@@ -34,9 +34,10 @@ All notable changes to this project are documented here. The format follows
   occupancy and peak occupancy, plus mode-independent fetch count, bytes and
   time. `LlmRuntime::MoeStats` exposes them, and `moe_trace_rec_t` carries the
   full selection in `ek`/`gk`.
-- `host/check_moe.sh` and `make check-moe`: 194 checks under ASan/UBSan across
+- `host/check_moe.sh` and `make check-moe`: 325 checks under ASan/UBSan across
   a version 2 sidecar with every layer enabled, a version 2 sidecar with mask
-  0 (bit-exact dense equivalence), and a version 1 sidecar.
+  0 (bit-exact dense equivalence), a version 1 sidecar, and a 32-layer version
+  2 sidecar at the envelope maximum.
 
 ### Changed
 
@@ -49,6 +50,16 @@ All notable changes to this project are documented here. The format follows
   measured.
 - `host/make_test_model.py` can emit version 2 sidecars with a chosen expert
   count and layer mask.
+
+### Fixed
+
+- The silu and exp interpolation tables had `LUT_N + 1` entries while the
+  clamped index can be `LUT_N` and the interpolation reads `i + 1`, so
+  `silu(16.0f)` and `exp(-16.0f)` read one float past the end. The tables now
+  have a zero sentinel and the clamp arithmetic is unchanged. The host probe
+  exercises both edges under ASan.
+- The MOE1 layer maximum is 32, not 16, so a sidecar can cover any layer count
+  the envelope accepts. The limit was a fixed array size, not a format rule.
 
 - `rt_core_load()` returns `RT_ERR_UNSUPPORTED` for a valid container whose
   shape is outside the envelope, before the live model is touched.

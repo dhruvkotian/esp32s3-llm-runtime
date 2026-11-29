@@ -47,8 +47,11 @@ static void *al(size_t n, bool internal, bool align16)
 #define SILU_STEP 32.0f      // 1024 entries over [-16, 16]
 #define EXP_STEP  64.0f      // 1024 entries over [-16, 0]
 
-static float s_silu[LUT_N + 1];
-static float s_exp[LUT_N + 1];
+// Two extra entries: t can clamp to exactly LUT_N, and the interpolation reads
+// i + 1. Static storage zero-fills the sentinel, and f is 0 at i == LUT_N, so
+// the result is unchanged while the read stays in bounds.
+static float s_silu[LUT_N + 2];
+static float s_exp[LUT_N + 2];
 
 static void build_luts(void)
 {
@@ -367,6 +370,22 @@ static void luts_init_once(void)
         RT_LOGI(TAG, "exp/silu tables built in %d us", (int)(rt_now_us() - t0));
     }
 }
+
+#ifdef RT_TEST_FAULTS
+// Test-only: exercise the interpolation edges (x >= 16 and x <= -16) so the
+// host ASan run proves the sentinel entry is in bounds.
+float llm_test_silu(float x)
+{
+    luts_init_once();
+    return silu_fast(x);
+}
+
+float llm_test_exp(float x)
+{
+    luts_init_once();
+    return exp_fast(x);
+}
+#endif
 
 // Allocate the per-token scratch, the K/V caches and the rotary table. Split
 // out of llm_parse so the .m8 loader can reuse it: the loader knows the

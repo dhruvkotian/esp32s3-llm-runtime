@@ -107,11 +107,12 @@ Memory-safety fix found on the board:
   inside the 8 KiB Arduino loop stack. The first on-device `findModel()` call
   overflowed it and triggered a stack canary panic.
 
-MoE generalisation (v0.3.0), `moe.c` and `moe.h` only:
+MoE generalisation (v0.3.0), `llm.c`, `llm.h`, `moe.c` and `moe.h`:
 
 - Sidecar version 2 adds a `layer_mask` at header offset 256. Version 1 is
   unchanged and still means every layer. Bits at or above the layer count are
-  rejected with `MOE_ERR_SHAPE`.
+  rejected with `MOE_ERR_SHAPE`, and the layer cap is now 32 to match the
+  envelope and the `uint32` mask.
 - `llm.h` gains `moe_layer_mask`; `llm.c` tests bit `l` before calling the MoE
   hook, so a disabled layer runs the dense int8 FFN and records no MoE
   statistics. With no sidecar bound the mask is 0, so the published path is
@@ -123,6 +124,15 @@ MoE generalisation (v0.3.0), `moe.c` and `moe.h` only:
 - `moe.c` counts requests, hits, misses, evictions and occupancy, and derives
   hit rate and mode-independent fetch totals. These are counters around the
   existing one-slot-per-layer access; no arithmetic changed.
+
+Lookup-table fix, `llm.c`:
+
+- The silu/exp interpolation tables are `LUT_N + 2` entries. The clamped index
+  can equal `LUT_N` and the interpolation reads `i + 1`, so the previous
+  `LUT_N + 1` tables read one float past the end for `silu(x >= 16)` and
+  `exp(x <= -16)`. The extra entry is static zero and is multiplied by
+  `f == 0`, so the returned value is unchanged. `host/check_moe.sh` pins both
+  edges under ASan.
 
 Unchanged: `dot_s8.S`, `model_lib.h`, `tokenizer.h`, and every arithmetic
 expression on the 8-wide path.
