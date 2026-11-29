@@ -28,12 +28,12 @@ exercises the Layer 2 API, including failure paths.
 | `runtime_fix1.log` | 2,536 | `9cc33ac3916e66e3` | `dot_s8_i` guard fixed | 123.06 |
 | `runtime_phase1f.log` | 2,477 | `0a10e23deaabd5c7` | final, diagnostic removed | 123.01 |
 | `runtime_phase1f_2.log` | 2,478 | `03874bbd77b80350` | repeat of `phase1f` | 123.02 |
-| `runtime_phase2a_affinity.log` | 2,982 | `8e65a7aab5c72e62` | first affinity sweep; `t2A` left topK=2 | — |
+| `runtime_phase2a_affinity.log` | 2,982 | `8e65a7aab5c72e62` | first affinity sweep; `t2A` left topK=2 | n/a |
 | `runtime_phase2a_affinity_2.log` | 2,985 | `0c09c3466c2c0af8` | sweep forces topK=1, rate from `stats` | 194.64 |
 | `runtime_phase2a_affinity_3.log` | 2,985 | `0db56cf1056b6d23` | repeat of `_2` | 194.59 |
 | `runtime_phase2a_affinity_4.log` | 2,902 | `78ffb9547540648c` | + `cpu_mhz`, idempotent worker set | 194.90 |
 | `runtime_phase2a_affinity_5.log` | 2,968 | `2df7a36192834aaa` | per-arm rates, definitive sweep | 194.94 |
-| `runtime_phase2c_lifecycle.log` | 5,705 | `f4893d128a9cb6c9` | Layer 2 lifecycle, 38 checks | — |
+| `runtime_phase2c_lifecycle.log` | 5,705 | `f4893d128a9cb6c9` | Layer 2 lifecycle, 38 checks | n/a |
 
 Notes:
 

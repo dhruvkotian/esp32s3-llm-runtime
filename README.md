@@ -4,7 +4,7 @@ A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
-Status: **v0.1.0 — Layer 1/2 runtime with the platform boundary, hardware
+Status: **v0.1.0: Layer 1/2 runtime with the platform boundary, hardware
 regression passing, and a host port of the same core.** The library compiles
 with Arduino CLI 1.5.1 and ESP32 core 3.3.12, and the example reproduces the
 frozen ESP-IDF ids for top-1 and top-2 on the board and on x86-64 Linux. This
@@ -191,8 +191,8 @@ All three reproduce the frozen ids. Results from the Phase 1 capture:
 |---|---|
 | SD mount | 48,964 µs, `SK32G`, 40 MHz, 30,436 MB |
 | `loadModel` | 244,186 µs; dim 64, hidden 172, layers 5, heads 8, kv 4, vocab 512, ctx 512 |
-| top-1 ids | `378,432,383,286,…` — `t1A_vs_frozen=MATCH` |
-| top-2 ids | `432,383,261,378,…` — `t2A_vs_frozen=MATCH` |
+| top-1 ids | `378,432,383,286,…`: `t1A_vs_frozen=MATCH` |
+| top-2 ids | `432,383,261,378,…`: `t2A_vs_frozen=MATCH` |
 | top-2 timing | TTFT 38,652 µs, generation 204,651 µs, 117.27 tok/s |
 | after `end()` | PSRAM free 8,384,788, internal free 344,244 (no leak) |
 
@@ -231,7 +231,7 @@ higher and is measured separately in the next section.
 |---|---|---:|---:|
 | Phase 1 (`logs/runtime_phase1.log`) | 1 | PIE asm | 117.27 |
 | after the host edits (`logs/runtime_phase1e.log`) | 0 | scalar fallback | 64.77 |
-| same, `DUAL_CORE=0` (`logs/runtime_single.log`) | — | scalar fallback | 63.67 |
+| same, `DUAL_CORE=0` (`logs/runtime_single.log`) | n/a | scalar fallback | 63.67 |
 | old core `a8f5125`, new sketch (worktree, capture not kept) | 1 | PIE asm | 117.38 |
 | **fixed** (`logs/runtime_phase1f.log`) | 0 | PIE asm | **123.01** |
 

@@ -66,7 +66,7 @@ every ESP32-S3 application, and should be re-benchmarked under a real load.
    `DOT_S8_BACKEND=` line from the compile output and the
    `dot_s8 backend:` line from the serial log.
 2. Capture the run to `logs/` and hash it in `logs/README.md`.
-3. Fill every column. If a value was not measured, write "not measured" —
+3. Fill every column. If a value was not measured, write "not measured";
    never copy it from another row.
 4. State whether the rate is top-1 or top-2, and note whether correctness is
    against the frozen ids (`MATCH`) or a different reference.

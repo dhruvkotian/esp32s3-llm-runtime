@@ -1,4 +1,4 @@
-# v0.1.0 — experimental developer release
+# v0.1.0: experimental developer release
 
 ESP32-S3 LLM Runtime is a model-driven int8 transformer runtime packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates

@@ -34,7 +34,7 @@ make check-affinity   # auto | 0 | 1 | same produce identical ids
 `check-backend` also cross-compiles `src/core/llm.c` with
 `xtensa-esp32s3-elf-gcc` when it is installed, which is the same compiler the
 ESP-IDF and Arduino builds use; it asserts `XTENSA_PIE_ASM`. The host has one
-core, so `check-affinity` proves determinism only — placement and throughput
+core, so `check-affinity` proves determinism only; placement and throughput
 are measured on the board.
 
 The model is derived, not committed. `make models` runs the documented packer
