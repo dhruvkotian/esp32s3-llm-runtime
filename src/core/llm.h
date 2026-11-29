@@ -104,6 +104,11 @@ typedef struct llm_t {
     // changes one bit, so a model can mix dense and MoE layers. Layers with
     // the bit clear run the dense int8 FFN from the .m8 model.
     uint32_t moe_layer_mask;
+    // Backbone FFN views, saved by moe_bind() before it points w1..w3 at the
+    // MoE arena. A dense layer inside a bound sidecar uses these, so it reads
+    // the .m8 weights even after an expert has been staged.
+    qmat_t dense_w1, dense_w2, dense_w3;
+    bool dense_saved;
 
     // Per-section timing, accumulated over int8 forward passes only.
     uint64_t prof[8];

@@ -1271,14 +1271,16 @@ static int dc_start(llm_t *m)
 }
 #endif
 
-void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
+static void ffn_int8_with(llm_t *m, int layer, const float *xb, float *out,
+                          const qmat_t *w1, const qmat_t *w2,
+                          const qmat_t *w3)
 {
     const int dim = m->dim, hid = m->hidden_dim;
     int64_t t0 = rt_now_us();
     float xs;
     quant_vec(xb, m->qx, dim, m->stride_max, &xs);
-    mm_q_pre(m, m->hb, &m->w1, layer * hid, hid, xs);
-    mm_q_pre(m, m->hb2, &m->w3, layer * hid, hid, xs);
+    mm_q_pre(m, m->hb, w1, layer * hid, hid, xs);
+    mm_q_pre(m, m->hb2, w3, layer * hid, hid, xs);
     m->prof[4] += (uint64_t)(rt_now_us() - t0);
     t0 = rt_now_us();
     for (int i = 0; i < hid; i++) {
@@ -1286,8 +1288,13 @@ void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
     }
     m->prof[5] += (uint64_t)(rt_now_us() - t0);
     t0 = rt_now_us();
-    mm_q(m, out, m->hb, &m->w2, layer * dim, dim);
+    mm_q(m, out, m->hb, w2, layer * dim, dim);
     m->prof[6] += (uint64_t)(rt_now_us() - t0);
+}
+
+void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
+{
+    ffn_int8_with(m, layer, xb, out, &m->w1, &m->w2, &m->w3);
 }
 
 static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
@@ -1470,10 +1477,15 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
         const bool moe_here = m->moe_ffn && ((m->moe_layer_mask >> l) & 1u);
         if (q8) {
             if (moe_here) {
-                // MoE callback: routing, expert access and (for top-2) the
+                // MoE callback: routing, expert access and (for top-k) the
                 // selected-logit weighted combination. It writes the FFN
                 // contribution to xb2; the residual add stays here.
                 m->moe_ffn(m, l, m->xb, m->xb2);
+            } else if (m->dense_saved) {
+                // A sidecar is bound, so w1..w3 point at the MoE arena. A
+                // disabled layer must still read the backbone weights.
+                ffn_int8_with(m, l, m->xb, m->xb2, &m->dense_w1,
+                              &m->dense_w2, &m->dense_w3);
             } else {
                 llm_ffn_int8(m, l, m->xb, m->xb2);
             }

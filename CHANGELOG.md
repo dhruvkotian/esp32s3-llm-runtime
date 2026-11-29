@@ -60,6 +60,13 @@ All notable changes to this project are documented here. The format follows
   exercises both edges under ASan.
 - The MOE1 layer maximum is 32, not 16, so a sidecar can cover any layer count
   the envelope accepts. The limit was a fixed array size, not a format rule.
+- A layer disabled after it routed now reads the `.m8` FFN again. Mode A stages
+  experts over the backbone arena, so the v0.2.0 build left that layer holding
+  expert weights. The bind now keeps a PSRAM copy of the backbone FFN and
+  restores a layer's rows when it is turned off, which keeps the hot arena in
+  internal SRAM. A device run of the mask-0 control found it; the host probe
+  now stages experts first and then compares the dense logits with the pre-bind
+  reference.
 
 - `rt_core_load()` returns `RT_ERR_UNSUPPORTED` for a valid container whose
   shape is outside the envelope, before the live model is touched.

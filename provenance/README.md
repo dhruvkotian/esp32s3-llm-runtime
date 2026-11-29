@@ -113,10 +113,16 @@ MoE generalisation (v0.3.0), `llm.c`, `llm.h`, `moe.c` and `moe.h`:
   unchanged and still means every layer. Bits at or above the layer count are
   rejected with `MOE_ERR_SHAPE`, and the layer cap is now 32 to match the
   envelope and the `uint32` mask.
-- `llm.h` gains `moe_layer_mask`; `llm.c` tests bit `l` before calling the MoE
-  hook, so a disabled layer runs the dense int8 FFN and records no MoE
-  statistics. With no sidecar bound the mask is 0, so the published path is
-  unchanged.
+- `llm.h` gains `moe_layer_mask`, `dense_w1..w3` and `dense_saved`; `llm.c`
+  tests bit `l` before calling the MoE hook, so a disabled layer runs the dense
+  int8 FFN and records no MoE statistics. With no sidecar bound the mask is 0,
+  so the published path is unchanged.
+- `moe.c` keeps a PSRAM copy of the backbone FFN taken at bind, and restores a
+  layer's rows when it is disabled. Mode A stages experts over the backbone
+  arena, so without the restore a layer disabled after a transfer read expert
+  weights. The backup keeps the hot arena in internal SRAM; a separate PSRAM
+  arena cost about half the top-1 throughput. The backbone views are also
+  restored on unbind, so a later bind starts from the `.m8` weights.
 - `moe.c` replaces the top-2 special case with a deterministic insertion
   selection for any `k` from 1 to the expert count: descending score, then
   ascending expert id. The gate stays a softmax over the selected logits, so

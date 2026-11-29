@@ -63,10 +63,16 @@ typedef struct {
     int cur[MOE_MAX_LAYERS];        // mode A: expert currently in the arena
     int prev_expert;                // last expert selected across calls, -1
     int ptr_expert;                 // mode B: expert the live pointers target
-    // Mode B redirects the three arena qmat_t objects; these save the real
-    // arena so moe_unbind() can put them back before the sidecar is freed.
+    // Mode B redirects the three arena qmat_t objects; these save the MoE
+    // arena so mode A can restore it after a retarget and moe_unbind() can
+    // release it.
     int8_t *arena_q[3];
     float *arena_s[3];
+    // Backbone FFN backup (PSRAM). Mode A stages experts into the backbone
+    // arena, so a layer disabled after a transfer restores its rows from here.
+    void *dense_blob;
+    int8_t *dense_q[3];
+    float *dense_s[3];
     int64_t t_ffn0;                 // start of the current layer's FFN
     // Runtime experiment arms (one image, any configuration).
     int top_k;                      // 1..experts, selected-logit softmax
@@ -446,6 +452,39 @@ static void note_occupancy(moe_ctx_t *c)
 // Make expert `e` the one the FFN kernels will read for `layer`. Returns true
 // when no transfer was needed (Mode A: the arena already holds it; Mode B: the
 // live pointers already target it). *copy_us receives the transfer time.
+// Put one layer's backbone FFN rows back into the arena. Mode A copies an
+// expert over exactly this layer's rows, so a layer that routed and is then
+// disabled has to read the .m8 weights again. Cheap, and only on an API call.
+static void dense_restore_layer(llm_t *m, moe_ctx_t *c, int layer)
+{
+    if (!c->dense_blob || layer < 0 || layer >= c->st.layers) {
+        return;
+    }
+    const int hid = c->st.hidden, dim = c->st.dim;
+    const size_t s1 = (size_t)m->w1.stride;
+    const size_t s2 = (size_t)m->w2.stride;
+    const size_t r1 = (size_t)layer * hid;
+    const size_t r2 = (size_t)layer * dim;
+    memcpy(c->arena_q[0] + r1 * s1, c->dense_q[0] + r1 * s1,
+           (size_t)hid * s1);
+    memcpy(c->arena_q[2] + r1 * s1, c->dense_q[2] + r1 * s1,
+           (size_t)hid * s1);
+    memcpy(c->arena_q[1] + r2 * s2, c->dense_q[1] + r2 * s2,
+           (size_t)dim * s2);
+    memcpy(c->arena_s[0] + r1, c->dense_s[0] + r1, (size_t)hid * 4);
+    memcpy(c->arena_s[2] + r1, c->dense_s[2] + r1, (size_t)hid * 4);
+    memcpy(c->arena_s[1] + r2, c->dense_s[1] + r2, (size_t)dim * 4);
+    c->cur[layer] = -1;
+    note_occupancy(c);
+}
+
+static void dense_restore_all(llm_t *m, moe_ctx_t *c)
+{
+    for (int i = 0; i < c->st.layers; i++) {
+        dense_restore_layer(m, c, i);
+    }
+}
+
 static bool ensure_expert(llm_t *m, moe_ctx_t *c, int layer, int e,
                           uint64_t *copy_us)
 {
@@ -850,6 +889,7 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     if (!c->buf0 || !c->buf1) {
         free(c->buf0);
         free(c->buf1);
+        m->moe_layer_mask = 0;
         moe_stage_free(&c->st);
         free(c);
         return MOE_ERR_NOMEM;
@@ -861,6 +901,43 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     c->trace_n = 0;
     c->cur_prompt = 0;
     c->cur_token = 0;
+    // Backbone FFN backup, taken before the first expert transfer. Mode A
+    // stages experts into the backbone arena, so a layer disabled after a
+    // transfer needs its rows back. PSRAM; one model FFN in size. This keeps
+    // the hot arena in its original internal placement.
+    const size_t q1 = (size_t)layers * hid * stride1;
+    const size_t q2 = (size_t)layers * dim * stride2;
+    const size_t s1b = (size_t)layers * hid * 4;
+    const size_t s2b = (size_t)layers * dim * 4;
+    const size_t btotal = 2 * q1 + q2 + 2 * s1b + s2b;
+    c->dense_blob = rt_alloc_aligned(16, btotal, RT_MEM_SPIRAM | RT_MEM_8BIT);
+    if (!c->dense_blob) {
+        free(c->buf0);
+        free(c->buf1);
+        free(c->trace);
+        m->moe_layer_mask = 0;
+        moe_stage_free(&c->st);
+        free(c);
+        return MOE_ERR_NOMEM;
+    }
+    uint8_t *db = (uint8_t *)c->dense_blob;
+    c->dense_q[0] = (int8_t *)db;
+    c->dense_q[1] = (int8_t *)(db + q1);
+    c->dense_q[2] = (int8_t *)(db + q1 + q2);
+    float *ds = (float *)(db + 2 * q1 + q2);
+    c->dense_s[0] = ds;
+    c->dense_s[1] = (float *)((uint8_t *)ds + s1b);
+    c->dense_s[2] = (float *)((uint8_t *)ds + s1b + s2b);
+    memcpy(c->dense_q[0], m->w1.q, q1);
+    memcpy(c->dense_q[1], m->w2.q, q2);
+    memcpy(c->dense_q[2], m->w3.q, q1);
+    memcpy(c->dense_s[0], m->w1.scale, s1b);
+    memcpy(c->dense_s[1], m->w2.scale, s2b);
+    memcpy(c->dense_s[2], m->w3.scale, s1b);
+    m->dense_w1 = m->w1;
+    m->dense_w2 = m->w2;
+    m->dense_w3 = m->w3;
+    m->dense_saved = true;
     c->arena_q[0] = m->w1.q;
     c->arena_q[1] = m->w2.q;
     c->arena_q[2] = m->w3.q;
@@ -906,14 +983,18 @@ void moe_unbind(llm_t *m)
     if (!c) {
         return;
     }
+    // Mode A may have staged an expert over a layer's backbone rows. Put the
+    // backbone back before the backup is freed, so a later bind starts clean.
+    dense_restore_all(m, c);
     // Mode B leaves the qmat_t pointing into the sidecar, which is freed
-    // below. Restore the real arena first so the model stays usable.
-    m->w1.q = c->arena_q[0];
-    m->w1.scale = c->arena_s[0];
-    m->w2.q = c->arena_q[1];
-    m->w2.scale = c->arena_s[1];
-    m->w3.q = c->arena_q[2];
-    m->w3.scale = c->arena_s[2];
+    // below. Restore the backbone views so the model stays usable.
+    if (m->dense_saved) {
+        m->w1 = m->dense_w1;
+        m->w2 = m->dense_w2;
+        m->w3 = m->dense_w3;
+        m->dense_saved = false;
+    }
+    free(c->dense_blob);
     free(c->buf0);
     free(c->buf1);
     free(c->trace);
@@ -979,6 +1060,9 @@ int moe_set_layer_enabled(llm_t *m, int layer, bool on)
         m->moe_layer_mask |= bit;
     } else {
         m->moe_layer_mask &= ~bit;
+        // The arena may hold an expert for this layer. A dense layer must read
+        // the backbone, so put the .m8 rows back.
+        dense_restore_layer(m, c, layer);
     }
     c->stats.layer_enabled[layer] = on;
     uint32_t n = 0;
@@ -1032,6 +1116,13 @@ void moe_set_access(llm_t *m, int mode)
         m->w3.scale = c->arena_s[2];
         for (int i = 0; i < c->st.layers; i++) {
             c->cur[i] = -1;
+        }
+        // Mode B never wrote the arena, but a disabled layer may have been
+        // clobbered before the switch. Restore those rows now.
+        for (int i = 0; i < c->st.layers; i++) {
+            if (((m->moe_layer_mask >> i) & 1u) == 0) {
+                dense_restore_layer(m, c, i);
+            }
         }
     }
     c->ptr_expert = -1;

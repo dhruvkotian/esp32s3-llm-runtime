@@ -124,7 +124,9 @@ envelope. Specialised kernels remain, behind explicit shape guards.
 - [x] Expert-cache statistics are exposed: hit rate, fetch count, bytes and
       time, evictions and occupancy. The staging policy lands in v0.4.0; the
       counters measure the current one-slot-per-layer baseline.
-- [ ] Frozen ids are recorded per model and checked on the host and the board.
+- [x] Frozen ids are recorded per model and checked on the host and the board.
+      `logs/hw/moe_generalisation_2026-11-29.log` checks top-1 and top-2 on the
+      board; the host run checks the same ids and the second model.
 - [x] At least two synthetic models with different shapes are part of the test
       suite. `synthetic48-q8` landed in v0.2.0.
 

@@ -243,6 +243,26 @@ static void test_runtime(const char *model, const char *moe, int experts,
         check(s.expert_fetch_bytes > 0, what);
     }
 
+    // The backbone weights must survive expert staging. Disable every layer
+    // after the k arms and compare with the reference captured before bind.
+    // This is the case the device found: mode A used to copy experts over the
+    // backbone arena, so a later dense layer read expert weights.
+    for (int l = 0; l < layers; l++) {
+        rt_core_set_layer_enabled(&core, l, false);
+    }
+    rt_core_reset_cache(&core);
+    check(run_forward(&core) == 0, "dense after experts forward");
+    check(dense && memcmp(dense, core.llm.logits,
+                          (size_t)vocab * sizeof(float)) == 0,
+          "dense after experts matches the backbone");
+    moe_get_stats(&core.llm, &s);
+    check(s.enabled_layers == 0, "all layers report dense");
+    for (int l = 0; l < layers; l++) {
+        if ((mask >> l) & 1u) {
+            rt_core_set_layer_enabled(&core, l, true);
+        }
+    }
+
     // Per-layer disable: one fewer route call, and the disabled layer keeps
     // its dense path. Pick an enabled layer so this works for a partial mask.
     int probe_layer = -1;
@@ -279,6 +299,19 @@ static void test_runtime(const char *model, const char *moe, int experts,
     check(s.copies == 0, "mode B does not copy");
     check(s.expert_fetches == s.direct_calls, "mode B fetch counter");
     check(s.peak_occupancy == 1, "mode B single resident slot");
+    for (int l = 0; l < layers; l++) {
+        rt_core_set_layer_enabled(&core, l, false);
+    }
+    rt_core_reset_cache(&core);
+    check(run_forward(&core) == 0, "dense after mode B forward");
+    check(dense && memcmp(dense, core.llm.logits,
+                          (size_t)vocab * sizeof(float)) == 0,
+          "dense after mode B matches the backbone");
+    for (int l = 0; l < layers; l++) {
+        if ((mask >> l) & 1u) {
+            rt_core_set_layer_enabled(&core, l, true);
+        }
+    }
     check(rt_core_set_access(&core, 1) == RT_OK, "restore access mode A");
 
     free(dense);

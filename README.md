@@ -80,6 +80,7 @@ provenance record (`provenance/`), not a dependency.
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |
 | `examples/companion_probe/` | hardware regression: load, top-1, top-2, ids |
+| `examples/moe_generalisation/` | hardware regression: top-k, per-layer mask, MoE stats |
 | `examples/model_switch_test/` | hardware acceptance: discovery, integrity, switching, rollback |
 | `host/` | x86-64 build of the same core with a POSIX platform backend |
 | `host/atomicity_test.c` | failure-injection harness for the load/rollback contract |

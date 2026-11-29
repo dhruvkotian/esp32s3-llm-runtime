@@ -131,10 +131,21 @@ bit before calling the hook, so a disabled layer never routes, never copies an
 expert and never records MoE statistics. `moe_ffn_done()` is gated by the same
 bit, so the per-layer FFN timing stays dense for disabled layers.
 
+Mode A stages an expert into the backbone int8 arena, one layer slice at a time.
+The backbone rows for that layer are therefore overwritten. `moe_bind()` copies
+the whole backbone FFN into a PSRAM backup first, and `moe_set_layer_enabled()`
+restores a layer's rows when it is turned off, so a dense layer reads the `.m8`
+weights even after it has routed. Restoring only touches the disabled layer, so
+the hot arena stays in internal SRAM and the cost is one model FFN in PSRAM.
+Mode B never writes the arena, so its dense layers read the untouched backbone.
+The v0.4.0 memory planner will account for the backup block.
+
 A mask of 0 is the dense control. `host/check_moe.sh` records the logits of the
 model before a sidecar is bound, then binds a mask-0 sidecar and requires the
 logits to be bit-exact, so an all-dense mask cannot silently change the
-backbone.
+backbone. It repeats the check after the k arms have staged experts, and again
+after mode B retargets, because those are the paths that could leave the arena
+holding expert weights.
 
 Version 2 is opt-in. A version 1 sidecar keeps its exact previous meaning, so
 the frozen experimental artifacts still load and route on every layer.
@@ -206,6 +217,15 @@ and a 32-layer version 2 sidecar at the envelope maximum.
 The same probe pins the silu/exp interpolation edges. Those tables are part of
 the FFN the MoE hook calls, and the clamp index used to read one entry past the
 end.
+
+`examples/moe_generalisation` runs the published stories260K pair on the board.
+`logs/hw/moe_generalisation_2026-11-29.log` is the raw capture: `k = 1` and
+`k = 2` match the v0.2.0 frozen ids, `k = 3` and `k = 4` record their ids, a
+single disabled layer and a mask of 0 both run, and the mask-0 sequence matches
+a fresh load of the same model without a sidecar. The two earlier captures are
+kept because they show why the fix looks the way it does: `_pre_fix` is the
+mask-0 mismatch, `_psram_arena` is the separate-arena version at roughly half
+the top-1 throughput.
 
 ## What is deliberately not in the sidecar
 

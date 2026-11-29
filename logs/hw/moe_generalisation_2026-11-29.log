@@ -1,0 +1,48 @@
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+exp/silu tables built in 2562 us
+rotary table 512 x 32 built in 108283 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 262132 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+  version 1, layer_mask 0x0000001f
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+MOE_GEN experts=4
+ARM k=1 generated=24 us=144777 tok_s=210.78 ids=378,432,383,286,261,376,298,315,421,395,317,263,377,267,337,426,338,394,261,370,268,315,418,322
+CHECK k1_vs_frozen=MATCH
+STATS k=1 k=1 experts=4 enabled=5 req=145 hits=71 misses=74 rate=0.490 evict=69 occ=5 peak=5 fetch=74 bytes=2583488 us=44976
+ARM k=2 generated=24 us=247252 tok_s=121.83 ids=432,383,261,378,432,383,261,376,298,315,421,395,317,263,377,267,265,282,295,433,335,311,357,426
+CHECK k2_vs_frozen=MATCH
+STATS ARM k=2 k=2 experts=4 enabled=5 req=435 hits=160 misses=275 rate=0.368 evict=265 occ=5 peak=5 fetch=275 bytes=9600800 us=165251
+ARM k=3 generated=24 us=348020 tok_s=85.40 ids=432,383,286,261,376,298,315,421,395,317,263,377,267,337,335,311,352,414,430,430,285,426,338,394
+STATS ARM k=3 k=3 experts=4 enabled=5 req=870 hits=266 misses=604 rate=0.306 evict=589 occ=5 peak=5 fetch=604 bytes=21086848 us=361404
+ARM k=4 generated=24 us=438636 tok_s=67.84 ids=432,383,286,261,376,298,315,421,395,317,263,377,267,337,335,311,352,414,430,430,285,426,338,394
+STATS ARM k=4 k=4 experts=4 enabled=5 req=1450 hits=406 misses=1044 rate=0.280 evict=1024 occ=5 peak=5 fetch=1044 bytes=36448128 us=623392
+ARM layer0_off k=1 generated=24 us=140057 tok_s=220.42 ids=432,383,286,261,376,298,315,421,395,317,426,338,401,396,267,337,335,311,311,400,306,419,269,352
+STATS layer0_off k=1 experts=4 enabled=4 req=1566 hits=454 misses=1112 rate=0.290 evict=1088 occ=4 peak=5 fetch=1112 bytes=38822144 us=664456
+CHECK layer0_reported=DISABLED
+ARM mask0 k=1 generated=24 us=89641 tok_s=356.60 ids=432,383,286,261,376,298,315,421,395,317,426,338,401,396,267,337,410,408,419,292,411,322,265,282
+STATS mask0 k=1 experts=4 enabled=0 req=1566 hits=454 misses=1112 rate=0.290 evict=1088 occ=0 peak=5 fetch=1112 bytes=38822144 us=664456
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+rotary table 512 x 32 built in 108323 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 262132 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+ARM dense k=1 generated=24 us=89603 tok_s=356.24 ids=432,383,286,261,376,298,315,421,395,317,426,338,401,396,267,337,410,408,419,292,411,322,265,282
+CHECK mask0_vs_dense=MATCH
+MOE_GEN checks=4 fails=0
+MOE_GEN_DONE
