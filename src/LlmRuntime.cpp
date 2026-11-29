@@ -296,6 +296,14 @@ static void copyInfo(const rt_model_info_t &src, LlmRuntime::ModelInfo *out) {
   out->bytes = src.manifest_present ? src.manifest.container_bytes
                                     : src.probed_bytes;
   out->features = src.manifest.features;
+  out->tokBytes = src.probed_tok_bytes;
+  out->weightsBytes = src.probed_q_bytes + src.probed_scale_bytes;
+  out->normBytes = src.probed_norm_bytes;
+  out->maxTokenLength = src.probed_max_token_length;
+  out->moeBytes = src.manifest.moe_bytes;
+  out->moeExperts = src.manifest.moe_experts;
+  out->moeTopKMin = (int)src.manifest.moe_top_k_min;
+  out->moeTopKMax = (int)src.manifest.moe_top_k_max;
   out->dim = src.shape.dim;
   out->hidden = src.shape.hidden;
   out->layers = src.shape.layers;

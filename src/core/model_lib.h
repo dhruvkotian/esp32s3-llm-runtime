@@ -109,6 +109,14 @@ typedef struct {
     uint32_t file_bytes;
     uint32_t tok_crc;       // CRC-32 of the embedded tokenizer
     uint32_t sanity_crc;
+    // Header byte totals. The planner uses the geometry to rebuild the
+    // allocation sizes; these let it cross-check the container's own claim
+    // and size the tokenizer without opening the file again.
+    uint32_t tok_bytes;
+    uint32_t q_bytes;
+    uint32_t scale_bytes;
+    uint32_t norm_bytes;
+    int32_t max_token_length;
     uint16_t dim, hidden, layers, heads, kv_heads, vocab, seq, ctx;
 } model_info_t;
 

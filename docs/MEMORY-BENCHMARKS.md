@@ -265,6 +265,38 @@ The planner must start from these measured facts, not from tensor sums:
    partition, the real mapping capacity and a trace of the expert access
    pattern.
 
+## Stage 2 planner check
+
+`logs/hw/mem_bench_plan_2026-11-29.log` is a second run of the same sketch with
+the Stage 2 planner wired in. The sketch now inspects first, snapshots the
+heap, computes the plan, then loads. Each plan is printed as `PLAN`, the
+planned load is compared with the measured heap delta as `PLANCHECK`, and the
+conservative switch peak is compared with the low-water mark as `SWITCHCHECK`.
+The capture is 50,930 bytes, SHA-256
+`c3d513ed934ed09ec014a362f8a82901465198f8fbf0a26063b41080e8ffc294`.
+
+| Quantity | Measured | Planned | Delta |
+|---|---:|---:|---:|
+| stories260k internal load | 281,188 | 285,476 | +4,288 (+1.5%) |
+| stories260k PSRAM load | 1,394,264 | 1,360,640 | -33,624 (-2.4%) |
+| stories260k KV internal | 20,480 | 20,480 | exact |
+| stories260k KV PSRAM | 1,032,192 | 1,032,192 | exact |
+| switch internal peak | 293,252 | 328,064 | +34,812 (+11.9%) |
+| switch PSRAM peak | 2,763,744 | 3,160,992 | +397,248 (+14.4%) |
+
+The load agrees to within 2.4 percent. The switch peak is deliberately higher
+than the measurement because the planner adds both working sets and both blobs,
+while the runtime frees the old working set before it commits the candidate.
+That overestimate is what makes the refusal safe without modelling allocator
+coalescing. `docs/MEMORY-PLANNER.md` explains the accounting.
+
+The run also shows the calling task's high-water mark at 1,036 B, below the
+2,236 B Stage 1 floor. This sketch now calls `inspectModel()` before the load
+and holds two `ModelInfo` values, so its deepest point is earlier and deeper
+than the Stage 1 sequence. The planner reports the headroom separately from
+the heap verdict. Stage 6 should re-measure the floor with the inspect-first
+order.
+
 ## Limitations
 
 - One board, one SD card, one run per cell, 32 samples per cell. The p95 is a

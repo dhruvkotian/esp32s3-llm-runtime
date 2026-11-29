@@ -118,6 +118,29 @@ The peak is compared with the tier's total capacity, not with the current free
 bytes. The old model is already resident, so free bytes alone would understate
 what the switch has to hold.
 
+### Placement on the destructive path
+
+The peak and the placement are different questions. For the default
+destructive switch, the candidate is committed after the old working set is
+freed, so the planner adds the active working set back to the free bytes before
+it places the candidate. Without that, switching from a small model back to a
+large one would be refused even though the runtime has room: the free count
+while the small model is resident is smaller than the large model's working
+set. The host test pins this case.
+
+The largest contiguous block is a harder question. Freeing the old working set
+can coalesce blocks, so the post-drop largest block is at least the current
+one but may be larger. The planner keeps the current `largest` value. That is
+conservative for the int8 placement: it may choose the PSRAM fallback when the
+real heap would have taken the slab. The total bytes are unchanged, and the
+internal figure is then an understatement, never an overstatement. On the
+reference board PSRAM is plentiful, so this does not change the verdict.
+Predicting coalescing is deferred until the runtime records the pre-load
+largest block and the planner can use it.
+
+For `require_both_resident`, the candidate is placed in the current free bytes
+because the old working set is still live.
+
 ## Statuses
 
 | Status | Meaning |
@@ -151,6 +174,34 @@ the first time, match the model to within a few percent. The planner models
 the runtime's allocations, not the platform's I/O buffers, and the host test
 allows a 3% band. The internal direction is the safe one: the plan is slightly
 above the measurement.
+
+## Board validation
+
+`logs/hw/mem_bench_plan_2026-11-29.log` runs the planner inside
+`examples/mem_bench` and prints the plan next to the measured heap. The sketch
+inspects first, snapshots the heap, plans, loads, and prints `PLANCHECK`.
+`SWITCHCHECK` compares the conservative switch peak with the low-water mark
+since boot.
+
+| Quantity | Measured | Planned | Delta |
+|---|---:|---:|---:|
+| stories260k internal load | 281,188 | 285,476 | +4,288 (+1.5%) |
+| stories260k PSRAM load | 1,394,264 | 1,360,640 | -33,624 (-2.4%) |
+| switch internal peak | 293,252 | 328,064 | +34,812 (+11.9%) |
+| switch PSRAM peak | 2,763,744 | 3,160,992 | +397,248 (+14.4%) |
+
+The switch peak is an upper bound by construction: it adds both working sets,
+while the runtime frees the old one first. The 12 to 14 percent overestimate is
+the price of a rollback-safe refusal that does not depend on allocator
+coalescing.
+
+The capture also records that the calling task's high-water mark is 1,036 B,
+below the 2,236 B Stage 1 floor. That is not a planner regression. This sketch
+now calls `inspectModel()` before the load and holds two `ModelInfo` values, so
+the deepest point is earlier and deeper than in Stage 1. The planner reports
+the headroom it was given and keeps `stack_ok` separate from the heap verdict.
+Stage 6 should repeat the stress run with the inspect-first order and set the
+floor from that.
 
 ## Edge cases in the host gate
 

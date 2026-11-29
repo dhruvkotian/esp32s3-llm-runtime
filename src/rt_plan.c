@@ -50,6 +50,7 @@ typedef struct {
     uint32_t                largest_ps;
     int                     largest_int_idx;
     int                     largest_ps_idx;
+    const rt_mem_snapshot_t *mem;
 } pc_t;
 
 static void add(pc_t *p, const char *name, uint32_t phases,
@@ -168,6 +169,21 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
     p.C = C;
     p.hs = hs;
     p.kv = kv;
+
+    // On the destructive switch path the runtime frees the old working set
+    // before it commits the candidate, so the candidate is placed in a heap
+    // that has the old working set back. `mem` is the snapshot that placement
+    // sees. For a first load and for a non-destructive switch it is the
+    // caller's snapshot unchanged.
+    rt_mem_snapshot_t post_drop;
+    const rt_mem_snapshot_t *mem = &cfg->mem;
+    if (cfg->active.loaded && !cfg->require_both_resident) {
+        post_drop = cfg->mem;
+        post_drop.internal.free += cfg->active.working_internal;
+        post_drop.psram.free += cfg->active.working_psram;
+        mem = &post_drop;
+    }
+    p.mem = mem;
 
     // Stack accounting is not heap accounting. `mem.stack_free` is the
     // calling task's remaining stack; the worker's 4 KiB is a heap allocation
@@ -301,10 +317,9 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
     }
 
     uint64_t free_i =
-        cfg->mem.internal.free > state_int ? cfg->mem.internal.free - state_int
-                                           : 0;
-    uint64_t largest_i = cfg->mem.internal.largest > state_int
-                             ? cfg->mem.internal.largest - state_int
+        mem->internal.free > state_int ? mem->internal.free - state_int : 0;
+    uint64_t largest_i = mem->internal.largest > state_int
+                             ? mem->internal.largest - state_int
                              : 0;
     bool slab_fits = slab <= free_i && slab <= largest_i;
 
@@ -395,13 +410,26 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
         (uint64_t)C * 4, 0, true, false);
 
     // ---- switch: the previous model stays resident -------------------------
+    // The previous working set is a total, not one allocation, so it must not
+    // become the tier's "largest single request". Those blocks already exist;
+    // the switch does not ask the allocator for them again. Save the largest
+    // values around these items so the fragmentation check keeps looking at
+    // the candidate's own allocations.
     if (cfg->active.loaded) {
+        uint32_t saved_int = p.largest_int;
+        int saved_int_idx = p.largest_int_idx;
+        uint32_t saved_ps = p.largest_ps;
+        int saved_ps_idx = p.largest_ps_idx;
         add(&p, "switch previous internal", RT_PHASE_SWITCH, RT_TIER_INTERNAL,
             cfg->active.working_internal, 0, true, false);
         add(&p, "switch previous psram", RT_PHASE_SWITCH, RT_TIER_PSRAM,
             cfg->active.working_psram, 0, true, false);
         add(&p, "switch previous blob", RT_PHASE_SWITCH, RT_TIER_PSRAM,
             cfg->active.blob_bytes, 0, true, false);
+        p.largest_int = saved_int;
+        p.largest_int_idx = saved_int_idx;
+        p.largest_ps = saved_ps;
+        p.largest_ps_idx = saved_ps_idx;
     }
 
     // ---- optional caller reserve ------------------------------------------
@@ -428,19 +456,19 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
     }
 
     // ---- verdict -----------------------------------------------------------
-    if (need_p > 0 && !cfg->mem.has_psram) {
+    if (need_p > 0 && !mem->has_psram) {
         out->status = RT_PLAN_INSUFFICIENT_PSRAM;
         out->failed_item = p.largest_ps_idx;
-    } else if (need_i > cfg->mem.internal.free) {
+    } else if (need_i > mem->internal.free) {
         out->status = RT_PLAN_INSUFFICIENT_INTERNAL;
         out->failed_item = p.largest_int_idx;
-    } else if (need_p > cfg->mem.psram.free) {
+    } else if (need_p > mem->psram.free) {
         out->status = RT_PLAN_INSUFFICIENT_PSRAM;
         out->failed_item = p.largest_ps_idx;
-    } else if (p.largest_int > cfg->mem.internal.largest) {
+    } else if (p.largest_int > mem->internal.largest) {
         out->status = RT_PLAN_FRAGMENTATION_RISK;
         out->failed_item = p.largest_int_idx;
-    } else if (p.largest_ps > cfg->mem.psram.largest) {
+    } else if (p.largest_ps > mem->psram.largest) {
         out->status = RT_PLAN_FRAGMENTATION_RISK;
         out->failed_item = p.largest_ps_idx;
     } else if (cfg->active.loaded) {

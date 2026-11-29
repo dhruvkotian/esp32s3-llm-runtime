@@ -240,12 +240,43 @@ static void test_switch(void)
     check(ps.switch_psram == pb.working_psram + b.container_bytes +
                                   pa.working_psram + a.container_bytes,
           "switch peak counts both PSRAM working sets and both blobs");
+    check(ps.largest_internal == pb.largest_internal &&
+              ps.largest_psram == pb.largest_psram,
+          "switch largest block is the candidate's, not the old working set");
+
+    // Switching back: the candidate's working set is larger than the free
+    // internal bytes left by the active model, but the runtime frees the old
+    // working set before it commits. The plan must not refuse that.
+    rt_plan_config_t back = board();
+    back.active.loaded = true;
+    back.active.working_internal = 200000;
+    back.active.working_psram = 1000000;
+    back.active.blob_bytes = 147456;
+    back.mem.internal.free = 100000;
+    rt_plan_t pback;
+    check(rt_plan_compute(&a, &back, &pback, items, 96) == 0, "back switch plans");
+    check(pback.status == RT_PLAN_SUPPORTED,
+          "destructive switch counts the freed old working set");
+    check(pback.working_internal > back.mem.internal.free,
+          "back switch candidate is larger than the free bytes alone");
+
+    // The same numbers must be refused when both models have to stay
+    // resident. The snapshot here is stale: it reports enough free bytes for
+    // the candidate alone, but the combined peak does not fit in the tier.
+    rt_plan_config_t atomic = back;
+    atomic.mem.internal.free = 300000;
+    atomic.require_both_resident = true;
+    rt_plan_t patomic;
+    check(rt_plan_compute(&a, &atomic, &patomic, items, 96) == 0,
+          "atomic back switch plans");
+    check(patomic.status == RT_PLAN_INSUFFICIENT_SWITCH_MEMORY,
+          "atomic back switch is refused");
 
     // A non-destructive switch: the old working set must stay usable while
     // the candidate is committed, so both must fit in the tier at once.
     rt_plan_config_t tight = board();
     tight.active.loaded = true;
-    tight.active.working_internal = 250000;
+    tight.active.working_internal = 350000;
     tight.active.working_psram = 2000000;
     tight.active.blob_bytes = 290816;
     tight.require_both_resident = true;

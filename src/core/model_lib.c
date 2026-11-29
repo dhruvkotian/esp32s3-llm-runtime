@@ -564,6 +564,8 @@ int model_probe_file(const char *path, model_info_t *info)
     uint8_t buf[256];
     uint32_t crc = 0;
     uint32_t left = st.tok_bytes;
+    int32_t max_token_length = 0;
+    bool first = true;
     while (left > 0) {
         size_t want = left < sizeof(buf) ? left : sizeof(buf);
         ssize_t n = read(fd, buf, want);
@@ -572,6 +574,10 @@ int model_probe_file(const char *path, model_info_t *info)
             rt_free(hdr);
             return MODEL_ERR_IO;
         }
+        if (first && n >= 4) {
+            memcpy(&max_token_length, buf, 4);
+        }
+        first = false;
         crc = rt_crc32(crc, buf, (uint32_t)n);
         left -= (uint32_t)n;
     }
@@ -583,6 +589,14 @@ int model_probe_file(const char *path, model_info_t *info)
     info->file_bytes = (uint32_t)st.file_bytes;
     info->tok_crc = crc;
     info->sanity_crc = st.sanity_crc;
+    info->tok_bytes = st.tok_bytes;
+    info->q_bytes = st.q_bytes;
+    info->scale_bytes = st.scale_bytes;
+    info->norm_bytes = st.norm_bytes;
+    info->max_token_length =
+        (max_token_length > 0 && max_token_length <= 1024)
+            ? max_token_length
+            : 0;
     info->dim = (uint16_t)st.dim;
     info->hidden = (uint16_t)st.hidden;
     info->layers = (uint16_t)st.layers;

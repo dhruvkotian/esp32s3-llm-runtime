@@ -30,6 +30,10 @@ All notable changes to this project are documented here. The format follows
   the largest contiguous block and a rollback-safe switch. `make check-plan`
   covers the stories260k and synthetic48 plans, fragmentation, no-PSRAM,
   insufficient switch memory and invalid input.
+- Planner validation on the board (`docs/MEMORY-BENCHMARKS.md`): the
+  stories260k load is planned within 2.4% of the measured heap delta, KV is
+  exact, and the switch peak is a documented upper bound 12 to 14% above the
+  low-water mark. The capture is `logs/hw/mem_bench_plan_2026-11-29.log`.
 
 ## [0.3.0] - 2026-11-29
 

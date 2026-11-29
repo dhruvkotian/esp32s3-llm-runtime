@@ -108,6 +108,17 @@ class LlmRuntime {
     char unsupportedReason[96] = {0};
     uint32_t bytes = 0;
     uint32_t features = 0;
+    // Header byte totals. requiredMemory() uses these instead of reopening the
+    // container; they are valid for legacy models too.
+    uint32_t tokBytes = 0;
+    uint32_t weightsBytes = 0;  // quantised bytes plus scales
+    uint32_t normBytes = 0;
+    int maxTokenLength = 0;
+    // Sidecar declaration, when the manifest carries one.
+    uint32_t moeBytes = 0;
+    uint32_t moeExperts = 0;
+    int moeTopKMin = 0;
+    int moeTopKMax = 0;
     // Geometry from the container header, so these are set for legacy models
     // that have no manifest.
     int dim = 0, hidden = 0, layers = 0, heads = 0, kvHeads = 0;

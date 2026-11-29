@@ -1206,6 +1206,11 @@ int rt_model_inspect(const char *model_path, unsigned flags,
     }
     out->probed_bytes = probe.file_bytes;
     out->probed_tokenizer_crc = probe.tok_crc;
+    out->probed_tok_bytes = probe.tok_bytes;
+    out->probed_q_bytes = probe.q_bytes;
+    out->probed_scale_bytes = probe.scale_bytes;
+    out->probed_norm_bytes = probe.norm_bytes;
+    out->probed_max_token_length = probe.max_token_length;
     out->shape.dim = probe.dim;
     out->shape.hidden = probe.hidden;
     out->shape.layers = probe.layers;

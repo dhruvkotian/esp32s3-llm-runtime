@@ -33,7 +33,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "core/bench_cfg.h"
 #include "platform/rt_platform.h"
+#include "rt_plan.h"
 
 static LlmRuntime rt;
 
@@ -349,6 +351,138 @@ static void kv_line(const LlmRuntime::ModelInfo &mi)
                 mi.layers, mi.ctx, kv, hs);
 }
 
+// ---- memory planner -------------------------------------------------------
+//
+// Stage 2 feasibility check. The planner is pure arithmetic: the sketch feeds
+// it the container's own geometry and byte totals from inspect(), plus the
+// heap snapshot taken just before the allocation, and prints the plan next to
+// the measured deltas. A plan that is optimistic here is a planner bug.
+
+static rt_plan_item_t g_plan_items[96];
+
+static void plan_fill(const LlmRuntime::ModelInfo &mi, uint32_t moe_bytes,
+                      rt_plan_model_t *m)
+{
+  memset(m, 0, sizeof(*m));
+  m->dim = mi.dim;
+  m->hidden = mi.hidden;
+  m->layers = mi.layers;
+  m->heads = mi.heads;
+  m->kv_heads = mi.kvHeads;
+  m->vocab = mi.vocab;
+  m->seq = mi.seq;
+  m->ctx = mi.ctx;
+  m->container_bytes = mi.bytes;
+  m->tok_bytes = mi.tokBytes;
+  m->weights_bytes = mi.weightsBytes;
+  m->norm_bytes = mi.normBytes;
+  m->max_token_length = mi.maxTokenLength;
+  if (moe_bytes > 0) {
+    m->moe = true;
+    m->moe_bytes = moe_bytes;
+    m->moe_experts = mi.moeExperts;
+    m->moe_layers = mi.layers;
+  }
+}
+
+static void plan_config(const rt_mem_snapshot_t &snap, rt_plan_config_t *c)
+{
+  memset(c, 0, sizeof(*c));
+  c->kv_int8 = KV_INT8 != 0;
+  c->dual_core = DUAL_CORE != 0;
+  c->dma_prefetch = DMA_PREFETCH != 0;
+  c->hot_pos = HOT_POS;
+  c->worker_stack = 4096;
+  c->alloc_align = 4;
+  c->alloc_header = 0;
+  c->mem = snap;
+  // Stage 1 measured 2,236 B of loop-task stack at the deepest point.
+  c->stack_floor = 2236;
+}
+
+static bool plan_build(const LlmRuntime::ModelInfo &mi, uint32_t moe_bytes,
+                       const rt_mem_snapshot_t &snap,
+                       const rt_plan_t *active, uint32_t active_blob,
+                       rt_plan_t *out)
+{
+  rt_plan_model_t m;
+  rt_plan_config_t c;
+  plan_fill(mi, moe_bytes, &m);
+  plan_config(snap, &c);
+  if (active) {
+    c.active.loaded = true;
+    c.active.working_internal = active->working_internal;
+    c.active.working_psram = active->working_psram;
+    c.active.blob_bytes = active_blob;
+  }
+  return rt_plan_compute(&m, &c, out, g_plan_items, 96) == 0;
+}
+
+static void plan_emit(const char *tag, const rt_plan_t &p)
+{
+  Serial.printf("PLAN %s status=%s int_load=%u psram_load=%u int_decode=%u "
+                "psram_decode=%u largest_i=%u largest_p=%u switch_i=%u "
+                "switch_p=%u working_i=%u working_p=%u stack_free=%u "
+                "stack_floor=%u stack_ok=%d items=%u truncated=%u\n",
+                tag, rt_plan_status_name(p.status),
+                (unsigned)p.phase_internal[RT_PHASE_I_LOAD],
+                (unsigned)p.phase_psram[RT_PHASE_I_LOAD],
+                (unsigned)p.phase_internal[RT_PHASE_I_DECODE],
+                (unsigned)p.phase_psram[RT_PHASE_I_DECODE],
+                (unsigned)p.largest_internal, (unsigned)p.largest_psram,
+                (unsigned)p.switch_internal, (unsigned)p.switch_psram,
+                (unsigned)p.working_internal, (unsigned)p.working_psram,
+                (unsigned)p.stack_headroom, (unsigned)p.stack_floor,
+                (int)p.stack_ok, (unsigned)p.items, (unsigned)p.truncated);
+  uint32_t n = p.items < 96 ? p.items : 96;
+  for (uint32_t i = 0; i < n; i++) {
+    const rt_plan_item_t &it = g_plan_items[i];
+    Serial.printf("PLANITEM %s tier=%s phases=0x%x req=%u act=%u %s\n", it.name,
+                  it.tier == RT_TIER_INTERNAL ? "int" : "psram",
+                  (unsigned)it.phase_mask, (unsigned)it.requested,
+                  (unsigned)it.actual, it.transient ? "transient" : "resident");
+  }
+}
+
+// Planned load against the measured heap delta. `baseline` is the snapshot
+// taken before the allocation; `after` is the snapshot once it is complete.
+static void plan_compare(const char *tag, const rt_plan_t &p,
+                         const rt_mem_snapshot_t &baseline,
+                         const rt_mem_snapshot_t &after)
+{
+  long mi = (long)baseline.internal.free - (long)after.internal.free;
+  long mp = (long)baseline.psram.free - (long)after.psram.free;
+  long pi = (long)p.phase_internal[RT_PHASE_I_LOAD];
+  long pp = (long)p.phase_psram[RT_PHASE_I_LOAD];
+  Serial.printf("PLANCHECK %s int_plan=%ld int_measured=%ld int_delta=%ld "
+                "psram_plan=%ld psram_measured=%ld psram_delta=%ld\n",
+                tag, pi, mi, pi - mi, pp, mp, pp - mp);
+}
+
+// Planned switch peak against the low-water mark. The runtime frees the old
+// working set before it commits the candidate, so the peak is not the sum the
+// planner reports conservatively; it is what the allocator actually reached.
+// `min_free` is the minimum free count since boot, so `baseline.free` minus it
+// is the largest amount ever live in that tier.
+static void plan_switch_compare(const char *tag, const rt_plan_t &p,
+                                const rt_mem_snapshot_t &baseline,
+                                const rt_mem_snapshot_t &after)
+{
+  long mi = (long)baseline.internal.free - (long)after.internal.min_free;
+  long mp = (long)baseline.psram.free - (long)after.psram.min_free;
+  if (mi < 0) {
+    mi = 0;
+  }
+  if (mp < 0) {
+    mp = 0;
+  }
+  long pi = (long)p.switch_internal;
+  long pp = (long)p.switch_psram;
+  Serial.printf("SWITCHCHECK %s int_plan=%ld int_peak=%ld int_over=%ld "
+                "psram_plan=%ld psram_peak=%ld psram_over=%ld\n",
+                tag, pi, mi, pi - mi, pp, mp, pp - mp);
+}
+
 static void gen8(const char *label)
 {
   LlmRuntime::GenerateOptions opt;
@@ -376,26 +510,54 @@ static void bench_runtime(const char *model1, const char *model2,
     return;
   }
   mem_line("begin");
+  rt_mem_snapshot_t snap_begin;
+  rt_mem_snapshot(&snap_begin);
+
+  // Inspect before loading. inspect() reads the header, the tokenizer and the
+  // manifest and frees its scratch, so it does not allocate the working set.
+  LlmRuntime::ModelInfo mi1;
+  bool have1 = rt.inspectModel(model1, &mi1, false);
+  if (have1) {
+    Serial.printf("RT model id=%s dim=%d hidden=%d layers=%d heads=%d "
+                  "kv=%d vocab=%d ctx=%d bytes=%u\n",
+                  mi1.id, mi1.dim, mi1.hidden, mi1.layers, mi1.heads,
+                  mi1.kvHeads, mi1.vocab, mi1.ctx, (unsigned)mi1.bytes);
+    kv_line(mi1);
+  }
+
+  rt_mem_snapshot_t snap_pre_load;
+  rt_mem_snapshot(&snap_pre_load);
+  rt_plan_t plan1;
+  bool have_plan1 =
+      have1 && plan_build(mi1, 0, snap_pre_load, nullptr, 0, &plan1);
+  if (have_plan1) {
+    plan_emit("model1", plan1);
+  }
 
   if (!rt.loadModel(model1)) {
     Serial.printf("RT load model1 failed: %s\n", rt.lastErrorString());
     return;
   }
   mem_line("model1");
-
-  LlmRuntime::ModelInfo mi;
-  if (rt.inspectModel(model1, &mi, false)) {
-    Serial.printf("RT model id=%s dim=%d hidden=%d layers=%d heads=%d "
-                  "kv=%d vocab=%d ctx=%d bytes=%u\n",
-                  mi.id, mi.dim, mi.hidden, mi.layers, mi.heads, mi.kvHeads,
-                  mi.vocab, mi.ctx, (unsigned)mi.bytes);
-    kv_line(mi);
+  rt_mem_snapshot_t snap_post_load;
+  rt_mem_snapshot(&snap_post_load);
+  if (have_plan1) {
+    plan_compare("model1", plan1, snap_pre_load, snap_post_load);
   }
   gen8("dense");
 
+  uint32_t moe_bytes = 0;
+  if (moe) {
+    struct stat sb;
+    if (stat(moe, &sb) == 0 && sb.st_size > 0) {
+      moe_bytes = (uint32_t)sb.st_size;
+    }
+  }
+  bool moe_bound = false;
   if (!moe || !rt.bindMoe(moe)) {
     Serial.printf("RT bind moe failed: %s\n", rt.lastErrorString());
   } else {
+    moe_bound = true;
     mem_line("moe");
     gen8("moe");
     LlmRuntime::MoeStats ms;
@@ -413,10 +575,41 @@ static void bench_runtime(const char *model1, const char *model2,
     }
   }
 
+  // The active working set for switch accounting, including the sidecar when
+  // one is bound.
+  rt_plan_t plan_active;
+  bool have_active =
+      have1 && plan_build(mi1, moe_bound ? moe_bytes : 0, snap_pre_load,
+                          nullptr, 0, &plan_active);
+  if (have_active && moe_bound) {
+    plan_emit("model1+moe", plan_active);
+  }
+
   // Repeated switches. The runtime keeps a rollback blob, so this is the
   // path that can fragment PSRAM. Three round trips are enough to see a
-  // trend; the low-water mark is global since boot.
+  // trend; the low-water mark is global since boot. The first switch also
+  // prints the plan and compares it with the measured resident set.
   if (model2) {
+    LlmRuntime::ModelInfo mi2;
+    bool have2 = rt.inspectModel(model2, &mi2, false);
+    if (have2) {
+      Serial.printf("RT model2 id=%s dim=%d hidden=%d layers=%d heads=%d "
+                    "kv=%d vocab=%d ctx=%d bytes=%u\n",
+                    mi2.id, mi2.dim, mi2.hidden, mi2.layers, mi2.heads,
+                    mi2.kvHeads, mi2.vocab, mi2.ctx, (unsigned)mi2.bytes);
+      kv_line(mi2);
+    }
+    rt_mem_snapshot_t snap_pre_switch;
+    rt_mem_snapshot(&snap_pre_switch);
+    rt_plan_t plan2;
+    bool have_plan2 =
+        have2 && plan_build(mi2, 0, snap_pre_switch,
+                            have_active ? &plan_active : nullptr,
+                            have_active ? mi1.bytes : 0, &plan2);
+    if (have_plan2) {
+      plan_emit("switch model2", plan2);
+    }
+
     for (int i = 0; i < 3; i++) {
       char label[24];
       if (!rt.loadModel(model2)) {
@@ -425,6 +618,11 @@ static void bench_runtime(const char *model1, const char *model2,
       }
       snprintf(label, sizeof(label), "switch2_%d", i);
       mem_line(label);
+      if (i == 0 && have_plan2) {
+        rt_mem_snapshot_t snap_after;
+        rt_mem_snapshot(&snap_after);
+        plan_switch_compare("switch model2", plan2, snap_begin, snap_after);
+      }
       if (!rt.loadModel(model1)) {
         Serial.printf("RT switch model1 failed: %s\n", rt.lastErrorString());
         break;

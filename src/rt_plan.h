@@ -27,6 +27,10 @@
 
 #include "platform/rt_platform.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef enum {
     RT_PLAN_SUPPORTED = 0,
     RT_PLAN_INSUFFICIENT_INTERNAL,
@@ -167,5 +171,9 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
 
 const char *rt_plan_status_name(rt_plan_status_t status);
 const char *rt_plan_phase_name(int phase_bit);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

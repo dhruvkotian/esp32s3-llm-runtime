@@ -1195,7 +1195,7 @@
          return rc;
      }
  
-@@ -548,6 +558,7 @@
+@@ -548,28 +558,45 @@
      // reading the payload.
      if (lseek(fd, (off_t)M8_HEADER_BYTES + (off_t)st.tok_off, SEEK_SET) < 0) {
          close(fd);
@@ -1203,7 +1203,12 @@
          return MODEL_ERR_IO;
      }
      uint8_t buf[256];
-@@ -558,12 +569,14 @@
+     uint32_t crc = 0;
+     uint32_t left = st.tok_bytes;
++    int32_t max_token_length = 0;
++    bool first = true;
+     while (left > 0) {
+         size_t want = left < sizeof(buf) ? left : sizeof(buf);
          ssize_t n = read(fd, buf, want);
          if (n <= 0) {
              close(fd);
@@ -1211,6 +1216,10 @@
              return MODEL_ERR_IO;
          }
 -        crc = esp_rom_crc32_le(crc, buf, (uint32_t)n);
++        if (first && n >= 4) {
++            memcpy(&max_token_length, buf, 4);
++        }
++        first = false;
 +        crc = rt_crc32(crc, buf, (uint32_t)n);
          left -= (uint32_t)n;
      }
@@ -1219,7 +1228,21 @@
  
      snprintf(info->name, sizeof(info->name), "%s", st.name);
      snprintf(info->build_id, sizeof(info->build_id), "%s", st.build_id);
-@@ -596,7 +609,7 @@
+     info->file_bytes = (uint32_t)st.file_bytes;
+     info->tok_crc = crc;
+     info->sanity_crc = st.sanity_crc;
++    info->tok_bytes = st.tok_bytes;
++    info->q_bytes = st.q_bytes;
++    info->scale_bytes = st.scale_bytes;
++    info->norm_bytes = st.norm_bytes;
++    info->max_token_length =
++        (max_token_length > 0 && max_token_length <= 1024)
++            ? max_token_length
++            : 0;
+     info->dim = (uint16_t)st.dim;
+     info->hidden = (uint16_t)st.hidden;
+     info->layers = (uint16_t)st.layers;
+@@ -596,7 +623,7 @@
      *count = 0;
      DIR *d = opendir(dir);
      if (!d) {
@@ -1228,7 +1251,7 @@
          return MODEL_ERR_IO;
      }
      size_t n = 0;
-@@ -612,7 +625,7 @@
+@@ -612,7 +639,7 @@
          model_info_t info;
          int rc = model_probe_file(path, &info);
          if (rc != MODEL_OK) {
@@ -1237,7 +1260,7 @@
              continue;
          }
          if (out && n < cap) {
-@@ -687,27 +700,27 @@
+@@ -687,27 +714,27 @@
          buf[4 * i + 2] = (uint8_t)(bits >> 16);
          buf[4 * i + 3] = (uint8_t)(bits >> 24);
      }
@@ -1269,7 +1292,7 @@
                   (unsigned)crc, (unsigned)st->sanity_crc, ids[0]);
          return MODEL_ERR_SANITY;
      }
-@@ -721,7 +734,7 @@
+@@ -721,7 +748,7 @@
              }
          }
          if (best != (int)st->sanity_ids[i]) {
@@ -1278,7 +1301,7 @@
                       i, best, (int)st->sanity_ids[i]);
              return MODEL_ERR_SANITY;
          }
-@@ -730,7 +743,7 @@
+@@ -730,7 +757,7 @@
              return MODEL_ERR_SANITY;
          }
      }
@@ -1287,7 +1310,7 @@
               st->sanity_topk, (unsigned)crc,
               st->sanity_ids[0], st->sanity_ids[1], st->sanity_ids[2]);
      return MODEL_OK;
-@@ -747,7 +760,7 @@
+@@ -747,7 +774,7 @@
              qmat_t *q = qmat_for(m, t->id);
              if (!q || q->rows != (int)t->rows || q->cols != (int)t->cols ||
                  q->stride != (int)t->stride) {
@@ -1296,7 +1319,7 @@
                  return MODEL_ERR_SHAPE;
              }
              memcpy(q->q, st->payload + t->data_offset, t->data_bytes);
-@@ -775,18 +788,20 @@
+@@ -775,18 +802,20 @@
      int rc = llm_init_config(m, st->dim, st->hidden, st->layers, st->heads,
                               st->kv_heads, st->vocab, st->seq, st->ctx);
      if (rc != 0) {
@@ -1322,7 +1345,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -795,7 +810,7 @@
+@@ -795,7 +824,7 @@
      m->f_rms_final = m->rms_store + (size_t)2 * st->layers * st->dim;
  
      if (llm_int8_alloc(m, true) != 0) {
@@ -1331,7 +1354,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -808,20 +823,26 @@
+@@ -808,20 +837,26 @@
      llm_int8_report(m);
  
      if (tok_parse(tk, st->payload + st->tok_off, st->tok_bytes, st->vocab) != 0) {
@@ -1360,7 +1383,7 @@
      return MODEL_OK;
  }
  
-@@ -940,7 +961,7 @@
+@@ -940,7 +975,7 @@
              return MODEL_ERR_NOMEM;
          }
          if (ctx->cache[i].blob) {
@@ -1369,7 +1392,7 @@
                       (unsigned)ctx->cache[i].file_bytes);
              model_stage_free(&ctx->cache[i]);
          }
-@@ -950,7 +971,7 @@
+@@ -950,7 +985,7 @@
      ctx->cache[i] = *st;
      memset(st, 0, sizeof(*st));
      ctx->cache_tick[i] = ++ctx->tick;
@@ -1378,7 +1401,7 @@
               (unsigned)ctx->cache[i].file_bytes, model_cache_count(ctx),
               MODEL_CACHE_SLOTS);
      return MODEL_OK;
-@@ -1056,15 +1077,15 @@
+@@ -1056,15 +1091,15 @@
  
      int rc = model_compat(ctx, st);
      if (rc != MODEL_OK) {
@@ -1397,7 +1420,7 @@
      if (rc != MODEL_OK) {
          // Unreachable after model_compat, but never leave a half-copied arena.
          copy_stage_into_llm(&ctx->active, ctx->m);
-@@ -1072,21 +1093,21 @@
+@@ -1072,21 +1107,21 @@
          return rc;
      }
  
@@ -1425,7 +1448,7 @@
                       model_strerror(rr));
              return MODEL_ERR_ROLLBACK;
          }
-@@ -1105,7 +1126,7 @@
+@@ -1105,7 +1140,7 @@
              model_stage_free(&old);
          }
      }
@@ -1441,6 +1464,21 @@
  #pragma once
  
  #include <stdbool.h>
+@@ -108,6 +109,14 @@
+     uint32_t file_bytes;
+     uint32_t tok_crc;       // CRC-32 of the embedded tokenizer
+     uint32_t sanity_crc;
++    // Header byte totals. The planner uses the geometry to rebuild the
++    // allocation sizes; these let it cross-check the container's own claim
++    // and size the tokenizer without opening the file again.
++    uint32_t tok_bytes;
++    uint32_t q_bytes;
++    uint32_t scale_bytes;
++    uint32_t norm_bytes;
++    int32_t max_token_length;
+     uint16_t dim, hidden, layers, heads, kv_heads, vocab, seq, ctx;
+ } model_info_t;
+ 
 --- a/src/core/moe.c
 +++ b/src/core/moe.c
 @@ -1,3 +1,4 @@

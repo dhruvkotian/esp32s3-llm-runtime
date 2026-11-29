@@ -119,6 +119,14 @@ typedef struct {
     char moe_path[RT_MANIFEST_MAX_PATH + 1];
     uint32_t probed_bytes;
     uint32_t probed_tokenizer_crc;
+    // Header byte totals, from the container alone. The memory planner uses
+    // them to size the tokenizer and to cross-check the geometry-derived
+    // weights. They are valid for legacy models too.
+    uint32_t probed_tok_bytes;
+    uint32_t probed_q_bytes;
+    uint32_t probed_scale_bytes;
+    uint32_t probed_norm_bytes;
+    int32_t  probed_max_token_length;
     bool     manifest_present;
     bool     hash_checked;
     // Geometry read from the container header. Present for legacy models too,
