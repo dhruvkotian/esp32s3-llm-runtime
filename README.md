@@ -162,8 +162,8 @@ DOT_S8_BACKEND=SCALAR_FALLBACK    # portable C on a target, opt-in only
 A target build that is not Xtensa **fails to compile** unless
 `RT_ALLOW_SCALAR_DOT` is defined. `host/dot_s8_host.c` refuses to compile for
 Xtensa. This exists because the inline guard was once `#if defined(__riscv)`:
-the S3 is Xtensa, the scalar loop compiled, and throughput fell from 117 to
-64 tok/s with identical ids and no diagnostic.
+the S3 is Xtensa, the scalar loop compiled, and top-2 throughput fell from 117
+to 64 tok/s with identical ids and no diagnostic.
 
 `make check-backend` asserts all six cases: host, missing backend, opt-in
 scalar, host kernels on a target, the linked runtime string, and the real
@@ -222,7 +222,11 @@ the upload, which contains the final published app (`e6f1e4fd…`, ELF
 The host port forced two small portability edits into the core. Both were
 inert on paper, but one was not, and the board caught it.
 
-| Build | Worker core | `dot_s8_i` | tok/s |
+Every figure in this table is **top-2**, because the probe's trailing `stats:`
+line describes its last generation, which was the `t2A` arm. The top-1 rate is
+higher and is measured separately in the next section.
+
+| Build | Worker core | `dot_s8_i` | top-2 tok/s |
 |---|---|---:|---:|
 | Phase 1 (`logs/runtime_phase1.log`) | 1 | PIE asm | 117.27 |
 | after the host edits (`logs/runtime_phase1e.log`) | 0 | scalar fallback | 64.77 |
@@ -239,24 +243,53 @@ have been checked first. The guard is now `__XTENSA__`.
 
 With the asm restored, pinning the attention worker to the core opposite the
 caller also pays off: the Arduino `loopTask` runs on core 1, so the worker on
-core 0 is genuinely parallel (123 tok/s vs 63.67 single-core). Under ESP-IDF
-`app_main` is on core 0 and the worker still lands on core 1, so the same rule
-keeps the published behaviour.
+core 0 is genuinely parallel (top-2 123 tok/s vs 63.67 single-core). Under
+ESP-IDF `app_main` is on core 0 and the worker still lands on core 1, so the
+same rule keeps the published behaviour.
 
-Final captures, both unedited:
+## Hardware regression (2026-11-29): worker affinity
+
+`logs/runtime_phase2a_affinity_5.log` measures top-1 and top-2 in the same
+boot and then sweeps the affinity policy. `loopTask` is on core 1, so `auto`
+resolves to core 0.
+
+| Arm | topK | Worker core | tok/s |
+|---|---|---:|---:|
+| `t1A` | 1 | 0 (`auto`) | 211.25 |
+| `t2A` | 2 | 0 (`auto`) | 123.02 |
+| `auto` | 1 | 0 | 211.12 |
+| pinned 0 | 1 | 0 | 211.01 |
+| pinned 1 | 1 | 1 | 194.94 |
+
+The default (opposite the caller) is the fastest of the three; pinning the
+worker onto the caller's core costs about 8% because the two halves
+time-slice. That is why the default stays opposite-caller and why
+`LLM_WORKER_SAME` is a testing tool, not a tuning knob. Placement under a real
+application load (camera, audio, SD reads) is still unmeasured, so the default
+is tested, not universal.
+
+`logs/runtime_phase2c_lifecycle.log` exercises the Layer 2 lifecycle: repeated
+`begin`, a missing and a corrupt model, a failed `bindMoe`, top-1 and top-2,
+cancellation, model switching, repeated `end` and re-`begin`. All 38 checks
+pass and PSRAM returns to its starting level.
+
+Final captures, all unedited:
 
 | Run | Capture | Bytes | SHA-256 |
 |---|---|---:|---|
 | 1 | `logs/runtime_phase1f.log` | 2,477 | `0a10e23deaabd5c7f9b8c25378c2db0ea5b77687c2f73dd1d41574945eb32a0c` |
 | 2 | `logs/runtime_phase1f_2.log` | 2,478 | `03874bbd77b803503902b80b84af127ef830b2cb3748e1feb23cb62a8ae34df4` |
+| 3 | `logs/runtime_phase2a_affinity_5.log` | 2,968 | `2df7a36192834aaacdad7f3b871baf2b040032c1a5c79112879698461818a7e2` |
+| 4 | `logs/runtime_phase2c_lifecycle.log` | 5,705 | `f4893d128a9cb6c9c366f5ba899aa391d682129fa44994f6c00b25173455bce2` |
 
 | Step | Result |
 |---|---|
 | SD mount | 48–60 ms, `SK32G` |
-| `loadModel` | 259,421 / 259,246 µs |
+| `loadModel` | 259,421 / 259,246 µs (phase 1f), 263,989 µs (phase 2a) |
 | weights | 227,840 B internal, 32,768 B PSRAM (`slab no`) |
 | attention worker | core 0 (caller core 1) |
 | top-1 / top-2 ids | `MATCH` / `MATCH` |
+| top-1 timing | 144,291 µs total, 211.25 tok/s |
 | top-2 timing | TTFT 38,071 / 38,070 µs, generation 195,099 / 195,093 µs |
 | after `end()` | PSRAM free 8,384,788, internal free 344,160 (no leak) |
 

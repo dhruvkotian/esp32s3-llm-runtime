@@ -17,12 +17,24 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
     if (!c || !m8_path) {
         return RT_ERR_ARG;
     }
+
+    // Stage and validate the new model before touching the current one, so a
+    // bad path or a corrupt blob leaves a working model in place. The stage
+    // owns its blob; model_commit copies the weights into the int8 arena.
+    model_stage_t st;
+    memset(&st, 0, sizeof(st));
+    int rc = model_stage_file(m8_path, &st);
+    if (rc != MODEL_OK) {
+        return rc;
+    }
+
     // A reload replaces the model; the sidecar belongs to the old model.
     rt_core_free(c);
 
-    int rc = model_load_m8(m8_path, &c->llm, &c->tok);
+    rc = model_commit(&st, &c->llm, &c->tok);
+    model_stage_free(&st);
     if (rc != MODEL_OK) {
-        // model_load_m8 leaves both objects empty on failure.
+        // model_commit leaves both objects empty on failure.
         memset(&c->llm, 0, sizeof(c->llm));
         memset(&c->tok, 0, sizeof(c->tok));
         return rc;

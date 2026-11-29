@@ -25,17 +25,7 @@ extern "C" {
 #include "core/model_lib.h"
 #include "core/moe.h"
 #include "core/tokenizer.h"
-
-// Layer 2 codes live below the engine's negative range so they never collide.
-enum {
-    RT_OK = 0,
-    RT_ERR_NOT_READY = -100,
-    RT_ERR_ARG = -101,
-    RT_ERR_UNSUPPORTED = -102,
-    RT_ERR_NO_PSRAM = -103,
-    RT_ERR_NO_MODEL = -104,
-    RT_ERR_NO_MEMORY = -105,
-};
+#include "rt_errors.h"
 
 // One generation context. The engine has no per-model globals, so two cores do
 // not corrupt each other; the SiLU/exp LUTs are initialised once per process.

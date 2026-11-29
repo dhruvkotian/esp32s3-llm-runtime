@@ -64,7 +64,9 @@ static void run_arm(const char *label, int topK, const int *expect) {
   opt.maxTokens = 24;
   opt.greedy = true;
 
+  int64_t t0 = esp_timer_get_time();
   int n = rt.generate("Once upon a time", opt, collect, nullptr);
+  int64_t dt = esp_timer_get_time() - t0;
   Serial.printf("%s generated=%d ids=", label, n);
   for (int i = 0; i < g_n; i++) {
     Serial.printf("%s%d", i ? "," : "", g_ids[i]);
@@ -78,6 +80,10 @@ static void run_arm(const char *label, int topK, const int *expect) {
     }
   }
   Serial.printf("%s_vs_frozen=%s\n", label, match ? "MATCH" : "DIFF");
+  // stats() excludes TTFT; dt includes it. Report both so top-1 and top-2 are
+  // distinguishable in the capture instead of only the last arm surviving.
+  Serial.printf("%s topK=%d us=%lld tok_s=%.2f\n", label, topK,
+                (long long)dt, (double)rt.stats().tokensPerSecond);
   Serial.printf("%s text=%s\n", label, g_text);
 }
 
@@ -92,6 +98,8 @@ void setup() {
   Serial.printf("arduino_core=%d.%d.%d loop_core=%d\n",
                 ESP_ARDUINO_VERSION_MAJOR, ESP_ARDUINO_VERSION_MINOR,
                 ESP_ARDUINO_VERSION_PATCH, (int)xPortGetCoreID());
+  Serial.printf("cpu_mhz=%d xtal_mhz=%d\n", getCpuFrequencyMhz(),
+                getXtalFrequencyMhz());
 
   LlmRuntime::Config cfg;
   cfg.modelPath = nullptr;  // default search under /sdcard/models
@@ -138,6 +146,13 @@ void setup() {
                       rt.lastErrorString());
         continue;
       }
+      // The t2A arm above left the router at top-2; this sweep is top-1 so the
+      // ids are comparable with EXPECT_T1.
+      if (!rt.setTopK(1)) {
+        Serial.printf("AFFINITY policy=%s setTopK failed: %s\n", names[i],
+                      rt.lastErrorString());
+        continue;
+      }
       g_n = 0;
       g_text_len = 0;
       g_text[0] = '\0';
@@ -150,10 +165,12 @@ void setup() {
           match = false;
         }
       }
-      Serial.printf("AFFINITY policy=%s core=%d us=%lld tok_s=%.2f match=%d\n",
+      // stats() excludes TTFT from the rate; dt does not, so report both.
+      // workerCore() is the configured policy, not the resolved core; the
+      // "attn worker ready on core N" line above gives the placement.
+      Serial.printf("AFFINITY policy=%s set=%d us=%lld tok_s=%.2f match=%d\n",
                     names[i], rt.workerCore(), (long long)dt,
-                    dt > 0 ? (double)n * 1e6 / (double)dt : 0.0,
-                    match ? 1 : 0);
+                    (double)rt.stats().tokensPerSecond, match ? 1 : 0);
     }
     rt.setWorkerCore(WORKER_CORE);
   }

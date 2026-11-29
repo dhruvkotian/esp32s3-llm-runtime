@@ -14,6 +14,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "rt_errors.h"
+
 struct LlmRuntimeImpl;
 
 class LlmRuntime {
@@ -39,7 +41,8 @@ class LlmRuntime {
     bool verbose = true;
     // Attention-worker affinity: -1 = the core the caller is not on (default),
     // -2 = the caller's core, 0 or 1 = pin. Applied at loadModel().
-    int workerCore = -1;    int sdCmd = 38;
+    int workerCore = -1;
+    int sdCmd = 38;
     int sdClk = 39;
     int sdD0 = 40;
     int sdFreqKhz = 40000;  // SDMMC_FREQ_HIGHSPEED
@@ -94,6 +97,8 @@ class LlmRuntime {
   // -2 (the caller's core). Safe between generate() calls; the worker is
   // recreated on the next pass. Benchmark before overriding the default.
   bool setWorkerCore(int core);
+  // The configured policy (-1, -2, 0 or 1), not the core the worker resolved
+  // to. The resolved core is logged when the worker starts.
   int workerCore() const;
 
   // Returns the number of tokens generated, or a negative code.

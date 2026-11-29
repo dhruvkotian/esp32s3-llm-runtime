@@ -179,6 +179,8 @@ bool LlmRuntime::begin(const Config &cfg) {
     }
   }
   impl_->cfg = cfg;
+  impl_->stats = Stats();
+  impl_->modelPath[0] = '\0';
   if (cfg.topK != 1 && cfg.topK != 2) {
     setError(impl_, RT_ERR_ARG, "begin: topK");
     return false;
@@ -235,7 +237,11 @@ bool LlmRuntime::loadModel(const char *path) {
   int rc = rt_core_load(&impl_->core, p);
   impl_->stats.loadUs = (uint32_t)(esp_timer_get_time() - t0);
   if (rc != RT_OK) {
-    impl_->state = READY;
+    // rt_core_load stages and validates before replacing anything, so a bad
+    // path leaves the old model loaded. Only a commit failure empties it.
+    impl_->state = impl_->core.model_loaded
+                       ? (impl_->core.moe_bound ? MOE : MODEL)
+                       : READY;
     setError(impl_, rc, "model");
     return false;
   }
@@ -422,7 +428,11 @@ int LlmRuntime::generateTokens(const int *ids, int count,
   int64_t t0 = esp_timer_get_time();
   float *lg = impl_->core.llm.logits;
   for (int i = 0; i < count; i++) {
-    rt_core_forward(&impl_->core, ids[i], i, lg);
+    int frc = rt_core_forward(&impl_->core, ids[i], i, lg);
+    if (frc != 0) {
+      setError(impl_, RT_ERR_NOT_READY, "generateTokens: prompt forward");
+      return RT_ERR_NOT_READY;
+    }
   }
   int64_t ttft = esp_timer_get_time() - t0;
 
@@ -493,5 +503,8 @@ void LlmRuntime::end() {
     impl_->card = nullptr;
   }
   impl_->state = UNINIT;
+  impl_->stats = Stats();
+  impl_->modelPath[0] = '\0';
+  clearError(impl_);
   refreshMem(impl_);
 }

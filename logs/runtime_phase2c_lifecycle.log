@@ -1,0 +1,135 @@
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0xb (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0xfb0
+load:0x403c8700,len:0xaf4
+load:0x403cb700,len:0x2e24
+entry 0x403c8898
+E (119) esp_core_dump_flash: Incorrect size of core dump image: 537074053
+
+LIFECYCLE begin
+DOT_S8_BACKEND=XTENSA_PIE_ASM
+loop_core=1 cpu_mhz=240
+[LlmRuntime] SD mounted in 49087 us
+Name: SK32G
+Type: SDHC
+Speed: 40.00 MHz (limit: 40.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+[LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
+[LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=343808 largest=286708
+STEP begin1           ok
+STEP begin2           ok
+[LlmRuntime] generate: not ready (-100)
+STEP gen_nomodel      ok
+STEP state_ready      ok
+open /sdcard/models/nope.m8 failed
+[LlmRuntime] model: io (-1)
+STEP load_missing     ok
+STEP err_missing      ok
+STEP state_ready2     ok
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+exp/silu tables built in 2564 us
+rotary table 512 x 32 built in 108297 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 262132 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+[LlmRuntime] loaded /sdcard/models/default.m8 in 263745 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=7255660 largest=6946804, internal free=62448 largest=31732
+STEP load_ok          ok
+STEP gen_dense        ok
+STEP gen_dense_ids    ok
+/sdcard/lifecycle_bad.m8: bad size
+[LlmRuntime] model: size (-2)
+STEP load_corrupt     ok
+STEP state_after_bad  ok
+STEP gen_after_bad    ok
+open /sdcard/models/nope.moe failed
+[LlmRuntime] moe: io (-1)
+STEP bind_missing     ok
+STEP state_model2     ok
+STEP gen_after_bind   ok
+sidecar ok: 707456 B, name="moe4-stageB" build="moe4-export 1"
+  cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0x00000000
+  router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+bound 4 experts to 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+[LlmRuntime] MoE bound: topK=1 access=1
+STEP bind_ok          ok
+[LlmRuntime] setTopK: invalid argument (-101)
+STEP topk_bad         ok
+[LlmRuntime] setAccess: invalid argument (-101)
+STEP access_bad       ok
+worker core 5: expected 0, 1, AUTO or SAME
+[LlmRuntime] setWorkerCore: invalid argument (-101)
+STEP worker_bad       ok
+STEP gen_t1           ok
+T1 ids=378,432,383,286
+STEP sett2            ok
+STEP gen_t2           ok
+T2 ids=432,383,261,378
+STEP sett1            ok
+STEP cancel           ok
+STEP state_after_cancel ok
+[LlmRuntime] generateTokens: maxTokens must be > 0: invalid argument (-101)
+STEP maxtok_zero      ok
+[LlmRuntime] generateTokens: sampling: unsupported in this build (-102)
+STEP nongreedy        ok
+[LlmRuntime] generateTokens: bad prompt ids: invalid argument (-101)
+STEP null_ids         ok
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+rotary table 512 x 32 built in 108317 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 262132 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+[LlmRuntime] loaded /sdcard/models/default.m8 in 261284 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=7255660 largest=7208948, internal free=62232 largest=31732
+STEP switch           ok
+STEP gen_after_switch ok
+STEP end1             ok
+STEP end2             ok
+STEP end_stable       ok
+[LlmRuntime] SD mounted in 60732 us
+Name: SK32G
+Type: SDHC
+Speed: 40.00 MHz (limit: 40.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+[LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
+[LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=343032 largest=262132
+STEP rebegin          ok
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+rotary table 512 x 32 built in 108320 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 262132 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+[LlmRuntime] loaded /sdcard/models/default.m8 in 261047 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=7255660 largest=6946804, internal free=62232 largest=31732
+STEP reload           ok
+STEP gen_final        ok
+STEP end3             ok
+MEM start=8355008 after_end=8384788 final=8384788 delta=29780
+STEP mem_restored     ok
+LIFECYCLE pass=1 fails=0
+LIFECYCLE_DONE

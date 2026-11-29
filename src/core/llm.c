@@ -168,6 +168,12 @@ int llm_set_worker_core(llm_t *m, int core)
         RT_LOGE(TAG, "worker core %d: expected 0, 1, AUTO or SAME", core);
         return -1;
     }
+    // Setting the policy it already has must not churn the worker: the model
+    // loader re-applies the config, and restarting there would move a worker
+    // that is already on the right core.
+    if (m->worker_core == core) {
+        return 0;
+    }
 #if DUAL_CORE
     // Safe between forward passes: stop the worker and let the next pass
     // recreate it on the new core. The worker only ever blocks in

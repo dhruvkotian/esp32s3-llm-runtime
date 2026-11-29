@@ -2,3 +2,8 @@
 # context line is " " and git's whitespace check flags it. The patch is a
 # generated record of the source, not hand-written code.
 provenance/*.patch -whitespace
+
+# Raw UART captures are stored byte-for-byte, including their CRLF line
+# endings. Rewriting them to satisfy the whitespace check would corrupt the
+# record, so exempt them instead.
+logs/*.log -whitespace

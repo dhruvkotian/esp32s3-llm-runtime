@@ -70,7 +70,7 @@
      int32_t acc;
      int32_t cnt = n >> 4;
      __asm__ volatile(
-@@ -143,6 +143,48 @@
+@@ -143,6 +143,54 @@
          :
          : "a14", "memory");
      return acc;
@@ -99,6 +99,12 @@
 +        RT_LOGE(TAG, "worker core %d: expected 0, 1, AUTO or SAME", core);
 +        return -1;
 +    }
++    // Setting the policy it already has must not churn the worker: the model
++    // loader re-applies the config, and restarting there would move a worker
++    // that is already on the right core.
++    if (m->worker_core == core) {
++        return 0;
++    }
 +#if DUAL_CORE
 +    // Safe between forward passes: stop the worker and let the next pass
 +    // recreate it on the new core. The worker only ever blocks in
@@ -119,7 +125,7 @@
  }
  
  static bool take(size_t *off, size_t n, size_t size, size_t *out)
-@@ -312,10 +354,10 @@
+@@ -312,10 +360,10 @@
  {
      static bool luts_ready;
      if (!luts_ready) {
@@ -132,7 +138,7 @@
      }
  }
  
-@@ -377,12 +419,12 @@
+@@ -377,12 +425,12 @@
      if (!m->x || !m->xb || !m->xb2 || !m->qbuf || !m->hb || !m->hb2 ||
          !m->att || !m->logits || !m->key_cache || !m->value_cache ||
          (m->hot > 0 && (!m->khot || !m->vhot))) {
@@ -147,7 +153,7 @@
          return -4;
      }
  #endif
-@@ -397,7 +439,7 @@
+@@ -397,7 +445,7 @@
          || !m->vbuf0 || !m->vbuf1
  #endif
          ) {
@@ -156,7 +162,7 @@
          return -4;
      }
  #endif
-@@ -407,7 +449,7 @@
+@@ -407,7 +455,7 @@
      }
      m->qx = al(m->stride_max, true, true);
      if (!m->qx) {
@@ -165,7 +171,7 @@
          return -4;
      }
  
-@@ -420,11 +462,11 @@
+@@ -420,11 +468,11 @@
      m->rope_cos = al(rope_n * sizeof(float), false, false);
      m->rope_sin = al(rope_n * sizeof(float), false, false);
      if (!m->rope_cos || !m->rope_sin) {
@@ -179,7 +185,7 @@
          for (int pos = 0; pos < m->ctx; pos++) {
              for (int j = 0; j < m->rope_stride; j++) {
                  int i = j * 2;
-@@ -435,8 +477,8 @@
+@@ -435,8 +483,8 @@
                  m->rope_sin[(size_t)pos * m->rope_stride + j] = sinf(val);
              }
          }
@@ -190,7 +196,7 @@
      }
      return 0;
  }
-@@ -447,7 +489,7 @@
+@@ -447,7 +495,7 @@
      // The worker blocks on a notification between layers, so deleting it here
      // is safe as long as no forward pass is in flight.
      if (m->attn_task) {
@@ -199,7 +205,7 @@
          m->attn_task = NULL;
      }
  #endif
-@@ -516,13 +558,14 @@
+@@ -516,13 +564,14 @@
  {
      luts_init_once();
      memset(m, 0, sizeof(*m));
@@ -216,7 +222,7 @@
          return -2;
      }
      m->dim = dim;
-@@ -590,7 +633,7 @@
+@@ -590,7 +639,7 @@
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (off != size) {
@@ -225,7 +231,7 @@
      }
      return 0;
  }
-@@ -654,6 +697,7 @@
+@@ -654,6 +703,7 @@
  
  int llm_int8_alloc(llm_t *m, bool prefer_internal)
  {
@@ -233,7 +239,7 @@
      qspec_t specs[8];
      build_qspecs(m, specs);
  
-@@ -670,7 +714,7 @@
+@@ -670,7 +720,7 @@
      }
  
      uint8_t *slab = prefer_internal ? al(total, true, true) : NULL;
@@ -242,7 +248,7 @@
          free(slab);
          slab = NULL;
      }
-@@ -680,10 +724,10 @@
+@@ -680,10 +730,10 @@
          // heap spans several regions). Allocate biggest-first so the small
          // matrices can use the smaller regions instead of one 55 KB matrix
          // being pushed into PSRAM.
@@ -255,7 +261,7 @@
      }
      m->int8_slab = slab;
  
-@@ -717,7 +761,7 @@
+@@ -717,7 +767,7 @@
                               // the worker alive; otherwise the whole 260,608 B
                               // fits internal and the worker cannot start.
                               prefer_internal && i != 0)) {
@@ -264,7 +270,7 @@
              return -1;
          }
      }
-@@ -729,7 +773,7 @@
+@@ -729,7 +779,7 @@
          } else if (!specs[i].q->scale) {
              specs[i].q->scale = al(n, prefer_internal, false);
              if (!specs[i].q->scale) {
@@ -273,7 +279,7 @@
                  return -1;
              }
          }
-@@ -744,13 +788,13 @@
+@@ -744,13 +794,13 @@
                              &m->wo, &m->w1, &m->w2, &m->w3 };
      for (int i = 0; i < 8; i++) {
          size_t n = (size_t)all[i]->rows * all[i]->stride;
@@ -289,7 +295,7 @@
               (unsigned)in_sram, (unsigned)in_psram, m->int8_slab ? "yes" : "no");
  }
  
-@@ -760,7 +804,7 @@
+@@ -760,7 +810,7 @@
      build_qspecs(m, specs);
      for (int i = 0; i < 8; i++) {
          if (!specs[i].q->q || !specs[i].q->scale) {
@@ -298,7 +304,7 @@
              return -1;
          }
          qmat_fill(specs[i].q, specs[i].src);
-@@ -794,12 +838,12 @@
+@@ -794,12 +844,12 @@
  {
      size_t w = llm_int8_bytes(m);
      size_t kv = 2 * (size_t)m->n_layers * m->ctx * m->kv_dim * sizeof(float);
@@ -313,7 +319,7 @@
               (unsigned)kv8, (unsigned)kvs, (unsigned)(kv8 + kvs));
  #endif
  }
-@@ -885,7 +929,7 @@
+@@ -885,7 +935,7 @@
      async_memcpy_config_t cfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
      cfg.backlog = 4;
      if (esp_async_memcpy_install(&cfg, (async_memcpy_handle_t *)&m->dma) != ESP_OK) {
@@ -322,7 +328,7 @@
          m->dma = NULL;
          return -1;
      }
-@@ -966,12 +1010,12 @@
+@@ -966,12 +1016,12 @@
      const size_t loff = (size_t)l * m->ctx * kv;
  
  #define ACYC(idx) do { \
@@ -337,7 +343,7 @@
          float *qh = m->qbuf + h * hs;
          const int g = h / m->kv_mul;
          const size_t hoff = (size_t)(l * m->n_kv_heads + g) * m->hot * hs;
-@@ -1098,19 +1142,16 @@
+@@ -1098,19 +1148,16 @@
  }
  
  #if DUAL_CORE
@@ -359,7 +365,7 @@
      }
  }
  
-@@ -1121,18 +1162,29 @@
+@@ -1121,18 +1168,29 @@
      if (m->dc_ready) {
          return 0;
      }
@@ -398,7 +404,7 @@
      return 0;
  }
  #endif
-@@ -1140,20 +1192,20 @@
+@@ -1140,20 +1198,20 @@
  void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
  {
      const int dim = m->dim, hid = m->hidden_dim;
@@ -425,7 +431,7 @@
  }
  
  static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
-@@ -1178,9 +1230,9 @@
+@@ -1178,9 +1236,9 @@
      }
  
      // Section timing: only accumulated on the int8 path.
@@ -437,7 +443,7 @@
                    m->prof[idx] += (uint64_t)(now_ - pt); pt = now_; } \
      } while (0)
  
-@@ -1301,9 +1353,9 @@
+@@ -1301,9 +1359,9 @@
              m->attn_l = l;
              m->attn_pos = pos;
              m->attn_q8 = q8;
@@ -449,7 +455,7 @@
          } else {
              attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
          }
-@@ -1344,7 +1396,7 @@
+@@ -1344,7 +1402,7 @@
              PROF(5);
              mm_f(m->xb2, m->hb, m->f_w2 + (size_t)l * hid * dim, dim, hid);
          }
@@ -458,7 +464,7 @@
          for (int i = 0; i < dim; i++) {
              m->x[i] += m->xb2[i];
          }
-@@ -1353,8 +1405,8 @@
+@@ -1353,8 +1411,8 @@
              // The residual add used to sit inside that window, so charge it
              // here to keep prof[6]'s published "w2 + residual" meaning. Then
              // reset the section timer so PROF(7) is only norm + logits.
