@@ -280,14 +280,22 @@ experts) weights partition from the unused FAT area, never from an OTA slot.
 
 #### Stage 6: no-PSRAM profile and energy
 
-Add a no-PSRAM row to the compatibility matrix. This does not require every
-model to run without PSRAM. It requires the allocator to handle absent PSRAM,
-unsupported configurations to be detected, a sufficiently small synthetic model
-to use the internal-memory path where feasible, and errors instead of crashes.
+Status: complete for the no-PSRAM profile, and complete as a documented
+blocker for energy. `docs/NO-PSRAM.md` builds the firmware with
+`PSRAM=disabled`, serves external-tier requests from internal memory when the
+part is absent, and retiers the planner so a model that fits is supported and
+one that does not is refused with the failing allocation named. A 14,280 B
+synthetic model loads and generates entirely from internal SRAM; the 290,816 B
+model is refused before allocation and the small model stays usable. The board
+capture runs 12 of 12 checks.
 
-Record idle power, generation power, total energy, generated tokens and energy
-per token at fixed clocks and consistent peripheral activity. Energy numbers
-from different boards or power configurations are not comparable.
+`docs/ENERGY.md` fixes the clock, card state and radio, and prints timestamped
+idle, prefill and decode windows around a 128-token prefill and 128 greedy
+tokens. The committed capture records 5.000 s idle, 0.506 s prefill, 0.881 s
+decode and 145.31 tok/s. Power and energy per token are not recorded because
+this environment has no current-sense instrument; the document states that as
+the blocker and gives the arithmetic for a meter trace instead of substituting
+a datasheet number.
 
 **Acceptance criteria.**
 
@@ -318,8 +326,8 @@ from different boards or power configurations are not comparable.
       cache misses, mapping overhead and available mapping capacity.
 - [x] Flash is not adopted as the primary paging source until those
       measurements exist.
-- [ ] A no-PSRAM profile is tested, or the limitation is stated explicitly.
-- [ ] Energy per token is recorded in the compatibility matrix, or the missing
+- [x] A no-PSRAM profile is tested, or the limitation is stated explicitly.
+- [x] Energy per token is recorded in the compatibility matrix, or the missing
       instrumentation is stated as the blocker.
 
 **Dependencies.** v0.3.0 envelope, plus the memory fields in the v0.2.0

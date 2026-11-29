@@ -89,6 +89,13 @@ static uint32_t add(pc_t *p, const char *name, uint32_t phases,
                    rt_plan_tier_t tier, uint64_t requested, uint32_t align,
                    bool transient, bool working)
 {
+    // Without PSRAM every external-tier item is planned in internal memory,
+    // which is also where the allocator serves it (see caps_for_alloc in
+    // rt_platform_espidf.c). The verdict then compares the whole set against
+    // the internal heap instead of reporting a phantom PSRAM shortfall.
+    if (tier == RT_TIER_PSRAM && p->mem && !p->mem->has_psram) {
+        tier = RT_TIER_INTERNAL;
+    }
     uint32_t a = align ? align : p->c->alloc_align;
     if (a == 0) {
         a = 1;
@@ -296,6 +303,14 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
         out->kv_internal = sat32((uint64_t)out->kv_internal +
                                  add(&p, "kv a8", RESIDENT, RT_TIER_INTERNAL,
                                      (uint64_t)C, 16, false, true));
+    }
+
+    // The breakdown follows the tier that add() actually used. With no PSRAM
+    // the resident KV bytes are internal, so they must not be reported twice
+    // or counted against an absent heap.
+    if (!mem->has_psram) {
+        out->kv_internal = sat32((uint64_t)out->kv_internal + out->kv_psram);
+        out->kv_psram = 0;
     }
 
     if (cfg->dual_core) {
@@ -578,12 +593,18 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
                                       out->working_internal
                                   ? cfg->active.working_internal
                                   : out->working_internal;
+            // Without PSRAM the old and the staged blob are internal too.
+            if (!mem->has_psram) {
+                peak_i += cfg->active.blob_bytes + model->container_bytes;
+            }
             uint64_t peak_p = (cfg->active.working_psram >
                                        out->working_psram
                                    ? cfg->active.working_psram
                                    : out->working_psram) +
-                              cfg->active.blob_bytes +
-                              model->container_bytes;
+                              (mem->has_psram
+                                   ? cfg->active.blob_bytes +
+                                         model->container_bytes
+                                   : 0);
             over = peak_i > cap_i || peak_p > cap_p;
         }
         if (over) {

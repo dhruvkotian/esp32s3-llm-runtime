@@ -126,8 +126,7 @@ All notable changes to this project are documented here. The format follows
   the new sources. Partition images use a 16-byte prefix so the image stays
   aligned; the loader stages every block into the PSRAM hot set, so a skewed
   mapping still works in both access modes. The board comparison runs the same
-  707,456 B
-  sidecar and the same 24-token trace three ways. With four slots the whole
+  707,456 B sidecar and the same 24-token trace three ways. With four slots the whole
   4-expert set fits and SD, partition reads and mapped mode A all reach about
   121.6 tok/s decode, though the 24-token call is 487 ms on SD against 348 ms
   on the mapped source because the reads land in the first token. With two
@@ -140,6 +139,24 @@ All notable changes to this project are documented here. The format follows
   successfully. The raw capture is `logs/hw/storage_2026-11-29.log`.
   `make check-storage` adds 108 host checks for all three backends, alignment
   and backend switching.
+- v0.4.0 Stage 6 no-PSRAM profile (`docs/NO-PSRAM.md`): a `PSRAM=disabled`
+  build now serves `RT_MEM_SPIRAM` requests from internal memory when the
+  external heap is absent, and the planner retiers every external item to
+  internal so a model that fits is `SUPPORTED` and one that does not is
+  `INSUFFICIENT_INTERNAL` with the failing allocation named. `begin()` still
+  refuses an absent part by default through `Config::requirePsram`; the profile
+  opts in explicitly. On the board a 14,280 B synthetic model loads and
+  generates entirely from internal SRAM, and the 290,816 B model is refused
+  before allocation while the small model stays usable. The capture is
+  `logs/hw/no_psram_2026-11-29.log` with 12 of 12 checks passing.
+- v0.4.0 Stage 6 energy harness (`docs/ENERGY.md`): `examples/energy_bench`
+  fixes the clock, the card state and the radio, prints timestamped idle,
+  prefill and decode windows, and runs 128 greedy tokens after a 128-token
+  prefill. The committed capture records a 5.000 s idle window, 0.506 s of
+  prefill, 0.881 s of decode and 145.31 tok/s. Power and energy per token are
+  not recorded: this environment has no current-sense instrument, and the
+  document states that as the blocker instead of substituting a datasheet
+  number.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

@@ -36,16 +36,30 @@ static uint32_t caps_from_flags(unsigned flags) {
   return caps;
 }
 
+// A build with PSRAM disabled still links the same core. A request for the
+// external tier then has to be served from internal memory instead of failing
+// on a heap that does not exist. The fallback only applies when the part is
+// absent, so a board with PSRAM keeps its placement rules.
+static uint32_t caps_for_alloc(unsigned flags) {
+  uint32_t caps = caps_from_flags(flags);
+  if ((caps & MALLOC_CAP_SPIRAM) &&
+      heap_caps_get_total_size(MALLOC_CAP_SPIRAM) == 0) {
+    caps &= ~MALLOC_CAP_SPIRAM;
+    caps |= MALLOC_CAP_INTERNAL;
+  }
+  return caps;
+}
+
 void *rt_alloc(size_t bytes, unsigned flags) {
-  return heap_caps_malloc(bytes, caps_from_flags(flags));
+  return heap_caps_malloc(bytes, caps_for_alloc(flags));
 }
 
 void *rt_alloc_aligned(size_t align, size_t bytes, unsigned flags) {
-  return heap_caps_aligned_alloc(align, bytes, caps_from_flags(flags));
+  return heap_caps_aligned_alloc(align, bytes, caps_for_alloc(flags));
 }
 
 void *rt_calloc(size_t count, size_t size, unsigned flags) {
-  return heap_caps_calloc(count, size, caps_from_flags(flags));
+  return heap_caps_calloc(count, size, caps_for_alloc(flags));
 }
 
 void rt_free(void *p) { free(p); }

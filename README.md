@@ -87,6 +87,8 @@ provenance record (`provenance/`), not a dependency.
 | `docs/KV-BENCH.md` | v0.4.0 Stage 3E: KV memory, prefill, decode and prefix reuse on the board |
 | `docs/EXPERT-CACHE.md` | v0.4.0 Stage 4: expert-cache audit and the streamed hot set |
 | `docs/STORAGE-BACKEND-COMPARISON.md` | v0.4.0 Stage 5: SD, partition reads and mapped flash for the expert loader |
+| `docs/NO-PSRAM.md` | v0.4.0 Stage 6: the no-PSRAM build, allocator fallback and planner retier |
+| `docs/ENERGY.md` | v0.4.0 Stage 6: the energy harness, timing capture and the missing-instrument blocker |
 | `docs/ALLOCATIONS.md` | every runtime allocation, with its expression, tier and lifetime |
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |
@@ -95,6 +97,9 @@ provenance record (`provenance/`), not a dependency.
 | `examples/mem_bench/` | hardware benchmark: memory phases, SD and mapped flash |
 | `examples/mem_plan/` | hardware acceptance: requiredMemory, refusals, switch peak, no leak |
 | `examples/kv_bench/` | hardware benchmark: KV bytes, prefill, decode and prefix reuse |
+| `examples/storage_bench/` | hardware comparison: SD, partition reads and mapped flash |
+| `examples/no_psram_bench/` | hardware acceptance: no-PSRAM build, small model, named refusal |
+| `examples/energy_bench/` | hardware harness: timestamped idle, prefill and decode windows |
 | `examples/model_switch_test/` | hardware acceptance: discovery, integrity, switching, rollback |
 | `tools/bench_summary.py` | summarise a `mem_bench` capture (median, p95, worst) |
 | `tools/capture_gate.py` | start a gated benchmark and capture the raw UART log |

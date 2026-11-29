@@ -69,6 +69,26 @@ static rt_plan_model_t synthetic48(void)
     return m;
 }
 
+static rt_plan_model_t tiny_model(void)
+{
+    rt_plan_model_t m;
+    memset(&m, 0, sizeof(m));
+    m.dim = 8;
+    m.hidden = 16;
+    m.layers = 1;
+    m.heads = 2;
+    m.kv_heads = 1;
+    m.vocab = 259;
+    m.seq = 64;
+    m.ctx = 64;
+    m.container_bytes = 14280;
+    m.tok_bytes = 3624;
+    m.weights_bytes = 8000;
+    m.norm_bytes = 96;
+    m.max_token_length = 6;
+    return m;
+}
+
 static rt_plan_config_t board(void)
 {
     rt_plan_config_t c;
@@ -311,8 +331,29 @@ static void test_failures(void)
     c.mem.psram.total = 0;
     c.mem.psram.largest = 0;
     check(rt_plan_compute(&m, &c, &p, items, 96) == 0, "no psram plans");
-    check(p.status == RT_PLAN_INSUFFICIENT_PSRAM,
-          "no PSRAM reports INSUFFICIENT_PSRAM");
+    check(p.status == RT_PLAN_INSUFFICIENT_INTERNAL,
+          "no PSRAM reports INSUFFICIENT_INTERNAL for a PSRAM-sized model");
+
+    // A model small enough for the internal heap must plan without PSRAM:
+    // every external-tier item is retiered to internal, so the plan asks for
+    // zero external bytes instead of reporting a phantom shortfall.
+    rt_plan_model_t tiny = tiny_model();
+    c = board();
+    c.mem.has_psram = false;
+    c.mem.psram.free = 0;
+    c.mem.psram.total = 0;
+    c.mem.psram.largest = 0;
+    check(rt_plan_compute(&tiny, &c, &p, items, 96) == 0,
+          "tiny model plans without PSRAM");
+    check(p.status == RT_PLAN_SUPPORTED,
+          "tiny model is supported without PSRAM");
+    check(p.phase_psram[RT_PHASE_I_DECODE] == 0 && p.largest_psram == 0,
+          "no-PSRAM plan asks for no external bytes");
+    check(p.kv_psram == 0 && p.kv_internal > 0,
+          "no-PSRAM plan reports the KV bytes as internal");
+    int blob = find_item(items, (int)p.items, "model blob");
+    check(blob >= 0 && items[blob].tier == RT_TIER_INTERNAL,
+          "the model blob is planned in internal memory");
 
     c = board();
     c.mem.internal.largest = 4096;

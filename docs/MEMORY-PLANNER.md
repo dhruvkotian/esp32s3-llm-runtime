@@ -52,7 +52,12 @@ running model exactly as it was and returns `RT_ERR_PLAN_INTERNAL`,
 `RT_ERR_PLAN_PSRAM`, `RT_ERR_PLAN_FRAGMENTED` or `RT_ERR_PLAN_SWITCH`.
 
 The error message names the largest allocation that did not fit and the tier's
-free bytes. A missing PSRAM part is `RT_ERR_NO_PSRAM`, not a capacity error.
+free bytes. `Config::requirePsram` defaults to true, and `begin()` returns
+`RT_ERR_NO_PSRAM` before any model is touched when the part is absent. A caller
+that sets it to false opts into the no-PSRAM profile: `add()` then plans every
+external-tier item in internal memory, and a model that does not fit is
+`INSUFFICIENT_INTERNAL` rather than a phantom PSRAM shortfall. See
+`docs/NO-PSRAM.md` for the board capture.
 
 `Config::stackFloor` is the minimum calling-task headroom the caller accepts.
 The default is the 2,236 B measured in the Stage 1 stress run. The plan reports
@@ -225,7 +230,7 @@ because the old working set is still live.
 |---|---|---|
 | `SUPPORTED` | every phase fits, including the largest contiguous request | `RT_OK` |
 | `INSUFFICIENT_INTERNAL` | internal SRAM cannot supply the resident set | `RT_ERR_PLAN_INTERNAL` |
-| `INSUFFICIENT_PSRAM` | PSRAM cannot supply the resident set | `RT_ERR_PLAN_PSRAM`, or `RT_ERR_NO_PSRAM` when the part is absent |
+| `INSUFFICIENT_PSRAM` | PSRAM is present but cannot supply the resident set | `RT_ERR_PLAN_PSRAM` |
 | `FRAGMENTATION_RISK` | total free bytes suffice but no single block is large enough | `RT_ERR_PLAN_FRAGMENTED` |
 | `INSUFFICIENT_SWITCH_MEMORY` | the switch peak does not fit next to the active model | `RT_ERR_PLAN_SWITCH` |
 
