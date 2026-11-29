@@ -114,6 +114,19 @@ class LlmRuntime {
     float tokensPerSecond = 0.0f;
   };
 
+  // Exact bytes held by the KV manager for the loaded model, split the way
+  // docs/KV-CACHE.md describes them. Zero when no model is loaded.
+  struct KvBytes {
+    size_t fp32 = 0;      // K and V, fp32
+    size_t int8Cache = 0; // int8 K/V copies and their scales
+    size_t hot = 0;       // fp32 hot window
+    size_t rope = 0;      // rotary table
+    size_t scratch = 0;   // scores, folded weights and staging
+    size_t total() const {
+      return fp32 + int8Cache + hot + rope + scratch;
+    }
+  };
+
   // Expert-cache counters for the bound sidecar. A request is one expert
   // selected for one layer call, so a top-k call makes k requests. These are
   // measurements, not a replacement policy; v0.4.0 adds the policy.
@@ -241,9 +254,9 @@ class LlmRuntime {
   // Returns the number of tokens generated, or a negative code.
   int generate(const char *prompt, const GenerateOptions &opt,
                TokenCallback cb = nullptr, void *user = nullptr);
-  // Starts a fresh sequence. The prompt is prefilled from position 0; any KV
-  // state from an earlier call is invalidated. Returns RT_ERR_CTX when the
-  // prompt does not fit the configured context.
+  // Starts a sequence, reusing the longest verified prefix from the previous
+  // call, then prefills the rest. Returns RT_ERR_CTX when the prompt does not
+  // fit the configured context. stats().prefixReused reports the saving.
   int generateTokens(const int *ids, int count, const GenerateOptions &opt,
                      TokenCallback cb = nullptr, void *user = nullptr);
 
@@ -253,6 +266,8 @@ class LlmRuntime {
   bool resetContext();
 
   const Stats &stats() const;
+  // Exact KV bytes for the loaded model, or a zero struct when none is loaded.
+  KvBytes kvBytes() const;
   State state() const;
   // Effective context of the loaded model, or 0 when none is loaded. This is
   // Config::contextLength when it was set, otherwise the model's own ctx.

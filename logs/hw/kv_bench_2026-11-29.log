@@ -1,0 +1,79 @@
+KV_BENCH begin
+arduino_core=3.3.12 cpu_mhz=240 backend=XTENSA_PIE_ASM
+KV model=/sdcard/models/default.m8
+KV geometry dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+KV ctx=64 capacity=64 fp32=81920 int8=30720 hot=20480 rope=16384 scratch=1120 total=150624
+PASS  configured context is applied
+PASS  cold prefill runs
+PASS  a cold prefill reuses nothing
+KV ctx=64 cold_prefill tokens=48 us=147273 per_token_us=3068
+PASS  an identical prompt reuses all but one token
+PASS  the reused prefix predicts the same first token
+KV ctx=64 prefix identical reuse=47 ttft_us=3831 top1_match=1
+PASS  a shared prefix reuses the common tokens
+KV ctx=64 prefix shared reuse=40 ttft_us=30297
+PASS  cold prefill of the second prompt runs
+PASS  the shared prefix predicts the same first token
+KV ctx=64 prefix shared top1_match=1
+PASS  decode runs
+KV ctx=64 decode tokens=16 us=64194 per_token_us=4012 tok_s=249
+KV ctx=64 reset us=0 iters=1000
+PASS  reset is cheap
+KV ctx=64 peak psram_min_free=7650640 psram_free=7883624 internal_min_free=65052 internal_free=65160
+KV ctx=128 capacity=128 fp32=163840 int8=61440 hot=20480 rope=32768 scratch=1760 total=280288
+PASS  configured context is applied
+PASS  cold prefill runs
+PASS  a cold prefill reuses nothing
+KV ctx=128 cold_prefill tokens=48 us=145938 per_token_us=3040
+PASS  an identical prompt reuses all but one token
+PASS  the reused prefix predicts the same first token
+KV ctx=128 prefix identical reuse=47 ttft_us=3832 top1_match=1
+PASS  a shared prefix reuses the common tokens
+KV ctx=128 prefix shared reuse=40 ttft_us=30076
+PASS  cold prefill of the second prompt runs
+PASS  the shared prefix predicts the same first token
+KV ctx=128 prefix shared top1_match=1
+PASS  decode runs
+KV ctx=128 decode tokens=16 us=64161 per_token_us=4010 tok_s=249
+KV ctx=128 reset us=0 iters=1000
+PASS  reset is cheap
+KV ctx=128 peak psram_min_free=7518800 psram_free=7751784 internal_min_free=64388 internal_free=64516
+KV ctx=256 capacity=256 fp32=327680 int8=122880 hot=20480 rope=65536 scratch=3040 total=539616
+PASS  configured context is applied
+PASS  cold prefill runs
+PASS  a cold prefill reuses nothing
+KV ctx=256 cold_prefill tokens=48 us=144258 per_token_us=3005
+PASS  an identical prompt reuses all but one token
+PASS  the reused prefix predicts the same first token
+KV ctx=256 prefix identical reuse=47 ttft_us=3819 top1_match=1
+PASS  a shared prefix reuses the common tokens
+KV ctx=256 prefix shared reuse=40 ttft_us=29661
+PASS  cold prefill of the second prompt runs
+PASS  the shared prefix predicts the same first token
+KV ctx=256 prefix shared top1_match=1
+PASS  decode runs
+KV ctx=256 decode tokens=16 us=63259 per_token_us=3953 tok_s=252
+KV ctx=256 reset us=0 iters=1000
+PASS  reset is cheap
+KV ctx=256 peak psram_min_free=7255120 psram_free=7488104 internal_min_free=63096 internal_free=63208
+KV ctx=512 capacity=512 fp32=655360 int8=245760 hot=20480 rope=131072 scratch=5600 total=1058272
+PASS  configured context is applied
+PASS  cold prefill runs
+PASS  a cold prefill reuses nothing
+KV ctx=512 cold_prefill tokens=48 us=142772 per_token_us=2974
+PASS  an identical prompt reuses all but one token
+PASS  the reused prefix predicts the same first token
+KV ctx=512 prefix identical reuse=47 ttft_us=3695 top1_match=1
+PASS  a shared prefix reuses the common tokens
+KV ctx=512 prefix shared reuse=40 ttft_us=29033
+PASS  cold prefill of the second prompt runs
+PASS  the shared prefix predicts the same first token
+KV ctx=512 prefix shared top1_match=1
+PASS  decode runs
+KV ctx=512 decode tokens=16 us=62067 per_token_us=3879 tok_s=257
+KV ctx=512 reset us=0 iters=1000
+PASS  reset is cheap
+KV ctx=512 peak psram_min_free=6727760 psram_free=6960744 internal_min_free=60468 internal_free=60584
+KV_BENCH checks=40 fails=0
+KV_BENCH pass=1
+KV_BENCH_DONE

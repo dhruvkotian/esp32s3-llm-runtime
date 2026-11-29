@@ -38,6 +38,14 @@ All notable changes to this project are documented here. The format follows
   exist, at most 256 leading ids are retained, and `stats().prefixReused`
   reports the saving. A model load, a context reset, a MoE rebind or a router
   change drops the retained prefix.
+- v0.4.0 Stage 3E KV benchmark (`docs/KV-BENCH.md`): `examples/kv_bench/`
+  measures exact KV bytes, prefill, decode, identical and shared prefix reuse,
+  reset cost and heap low-water marks at contexts 64, 128, 256 and 512.
+  `LlmRuntime::kvBytes()` exposes the manager's byte breakdown. The capture
+  is committed raw at `logs/hw/kv_bench_2026-11-29.log`: 40 checks, 0
+  failures. An identical prompt drops TTFT from about 143 ms to 3.7 ms and a
+  shared 40-token prefix to about 29 ms, with top-1 agreement at every
+  context.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

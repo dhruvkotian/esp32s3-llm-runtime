@@ -919,6 +919,20 @@ LlmRuntime::State LlmRuntime::state() const {
   return impl_ ? impl_->state : UNINIT;
 }
 
+LlmRuntime::KvBytes LlmRuntime::kvBytes() const {
+  KvBytes b;
+  if (!impl_ || !impl_->core.model_loaded) {
+    return b;
+  }
+  const kv_cache_t *kv = &impl_->core.llm.kv;
+  b.fp32 = kv_cache_fp32_bytes(kv);
+  b.int8Cache = kv_cache_int8_bytes(kv);
+  b.hot = kv_cache_hot_bytes(kv);
+  b.rope = kv_cache_rope_bytes(kv);
+  b.scratch = kv_cache_scratch_bytes(kv);
+  return b;
+}
+
 int LlmRuntime::contextLength() const {
   if (!impl_ || !impl_->core.model_loaded) {
     return 0;

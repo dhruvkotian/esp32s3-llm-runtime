@@ -187,8 +187,9 @@ fuzzy prefix matching, or persistence of the cache to flash.
 
 ## Measured footprint
 
-The manager's totals reconcile the Stage 1 measurement exactly. For
-stories260k (dim 64, 5 layers, kv_dim 32, 4 KV heads, ctx 512, hot 16):
+The manager owns two kinds of memory: the caches that scale with the context
+and the attention scratch that only the KV path uses. For stories260k (dim 64,
+5 layers, kv_dim 32, 4 KV heads, ctx 512, hot 16):
 
 | Group | Bytes |
 |---|---:|
@@ -197,11 +198,18 @@ stories260k (dim 64, 5 layers, kv_dim 32, 4 KV heads, ctx 512, hot 16):
 | scales | 81,920 |
 | hot window | 20,480 |
 | rotary table | 131,072 |
-| **total** | **1,052,672** |
+| **cache subtotal** | **1,052,672** |
+| attention scratch | 5,600 |
+| **manager total** | **1,058,272** |
 
-That is the 1,052,672 B the Stage 1 audit found, and it is why the earlier
-266,240 B int8-only estimate was wrong. For synthetic48 (dim 48, 4 layers,
-kv_dim 24, 2 KV heads, ctx 256, head size 12):
+The 1,052,672 B subtotal is what the Stage 1 audit found, and it is why the
+earlier 266,240 B int8-only estimate was wrong. The 5,600 B of scratch is
+`att`, `att2`, `a8`, `a8_2` plus the fixed per-position staging; Stage 1 did
+not count it. `LlmRuntime::kvBytes().total()` reports the manager total, and
+`docs/KV-BENCH.md` records both numbers at four context lengths.
+
+For synthetic48 (dim 48, 4 layers, kv_dim 24, 2 KV heads, ctx 256, head size
+12):
 
 | Group | Bytes | Tier |
 |---|---:|---|

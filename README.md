@@ -84,6 +84,7 @@ provenance record (`provenance/`), not a dependency.
 | `docs/MEMORY-BENCHMARKS.md` | v0.4.0 Stage 1: internal SRAM, PSRAM, SD and mapped flash measurements |
 | `docs/MEMORY-PLANNER.md` | v0.4.0 Stage 2: the pre-allocation memory plan and its board checks |
 | `docs/KV-CACHE.md` | v0.4.0 Stage 3: the KV-cache manager, its buffers and lifecycle |
+| `docs/KV-BENCH.md` | v0.4.0 Stage 3E: KV memory, prefill, decode and prefix reuse on the board |
 | `docs/ALLOCATIONS.md` | every runtime allocation, with its expression, tier and lifetime |
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |
@@ -91,6 +92,7 @@ provenance record (`provenance/`), not a dependency.
 | `examples/moe_generalisation/` | hardware regression: top-k, per-layer mask, MoE stats |
 | `examples/mem_bench/` | hardware benchmark: memory phases, SD and mapped flash |
 | `examples/mem_plan/` | hardware acceptance: requiredMemory, refusals, switch peak, no leak |
+| `examples/kv_bench/` | hardware benchmark: KV bytes, prefill, decode and prefix reuse |
 | `examples/model_switch_test/` | hardware acceptance: discovery, integrity, switching, rollback |
 | `tools/bench_summary.py` | summarise a `mem_bench` capture (median, p95, worst) |
 | `tools/capture_gate.py` | start a gated benchmark and capture the raw UART log |
