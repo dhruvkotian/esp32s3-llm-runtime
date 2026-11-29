@@ -34,10 +34,14 @@ All notable changes to this project are documented here. The format follows
   occupancy and peak occupancy, plus mode-independent fetch count, bytes and
   time. `LlmRuntime::MoeStats` exposes them, and `moe_trace_rec_t` carries the
   full selection in `ek`/`gk`.
-- `host/check_moe.sh` and `make check-moe`: 325 checks under ASan/UBSan across
+- `host/check_moe.sh` and `make check-moe`: 340 checks under ASan/UBSan across
   a version 2 sidecar with every layer enabled, a version 2 sidecar with mask
   0 (bit-exact dense equivalence), a version 1 sidecar, and a 32-layer version
-  2 sidecar at the envelope maximum.
+  2 sidecar at the envelope maximum. The dense control is repeated after the
+  k arms have staged experts, so it covers the case a device run found.
+- `examples/moe_generalisation/`: board regression for top-k 1..experts, a
+  single disabled layer, a mask of 0 against a fresh dense load, and the cache
+  statistics. Raw captures are in `logs/hw/`.
 
 ### Changed
 
@@ -67,7 +71,6 @@ All notable changes to this project are documented here. The format follows
   internal SRAM. A device run of the mask-0 control found it; the host probe
   now stages experts first and then compares the dense logits with the pre-bind
   reference.
-
 - `rt_core_load()` returns `RT_ERR_UNSUPPORTED` for a valid container whose
   shape is outside the envelope, before the live model is touched.
   `llm_init_config()` repeats the check and reports a shape error to direct

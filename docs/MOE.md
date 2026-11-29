@@ -208,11 +208,13 @@ numbers.
 
 ## Evidence
 
-`host/check_moe.sh` builds four synthetic fixtures and runs 325 checks under
+`host/check_moe.sh` builds four synthetic fixtures and runs 340 checks under
 ASan/UBSan: deterministic selection for `k = 1..4`, equal-score ties, gate
 sums, a partial mask, both access modes, a mask-0 dense control compared
 bit-for-bit with the same model loaded without a sidecar, a version 1 sidecar,
-and a 32-layer version 2 sidecar at the envelope maximum.
+and a 32-layer version 2 sidecar at the envelope maximum. The dense control is
+repeated after experts have been staged, because that is when a disabled layer
+could still be holding expert weights.
 
 The same probe pins the silu/exp interpolation edges. Those tables are part of
 the FFN the MoE hook calls, and the clamp index used to read one entry past the
