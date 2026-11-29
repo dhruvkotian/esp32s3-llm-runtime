@@ -94,8 +94,17 @@ with open(path, "w") as f:
 EOF
 }
 
+genv3() { # $1 = stem
+    python3 make_test_model.py "$TMP/$1.m8" "$TMP/$1.moe" \
+        --moe-version 3 --moe-experts 4 >/dev/null
+    python3 ../tools/m8_manifest.py --model "$TMP/$1.m8" \
+        --moe "$TMP/$1.moe" --id test-model --name "Test Model" \
+        --license-weights CC0-1.0 --license-tokenizer CC0-1.0 >/dev/null
+}
+
 gen base
 gen pair moe
+genv3 v3
 
 # --- happy paths ----------------------------------------------------------
 run "valid manifest, header only" 0 inspect "$TMP/base.m8"
@@ -117,6 +126,10 @@ run "find an unknown id" -110 find "$TMP" no-such-model
 
 run "valid sidecar" 0 inspect "$TMP/pair.m8" h
 kv  "  sidecar is reported" moe 1
+
+run "version 3 sidecar" 0 inspect "$TMP/v3.m8" h
+kv  "  version 3 sidecar is reported" moe 1
+kv  "  version 3 hash was checked" hash_checked 1
 
 # --- integrity ------------------------------------------------------------
 fresh tamper base

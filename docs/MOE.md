@@ -17,7 +17,7 @@ little-endian. Offsets in the header are relative to the payload, except
 | Offset | Type | Field | Meaning |
 |---:|---|---|---|
 | 0 | char[4] | magic | `MOE1` |
-| 4 | u16 | version | 1 or 2 |
+| 4 | u16 | version | 1, 2 or 3 |
 | 6 | u16 | header_bytes | 4096 |
 | 8 | u32 | file_bytes | whole file |
 | 12 | u32 | payload_bytes | `file_bytes - header_bytes` |
@@ -49,7 +49,12 @@ little-endian. Offsets in the header are relative to the payload, except
 | 132 | u32 | w3s_bytes | same as `w1s_bytes` |
 | 136 | char[32] | name | free-form |
 | 168 | char[32] | build | free-form |
-| 256 | u32 | layer_mask | version 2 only, see below |
+| 256 | u32 | layer_mask | version 2 and later, see below |
+| 260 | u32[experts] | expert_crc32 | version 3 only, one CRC-32 per expert block |
+
+Version 3 is the streamed-capable form. It keeps the version 2 layer mask and
+adds the per-expert CRC table inside the header, so the existing header CRC
+covers the table too. Versions 1 and 2 are unchanged and remain resident-only.
 
 `stride(n)` is `(n + 15) & ~15`. Each expert block holds the three FFN
 matrices in the same row-major, 16-byte-strided int8 form as the `.m8` arena,
@@ -110,7 +115,7 @@ same input.
 
 Version 1 has no mask: every layer uses MoE.
 
-Version 2 adds `layer_mask` at offset 256. Bit `l` set means layer `l` runs
+Version 2 adds `layer_mask` at offset 256, and version 3 keeps it. Bit `l` set means layer `l` runs
 the MoE hook. Bit `l` clear means layer `l` runs the dense int8 FFN from the
 backbone model. A mask of 0 is a valid control: no layer uses MoE, and the
 model behaves exactly like the dense model. Bits at or above `layers` are
@@ -147,8 +152,59 @@ backbone. It repeats the check after the k arms have staged experts, and again
 after mode B retargets, because those are the paths that could leave the arena
 holding expert weights.
 
-Version 2 is opt-in. A version 1 sidecar keeps its exact previous meaning, so
-the frozen experimental artifacts still load and route on every layer.
+Versions 2 and 3 are opt-in. A version 1 sidecar keeps its exact previous
+meaning, so the frozen experimental artifacts still load and route on every
+layer.
+
+## Streamed source and the PSRAM hot set
+
+`moe_bind()` keeps the v0.3.0 behavior: the whole sidecar is staged in PSRAM
+and every expert is resident. That is the published default and the reference
+implementation. `moe_bind_ex()` adds a second source mode:
+
+| Source | What is mapped at bind | What a fetch reads |
+|---|---|---|
+| `MOE_SOURCE_RESIDENT` (0) | the whole sidecar, SHA-256 verified | nothing; blocks are in PSRAM |
+| `MOE_SOURCE_STREAMED` (1) | header and router only | one whole expert block |
+
+Streamed mode requires sidecar version 3. Versions 1 and 2 are refused with
+`MOE_ERR_UNSUPPORTED`, because their only integrity field covers the whole
+payload and cannot be checked per block.
+
+The streamed hot set is one PSRAM arena divided into whole expert-block slots.
+The block is the replacement unit because the sidecar layout is per expert
+across all layers. Each slot records the expert index, and the arena records
+the sidecar identity (a digest of the payload SHA-256 and the layout offsets).
+A rebind allocates a fresh arena, so a block from an earlier sidecar is never
+reused even when the expert index matches.
+
+Policies:
+
+| Policy | Behavior |
+|---|---|
+| `MOE_POLICY_DISABLED` (0) | one staging block; every change of expert reads storage |
+| `MOE_POLICY_LRU` (1) | evict the least recently used block |
+| `MOE_POLICY_ORDER_AWARE` (2) | LRU, but avoid evicting an expert selected for this call or the previous call's top expert |
+| `MOE_POLICY_STATIC` (3) | experts whose bit is set in `static_mask` are pinned; the rest use LRU |
+
+`capacity_bytes` is rounded down to whole blocks and clamped to the expert
+count and to `MOE_MAX_CACHE_SLOTS` (8). Zero means two blocks, except for
+`DISABLED`, which always keeps one. A capacity below one block is
+`MOE_ERR_CACHE` and a failed arena allocation is `MOE_ERR_NOMEM`; both leave
+the previous hot set in place. A resident source with any policy other than
+`DISABLED` is refused rather than silently ignored.
+
+Every streamed read, including `DISABLED`, fetches a whole block and checks its
+per-expert CRC before a layer slice reaches a kernel. A short read or a CRC
+mismatch sets `llm_t.moe_error`; `forward_impl()` stops and returns an error
+before the KV position is committed, and the failed slot is left empty so a
+later request retries instead of reading a partial block.
+
+The public controls are `rt_core_bind_moe_ex()`, `rt_core_set_moe_cache()`,
+`rt_core_moe_source()`, `rt_core_moe_policy()` and
+`rt_core_moe_cache_capacity()`. `LlmRuntime::Config` carries the same four
+fields (`moeSource`, `moePolicy`, `moeCacheBytes`, `moeStaticMask`) and
+`LlmRuntime::setMoeCache()` changes the policy without rebinding.
 
 ## Integrity
 
@@ -156,6 +212,10 @@ the frozen experimental artifacts still load and route on every layer.
   `MOE_ERR_HEADER_CRC`.
 - `payload_sha256` covers the payload. It is verified on the load path and by
   `RT_INSPECT_HASH`. A mismatch is `MOE_ERR_SHA`.
+- Version 3 adds one CRC-32 per expert block at offset 260. Resident loads
+  check the whole table after the payload SHA-256. Streamed loads check the
+  CRC of each block they fetch. A mismatch is `MOE_ERR_SHA` on the resident
+  path and `MOE_ERR_CACHE` through the forward path.
 - `model_sanity_crc` is advisory. It records the sanity fingerprint of the
   model the experts were extracted from, so a mismatch is logged, not fatal,
   because a sidecar can legitimately be paired with a retrained backbone.
@@ -187,6 +247,13 @@ stays a per-layer-call count.
 | `pairs` | layer calls with `k >= 2` |
 | `k_hist[k]` | layer calls per `k` |
 | `last_k[l]`, `last_pair[l][0..1]`, `last_gates[l][0..1]` | last decision per layer; `moe_trace_rec_t.ek/gk` carries the full selection |
+| `source`, `policy` | current source and hot-set policy |
+| `cache_slots`, `cache_capacity_bytes` | whole blocks in the arena, and their byte total |
+| `cache_hits`, `cache_misses` | block requests served by a resident block, and storage reads |
+| `cache_evictions` | valid blocks replaced by a different expert |
+| `cache_occupancy`, `cache_peak_occupancy` | valid blocks now, and the high-water mark since the last reset |
+| `cache_bytes_read`, `cache_read_us` | bytes and wall time spent in storage reads |
+| `cache_io_errors` | short reads and CRC mismatches |
 
 Mode A keeps one slot per layer, so its occupancy counts the layers that have
 a resident expert. Mode B keeps a single resident slot for the whole model, so
@@ -200,11 +267,14 @@ leaves the weights in PSRAM and retargets the `qmat_t` pointers, so
 therefore mode-specific by design; comparing the two modes means comparing
 `expert_fetch_us` and the wall time, not the byte counters.
 
-The current policy is trivial: mode A has one slot per layer and mode B has no
-cache, so nothing is chosen or evicted by a heuristic. The counters measure
-that baseline. Choosing between resident experts, prefetching and a larger
-staging pool is the v0.4.0 memory work, and it will be judged against these
-numbers.
+In RESIDENT mode the policy is still trivial: mode A has one slot per layer
+and mode B has no cache, so nothing is chosen or evicted by a heuristic. The
+resident counters measure that baseline and are unchanged. In STREAMED mode
+`cache_hits`, `cache_misses` and `cache_evictions` describe the PSRAM hot set,
+and `expert_fetches` / `expert_fetch_bytes` / `expert_fetch_us` report the
+storage read rather than the arena copy, so the fetch view stays mode
+independent. Prefetching is deliberately not implemented; it is a later
+experiment judged against these numbers.
 
 ## Evidence
 
@@ -215,6 +285,15 @@ bit-for-bit with the same model loaded without a sidecar, a version 1 sidecar,
 and a 32-layer version 2 sidecar at the envelope maximum. The dense control is
 repeated after experts have been staged, because that is when a disabled layer
 could still be holding expert weights.
+
+`host/check_moe_cache.sh` adds 131 checks over version 3 fixtures with finite,
+expert-dependent weights: resident and streamed logits are bit-identical for
+every expert in both access modes and for the learned top-1 and top-2 routes;
+LRU miss, hit and eviction counts are pinned; a STATIC pinned expert survives a
+sequence that evicts it under LRU; reset invalidates the hot set; a rebind to a
+different sidecar does not reuse a stale block; a corrupt block fails the
+forward and a later good block still runs; and a capacity below one block, a
+streamed version 2 sidecar and a resident source with a policy are refused.
 
 The same probe pins the silu/exp interpolation edges. Those tables are part of
 the FFN the MoE hook calls, and the clamp index used to read one entry past the

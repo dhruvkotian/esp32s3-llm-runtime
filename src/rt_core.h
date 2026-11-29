@@ -43,11 +43,23 @@ extern "C" {
 // first RT_PREFIX_MAX tokens are eligible for reuse.
 #define RT_PREFIX_MAX 256
 
+// Expert source and hot-set selection. The default is the v0.3.0 resident
+// sidecar with no hot set, so existing callers are unchanged.
+typedef struct {
+    int source;             // 0 resident, 1 streamed
+    int policy;             // 0 disabled, 1 LRU, 2 order-aware, 3 static
+    uint32_t capacity_bytes;  // 0 = two blocks, streamed only
+    uint32_t static_mask;     // policy 3 only, bit e pins expert e
+} rt_moe_config_t;
+
+#define RT_MOE_CONFIG_DEFAULT { 0, 0, 0, 0 }
+
 typedef struct {
     llm_t llm;
     tokenizer_t tok;
     model_stage_t active;
     char moe_path[64];      // last bound sidecar, for rollback
+    rt_moe_config_t moe_cfg;  // last bound source and policy, for rollback
     int ctx;                // effective context of the live model
     // Identity of the weights, so a retained prefix is never reused after a
     // model swap that happens to share the tokenizer.
@@ -92,6 +104,19 @@ int rt_core_load_id_ctx(rt_core_t *c, const char *dir, const char *id, int ctx);
 // the stage, so this function never frees it twice.
 int rt_core_bind_moe(rt_core_t *c, const char *moe_path);
 
+// As rt_core_bind_moe(), with an explicit source and hot-set policy. A null
+// config is the default: resident, disabled. Streamed reads require sidecar
+// version 3. A resident source with a policy other than disabled is refused
+// with RT_ERR_UNSUPPORTED rather than silently ignored.
+int rt_core_bind_moe_ex(rt_core_t *c, const char *moe_path,
+                        const rt_moe_config_t *cfg);
+
+// Change the streamed hot-set policy without rebinding. The arena is resized
+// and invalidated. Returns RT_ERR_UNSUPPORTED for a resident source and
+// RT_ERR_ARG for a capacity smaller than one expert block.
+int rt_core_set_moe_cache(rt_core_t *c, int policy, uint32_t capacity_bytes,
+                          uint32_t static_mask);
+
 // Router controls. k must be 1..expert_count; mode must be 1 (arena) or 2
 // (direct PSRAM). Both require a bound sidecar.
 int rt_core_set_top_k(rt_core_t *c, int k);
@@ -99,6 +124,9 @@ int rt_core_set_access(rt_core_t *c, int mode);
 int rt_core_top_k(const rt_core_t *c);
 int rt_core_access(const rt_core_t *c);
 int rt_core_expert_count(const rt_core_t *c);
+int rt_core_moe_source(const rt_core_t *c);
+int rt_core_moe_policy(const rt_core_t *c);
+uint32_t rt_core_moe_cache_capacity(const rt_core_t *c);
 
 // Per-layer enablement. A disabled layer runs the dense int8 FFN from the
 // backbone model. The sidecar supplies the initial mask (all layers for

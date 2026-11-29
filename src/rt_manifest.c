@@ -647,7 +647,7 @@ static int parse_moe(jsp *j, rt_manifest_t *m)
         RT_LOGE(TAG, "moe format \"%s\" is not supported", format);
         return RT_ERR_UNSUPPORTED;
     }
-    if (version < 1 || version > 2) {
+    if (version < 1 || version > 3) {
         return RT_ERR_RUNTIME_TOO_OLD;
     }
     if (m->moe_experts == 0 || m->moe_experts > 64 ||
@@ -1070,7 +1070,7 @@ static int check_moe_header(const char *path, const rt_manifest_t *m,
         return RT_ERR_CORRUPT;
     }
     uint16_t version = (uint16_t)(h[4] | (h[5] << 8));
-    if (version < 1 || version > 2) {
+    if (version < 1 || version > 3) {
         return RT_ERR_RUNTIME_TOO_OLD;
     }
     uint32_t file_bytes = (uint32_t)h[8] | ((uint32_t)h[9] << 8) |

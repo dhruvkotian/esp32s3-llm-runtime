@@ -47,7 +47,8 @@
 //   112  u32 w2_s_off; 116 w2_s_bytes
 //   120  u32 w3_q_off; 124 w3_q_bytes
 //   128  u32 w3_s_off; 132 w3_s_bytes
-//   256  u32 layer_mask       (version 2 only; bit l = layer l uses MoE)
+//   256  u32 layer_mask       (version 2 and later; bit l = layer l uses MoE)
+//   260  u32 expert_crc[E]    (version 3 only; CRC-32 of each expert block)
 //
 // Router weights are float32 [layer][expert][dim]. Expert blocks contain whole
 // tensors in the same row-major, 16-byte-strided int8 form as the .m8 arena, so
@@ -55,13 +56,19 @@
 //
 // Version 1 means every layer uses MoE and has no mask. Version 2 adds the
 // layer mask; a zero mask is a valid all-dense control and bits at or above
-// `layers` are rejected. The full contract is in docs/MOE.md.
+// `layers` are rejected. Version 3 adds a per-expert CRC-32 table at offset
+// 260. The table is inside the header, so the existing header CRC protects it.
+// A version 3 sidecar is the only one that may be read in STREAMED mode: the
+// whole-payload SHA-256 cannot be checked without reading every block, so a
+// streamed fetch verifies the per-expert CRC instead. Versions 1 and 2 remain
+// resident-only and byte-identical. The full contract is in docs/MOE.md.
 
 #define MOE_MAGIC        "MOE1"
 #define MOE_VERSION      1       // baseline, still fully supported
-#define MOE_VERSION_MAX  2
+#define MOE_VERSION_MAX  3
 #define MOE_HEADER_BYTES 4096
 #define MOE_OFF_LAYER_MASK 256
+#define MOE_OFF_EXPERT_CRC 260
 #define MOE_MAX_EXPERTS  4
 // Matches the envelope's 32-layer maximum and the width of llm_t.moe_layer_mask.
 #define MOE_MAX_LAYERS   32
@@ -99,23 +106,67 @@ typedef enum {
     MOE_ERR_SHAPE = -7,
     MOE_ERR_NOMEM = -8,
     MOE_ERR_UNBOUND = -9,
+    MOE_ERR_UNSUPPORTED = -10,
+    MOE_ERR_CACHE = -11,
 } moe_err_t;
 
+// Where an expert block comes from. RESIDENT keeps the whole sidecar in PSRAM
+// and is the published default. STREAMED reads the header and router at bind,
+// then fetches whole expert blocks from the same file or partition on demand.
+// STREAMED requires sidecar version 3 so every fetch has its own CRC.
+typedef enum {
+    MOE_SOURCE_RESIDENT = 0,
+    MOE_SOURCE_STREAMED = 1,
+} moe_source_t;
+
+// Replacement policy for the bounded PSRAM hot set. The policy has no effect
+// in RESIDENT mode; the default there is DISABLED and matches v0.3.0.
+//   DISABLED: no reuse across experts. One staging block is kept so every
+//     streamed read can be covered by the per-block CRC.
+//   LRU: evict the least recently used block.
+//   ORDER_AWARE: like LRU, but a block selected for the current layer call and
+//     the previous call's top expert are kept when a victim can be chosen.
+//   STATIC: experts whose bit is set in `static_mask` are pinned; the rest use
+//     LRU. If every slot is pinned, the policy falls back to LRU.
+typedef enum {
+    MOE_POLICY_DISABLED = 0,
+    MOE_POLICY_LRU = 1,
+    MOE_POLICY_ORDER_AWARE = 2,
+    MOE_POLICY_STATIC = 3,
+} moe_policy_t;
+
+#define MOE_MAX_CACHE_SLOTS 8
+
 typedef struct {
-    uint8_t *blob;          // whole file, PSRAM, owned
-    size_t file_bytes;
+    int source;             // moe_source_t
+    int policy;             // moe_policy_t
+    uint32_t capacity_bytes;  // 0 = two blocks, clamped to the expert count
+    uint32_t static_mask;     // policy STATIC only, bit e pins expert e
+} moe_config_t;
+
+#define MOE_CONFIG_DEFAULT { MOE_SOURCE_RESIDENT, MOE_POLICY_DISABLED, 0, 0 }
+
+typedef struct {
+    uint8_t *blob;          // resident: whole file; streamed: header and router
+    size_t blob_bytes;      // bytes mapped by blob
+    size_t file_bytes;      // total bytes in the file or partition payload
     char path[64];
     char name[32];
     char build[32];
-    uint16_t version;       // 1 or 2
+    uint16_t version;       // 1, 2 or 3
     uint16_t dim, hidden, layers, experts;
     uint32_t layer_mask;    // resolved: bits for the layers that use MoE
     uint32_t model_sanity_crc;
     uint32_t router_off, router_bytes;
+    const uint8_t *router;  // float32 router table, inside blob or a read buffer
     uint32_t expert_off, expert_bytes;
     uint32_t w1q_off, w1q_bytes, w1s_off, w1s_bytes;
     uint32_t w2q_off, w2q_bytes, w2s_off, w2s_bytes;
     uint32_t w3q_off, w3q_bytes, w3s_off, w3s_bytes;
+    bool streamed;          // no whole-file copy is owned
+    int fd;                 // open file for streamed reads, -1 otherwise
+    bool from_partition;    // streamed reads use rt_partition_read()
+    char partition[16];
 } moe_stage_t;
 
 typedef struct {
@@ -160,9 +211,23 @@ typedef struct {
     int last_k[MOE_MAX_LAYERS];            // selected count on the last call
     uint32_t enabled_layers;               // bits set in llm_t.moe_layer_mask
     bool layer_enabled[MOE_MAX_LAYERS];    // per-layer mask, resolved
+    // v0.4.0 Stage 4B bounded hot set. These counters are meaningful in
+    // STREAMED mode; RESIDENT mode reports source 0 and zero cache activity.
+    int source;                 // moe_source_t
+    int policy;                 // moe_policy_t
+    uint32_t cache_slots;       // whole expert blocks the arena can hold
+    uint32_t cache_capacity_bytes;
+    uint32_t cache_hits;        // requests served by a resident block
+    uint32_t cache_misses;      // storage reads
+    uint32_t cache_evictions;   // valid blocks replaced by a different expert
+    uint32_t cache_occupancy;   // valid blocks now
+    uint32_t cache_peak_occupancy;
+    uint64_t cache_bytes_read;  // bytes fetched from storage
+    uint64_t cache_read_us;     // wall time inside those reads
+    uint32_t cache_io_errors;   // short reads, CRC mismatches, missing blocks
     // Derived fields, recomputed by moe_get_stats(). Not counters.
     float hit_rate;             // hits / expert_requests, 0 when none
-    uint32_t expert_fetches;    // copies in mode A, retargets in mode B
+    uint32_t expert_fetches;    // storage reads (streamed) or copies/retargets
     uint64_t expert_fetch_bytes;
     uint64_t expert_fetch_us;
 } moe_stats_t;
@@ -198,10 +263,15 @@ typedef struct {
     float router[MOE_MAX_EXPERTS];
 } moe_trace_rec_t;
 
-// Load and validate a sidecar from FATFS into PSRAM.
+// Load and validate a sidecar from FATFS into PSRAM. `streamed` keeps only the
+// header and router and leaves the file open for block reads; it requires
+// version 3. The resident form is the published default and is unchanged.
+int moe_stage_file_ex(const char *path, moe_stage_t *st, bool streamed);
 int moe_stage_file(const char *path, moe_stage_t *st);
 
-// Load a length-prefixed sidecar image from a flash data partition.
+// Load a length-prefixed sidecar image from a flash data partition. The
+// streamed form reads the header and router only and fetches blocks later.
+int moe_stage_partition_ex(const char *label, moe_stage_t *st, bool streamed);
 int moe_stage_partition(const char *label, moe_stage_t *st);
 
 // Write a staged sidecar to FATFS. Used by the test provisioning path.
@@ -212,7 +282,22 @@ void moe_stage_free(moe_stage_t *st);
 // Attach a validated sidecar to a live int8 model and install the per-layer
 // hook. Consumes *st on success and on failure. Returns MOE_ERR_SHAPE if the
 // sidecar geometry or arena layout does not match the model.
+//
+// moe_bind_ex() also selects the source and hot-set policy. The default,
+// moe_bind(), is RESIDENT with DISABLED and keeps the v0.3.0 path exactly.
+// A STREAMED bind with a version 1 or 2 sidecar returns MOE_ERR_UNSUPPORTED.
+int moe_bind_ex(llm_t *m, moe_stage_t *st, const moe_config_t *cfg);
 int moe_bind(llm_t *m, moe_stage_t *st);
+
+// Change the streamed hot-set policy without rebinding. The arena is resized
+// and invalidated. Returns MOE_ERR_UNSUPPORTED in RESIDENT mode, MOE_ERR_CACHE
+// when the requested capacity is smaller than one expert block, and
+// MOE_ERR_NOMEM when the new arena cannot be allocated.
+int moe_set_cache_policy(llm_t *m, int policy, uint32_t capacity_bytes,
+                         uint32_t static_mask);
+int moe_get_source(const llm_t *m);
+int moe_get_policy(const llm_t *m);
+uint32_t moe_cache_capacity(const llm_t *m);
 
 // Remove the hook and free the sidecar and its state.
 void moe_unbind(llm_t *m);

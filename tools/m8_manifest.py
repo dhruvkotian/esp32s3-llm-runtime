@@ -121,7 +121,7 @@ def parse_moe(path):
     h = blob[:MOE_HEADER_BYTES]
     if h[:4] != MOE_MAGIC:
         raise FormatError(f"{path}: bad magic {h[:4]!r}")
-    if u16(h, 4) not in (1, 2) or u16(h, 6) != MOE_HEADER_BYTES:
+    if u16(h, 4) not in (1, 2, 3) or u16(h, 6) != MOE_HEADER_BYTES:
         raise FormatError(f"{path}: unsupported version/header")
     if u32(h, 8) != len(blob):
         raise FormatError(f"{path}: header size {u32(h, 8)} != {len(blob)}")
@@ -129,6 +129,19 @@ def parse_moe(path):
         raise FormatError(f"{path}: header CRC mismatch")
     version = u16(h, 4)
     layers = u16(h, 60)
+    if version >= 3:
+        experts = u16(h, 62)
+        expert_off = u32(h, 84)
+        expert_bytes = u32(h, 80)
+        payload = blob[MOE_HEADER_BYTES:]
+        for e in range(experts):
+            base = expert_off + e * expert_bytes
+            block = payload[base:base + expert_bytes]
+            if len(block) != expert_bytes:
+                raise FormatError(f"{path}: expert {e} outside the payload")
+            want = u32(h, 260 + e * 4)
+            if zlib.crc32(block) & 0xFFFFFFFF != want:
+                raise FormatError(f"{path}: expert {e} CRC mismatch")
     if version >= 2:
         layer_mask = u32(h, 256)
         if layer_mask >> layers:

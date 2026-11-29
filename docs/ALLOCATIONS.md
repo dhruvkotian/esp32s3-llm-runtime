@@ -147,6 +147,15 @@ The planner still counts it because the published benchmark build uses it.
 expert into the backbone arena and a layer disabled after a transfer needs its
 rows back. The arena itself is the existing int8 slab, not a second allocation.
 
+In STREAMED mode (sidecar version 3) row 36 is replaced by two allocations:
+the header and router (`4096 + router_bytes`, PSRAM, 16-byte aligned) and a
+hot-set arena of `slots * expert_bytes`, PSRAM and 16-byte aligned. `DISABLED`
+uses one slot, the other policies default to two, and `slots` is clamped to
+`MOE_MAX_CACHE_SLOTS` and the expert count. The planner does not model the
+streamed form yet; Stage 4C adds the cache term. Until then the plan counts the
+whole sidecar file, which overestimates streamed PSRAM use and is therefore
+conservative.
+
 ## Transient allocations
 
 | # | Item | Requested | Tier | Phase | Lifetime |

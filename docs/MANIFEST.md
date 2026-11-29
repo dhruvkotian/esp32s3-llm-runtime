@@ -91,6 +91,7 @@ manifest is relative to the manifest's directory and may not contain `..`.
 | `moe.bytes`, `moe.sha256` | if sidecar | Size and whole-file hash. |
 | `moe.experts` | if sidecar | Must match the sidecar header. |
 | `moe.top_k` | if sidecar | `[min, max]`, 1..experts. |
+| `moe.version` | if sidecar | `1`, `2` or `3`. A version 3 sidecar is the only one that can be read in streamed mode. |
 
 The parser is strict. Unknown keys, duplicate keys, wrong types, negative or
 fractional numbers, trailing data, trailing commas and non-ASCII escapes are

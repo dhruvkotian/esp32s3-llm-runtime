@@ -79,6 +79,10 @@ typedef struct llm_t {
     // Instrumentation only; it never changes the weights or the arithmetic.
     void (*moe_ffn_done)(struct llm_t *m, int layer);
     void *moe;
+    // Nonzero when the MoE hook could not supply valid weights, for example a
+    // short streamed read or a per-expert CRC mismatch. forward_impl() stops
+    // before the kernels see a partial block and returns an error.
+    int moe_error;
     // Bit l set = layer l runs the MoE hook. Zero when no sidecar is bound.
     // moe_bind() sets the bits the sidecar declares and moe_set_layer_enabled()
     // changes one bit, so a model can mix dense and MoE layers. Layers with

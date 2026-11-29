@@ -35,8 +35,8 @@ CORE := ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
 HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
-        check-version check-untrusted check-envelope check-moe check-tools \
-        check-alloc check-plan check-kv atomicity clean
+        check-version check-untrusted check-envelope check-moe check-moe-cache \
+        check-tools check-alloc check-plan check-kv atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -60,6 +60,12 @@ check-envelope:
 
 check-moe:
 	./check_moe.sh
+
+# The streamed source and hot set need their own fixture: version 3 sidecars
+# with finite per-expert weights, so a resident and a streamed read must agree
+# bit for bit and a corrupt block must be refused.
+check-moe-cache:
+	./check_moe_cache.sh
 
 # The benchmark summariser is host tooling, but a silent parsing regression
 # would corrupt every published memory table. Its self-test is part of the

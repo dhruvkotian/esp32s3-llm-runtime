@@ -157,6 +157,7 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
     snprintf(saved_moe, sizeof(saved_moe), "%s", c->moe_path);
     int saved_top_k = had_moe ? rt_core_top_k(c) : 1;
     int saved_access = had_moe ? rt_core_access(c) : 1;
+    rt_moe_config_t saved_cfg = c->moe_cfg;
 
     // The candidate needs the whole int8 arena, so the old arena has to go.
     // Its blob stays in c->active as the rollback source.
@@ -207,7 +208,7 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
         c->prefix_len = 0;
         c->prefix_fp = prefix_fingerprint(c);
         if (had_moe && saved_moe[0]) {
-            int mr = rt_core_bind_moe(c, saved_moe);
+            int mr = rt_core_bind_moe_ex(c, saved_moe, &saved_cfg);
             if (mr == RT_OK) {
                 moe_set_top_k(&c->llm, saved_top_k);
                 moe_set_access(&c->llm, saved_access);
@@ -260,12 +261,26 @@ int rt_core_load_id_ctx(rt_core_t *c, const char *dir, const char *id, int ctx)
     return RT_OK;
 }
 
-int rt_core_bind_moe(rt_core_t *c, const char *moe_path){
+int rt_core_bind_moe(rt_core_t *c, const char *moe_path)
+{
+    return rt_core_bind_moe_ex(c, moe_path, NULL);
+}
+
+int rt_core_bind_moe_ex(rt_core_t *c, const char *moe_path,
+                        const rt_moe_config_t *cfg_in)
+{
     if (!c || !moe_path) {
         return RT_ERR_ARG;
     }
     if (!c->model_loaded) {
         return RT_ERR_NO_MODEL;
+    }
+    rt_moe_config_t cfg = cfg_in ? *cfg_in : (rt_moe_config_t)RT_MOE_CONFIG_DEFAULT;
+    if (cfg.source != 0 && cfg.source != 1) {
+        return RT_ERR_ARG;
+    }
+    if (cfg.policy < 0 || cfg.policy > 3) {
+        return RT_ERR_ARG;
     }
     if (c->moe_bound) {
         moe_unbind(&c->llm);
@@ -277,20 +292,58 @@ int rt_core_bind_moe(rt_core_t *c, const char *moe_path){
 
     moe_stage_t st;
     memset(&st, 0, sizeof(st));
-    int rc = moe_stage_file(moe_path, &st);
+    int rc = moe_stage_file_ex(moe_path, &st, cfg.source == 1);
     if (rc != MOE_OK) {
         return rc;
     }
-    // moe_bind() takes ownership and zeroes *st on success or failure.
-    rc = moe_bind(&c->llm, &st);
+    moe_config_t mc;
+    mc.source = cfg.source;
+    mc.policy = cfg.policy;
+    mc.capacity_bytes = cfg.capacity_bytes;
+    mc.static_mask = cfg.static_mask;
+    // moe_bind_ex() takes ownership and zeroes *st on success or failure.
+    rc = moe_bind_ex(&c->llm, &st, &mc);
     if (rc != MOE_OK) {
         return rc;
     }
     c->moe_bound = true;
+    c->moe_cfg = cfg;
     // The FFN path changed, so keys and values computed before the bind are
     // not reusable.
     c->prefix_len = 0;
     snprintf(c->moe_path, sizeof(c->moe_path), "%s", moe_path);
+    return RT_OK;
+}
+
+int rt_core_set_moe_cache(rt_core_t *c, int policy, uint32_t capacity_bytes,
+                          uint32_t static_mask)
+{
+    if (!c) {
+        return RT_ERR_ARG;
+    }
+    if (!c->moe_bound) {
+        return RT_ERR_NOT_READY;
+    }
+    if (policy < 0 || policy > 3) {
+        return RT_ERR_ARG;
+    }
+    int rc = moe_set_cache_policy(&c->llm, policy, capacity_bytes, static_mask);
+    if (rc == MOE_ERR_UNSUPPORTED) {
+        return RT_ERR_UNSUPPORTED;
+    }
+    if (rc == MOE_ERR_CACHE) {
+        return RT_ERR_ARG;
+    }
+    if (rc == MOE_ERR_NOMEM) {
+        return RT_ERR_PLAN_PSRAM;
+    }
+    if (rc != MOE_OK) {
+        return RT_ERR_ARG;
+    }
+    c->moe_cfg.policy = policy;
+    c->moe_cfg.capacity_bytes = capacity_bytes;
+    c->moe_cfg.static_mask = static_mask;
+    c->prefix_len = 0;
     return RT_OK;
 }
 
@@ -361,6 +414,21 @@ int rt_core_top_k(const rt_core_t *c)
 int rt_core_access(const rt_core_t *c)
 {
     return c ? moe_get_access(&c->llm) : 1;
+}
+
+int rt_core_moe_source(const rt_core_t *c)
+{
+    return (c && c->moe_bound) ? moe_get_source(&c->llm) : 0;
+}
+
+int rt_core_moe_policy(const rt_core_t *c)
+{
+    return (c && c->moe_bound) ? moe_get_policy(&c->llm) : 0;
+}
+
+uint32_t rt_core_moe_cache_capacity(const rt_core_t *c)
+{
+    return (c && c->moe_bound) ? moe_cache_capacity(&c->llm) : 0;
 }
 
 int rt_core_set_worker_core(rt_core_t *c, int core)

@@ -49,6 +49,10 @@ jobs:
         working-directory: host
         run: make check-moe
 
+      - name: Streamed expert cache
+        working-directory: host
+        run: make check-moe-cache
+
       - name: Benchmark summariser
         working-directory: host
         run: make check-tools

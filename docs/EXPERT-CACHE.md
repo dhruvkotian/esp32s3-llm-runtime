@@ -273,3 +273,42 @@ Every row must either produce correct weights or refuse, never a silent mix:
    published throughput and the frozen artifacts are unaffected.
 
 Until those are settled, Stage 4B should not change the default path.
+
+## Stage 4B as built
+
+All four decisions were approved and the additive design above was implemented
+without changing the resident default. The published 211.12 tok/s and the
+frozen artifacts still use `MOE_SOURCE_RESIDENT` with `MOE_POLICY_DISABLED`,
+which is the `moe_bind()` path from v0.3.0.
+
+What changed:
+
+| Area | Implementation |
+|---|---|
+| Source | `MOE_SOURCE_RESIDENT` (default) and `MOE_SOURCE_STREAMED` |
+| Streamed bind | header and router mapped; file descriptor or partition handle kept open |
+| Fetch unit | one whole expert block into a 16-byte-aligned PSRAM slot |
+| Integrity | version 3 per-expert CRC-32 checked before the kernels read the block |
+| Policies | `DISABLED`, `LRU`, `ORDER_AWARE`, `STATIC` |
+| Capacity | `capacity_bytes`, rounded down to blocks, default two, at most eight |
+| Identity | arena tagged with a digest of the payload SHA-256 and layout offsets; a rebind starts cold |
+| Failure | short read or CRC mismatch sets `llm_t.moe_error`; the forward returns an error and does not commit KV |
+| Controls | `moe_bind_ex`, `moe_set_cache_policy`, `rt_core_bind_moe_ex`, `rt_core_set_moe_cache`, `LlmRuntime::setMoeCache` |
+
+One implementation detail differs from the sketch. `DISABLED` in streamed mode
+keeps one staging block rather than reading a layer slice directly from
+storage. A per-slice read cannot be covered by a per-block CRC, so the whole
+block is fetched, verified and then the layer slice is copied out. The policy
+still means "no reuse across experts": the single slot is overwritten on every
+expert change.
+
+The planner is not yet streamed-aware. `rt_plan.c` still counts the whole
+sidecar file as resident, which overestimates PSRAM use in streamed mode and is
+therefore conservative rather than unsafe. The explicit cache term and the
+reduced-capacity answer belong to Stage 4C.
+
+The host gate is `host/check_moe_cache.sh` (`make check-moe-cache`), 131 checks
+under ASan/UBSan. It compares resident and streamed logits bit for bit on
+finite synthetic weights, pins the LRU and STATIC counters, checks reset and
+rebind invalidation, and refuses a corrupt block, an undersized capacity and a
+streamed version 2 sidecar.

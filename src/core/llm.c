@@ -1228,6 +1228,9 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
     if (q8 && !m->int8_ready) {
         return -2;
     }
+    // A previous pass may have reported a failed expert fetch. Each pass starts
+    // with a clean error; the hook sets it again if the source fails.
+    m->moe_error = 0;
 
     if (q8) {
         const int8_t *row = m->tok_emb.q + (size_t)token * m->tok_emb.stride;
@@ -1394,6 +1397,9 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
                 // selected-logit weighted combination. It writes the FFN
                 // contribution to xb2; the residual add stays here.
                 m->moe_ffn(m, l, m->xb, m->xb2);
+                if (m->moe_error) {
+                    return -4;
+                }
             } else if (m->dense_saved) {
                 // A sidecar is bound, so w1..w3 point at the MoE arena. A
                 // disabled layer must still read the backbone weights.

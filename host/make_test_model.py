@@ -80,7 +80,7 @@ def tensors():
     return spec
 
 
-def build():
+def build(pattern=0):
     off = 0
     q_bytes = scale_bytes = norm_bytes = 0
     entries = []
@@ -113,6 +113,22 @@ def build():
     payload_len = tok_off + len(tok)
     payload = bytearray(payload_len)
     payload[tok_off:tok_off + len(tok)] = tok
+
+    if pattern:
+        # A nonzero seed writes finite backbone weights. The default all-zero
+        # model is enough for parser tests but makes every expert contribution
+        # vanish, so the streamed-cache equality test needs real numbers.
+        for tid, kind, rows, cols, stride, doff, dbytes, soff, sbytes in entries:
+            if kind == Q8:
+                for i in range(dbytes):
+                    payload[doff + i] = (pattern * 11 + tid * 17 + i * 7) & 0xFF
+                for i in range(sbytes // 4):
+                    struct.pack_into("<f", payload, soff + i * 4,
+                                     0.01 * (1 + ((tid + pattern) % 3)))
+            else:
+                for i in range(dbytes // 4):
+                    struct.pack_into("<f", payload, doff + i * 4,
+                                     1.0 + 0.01 * ((i + pattern) % 5))
 
     h = bytearray(HEADER_BYTES)
     h[0:4] = b"M8B1"
@@ -148,18 +164,26 @@ def build():
     return bytes(h) + bytes(payload)
 
 
-def build_moe(version=1, experts=2, layer_mask=None):
+def build_moe(version=1, experts=2, layer_mask=None, pattern=0):
     """A structurally valid sidecar with zero router and zero expert weights.
 
     Zero weights keep the fixture small and make the router a pure tie: every
     expert scores 0, so the deterministic order is expert id ascending. That is
     exactly what the host routing test wants to observe.
+
+    `pattern` is a nonzero seed that writes finite, expert-dependent weights
+    and router logits. A resident and a streamed read of the same file must
+    then produce bit-identical logits, and a block swapped by the cache would
+    not. Different seeds give different weights at the same geometry.
+
+    Version 3 adds a per-expert CRC-32 table at offset 260. The header CRC at
+    offset 20 is computed last and covers the table.
     """
     dim = CFG["dim"]
     hidden = CFG["hidden"]
     layers = CFG["layers"]
-    if version not in (1, 2):
-        raise ValueError("moe version must be 1 or 2")
+    if version not in (1, 2, 3):
+        raise ValueError("moe version must be 1, 2 or 3")
     if not 1 <= experts <= 4:
         raise ValueError("experts must be 1..4")
     if layer_mask is None:
@@ -190,6 +214,29 @@ def build_moe(version=1, experts=2, layer_mask=None):
     payload_len = expert_off + experts * expert_bytes
     payload = bytearray(payload_len)  # zero router and zero expert weights
 
+    if pattern:
+        # Router: a small finite score per (layer, expert, dim). It makes the
+        # learned top-k selection differ by layer without a trained model.
+        for l in range(layers):
+            for e in range(experts):
+                base = l * experts * dim * 4 + e * dim * 4
+                for d in range(dim):
+                    v = ((l * 7 + e * 3 + d + pattern * 5) % 11 - 5) * 0.125
+                    struct.pack_into("<f", payload, base + d * 4, v)
+        # Experts: deterministic int8 weights and finite scales per expert.
+        for e in range(experts):
+            base = expert_off + e * expert_bytes
+            for off, n in ((w1q_off, w1q_bytes), (w2q_off, w2q_bytes),
+                           (w3q_off, w3q_bytes)):
+                for i in range(n):
+                    payload[base + off + i] = \
+                        (e * 31 + i * 7 + pattern * 13) & 0xFF
+            for off, n in ((w1s_off, w1s_bytes), (w2s_off, w2s_bytes),
+                           (w3s_off, w3s_bytes)):
+                for i in range(n // 4):
+                    struct.pack_into("<f", payload, base + off + i * 4,
+                                     0.01 * (1 + ((e + pattern) % 3)))
+
     h = bytearray(HEADER_BYTES)
     h[0:4] = b"MOE1"
     struct.pack_into("<HH", h, 4, version, HEADER_BYTES)
@@ -209,6 +256,11 @@ def build_moe(version=1, experts=2, layer_mask=None):
     struct.pack_into("<II", h, 128, w3s_off, w3s_bytes)
     if version >= 2:
         struct.pack_into("<I", h, 256, layer_mask)
+    if version >= 3:
+        for e in range(experts):
+            base = expert_off + e * expert_bytes
+            crc = zlib.crc32(payload[base:base + expert_bytes]) & 0xFFFFFFFF
+            struct.pack_into("<I", h, 260 + e * 4, crc)
     h[136:168] = b"test-moe".ljust(32, b"\0")
     h[168:200] = b"test-build".ljust(32, b"\0")
     struct.pack_into("<I", h, 20, zlib.crc32(h) & 0xFFFFFFFF)
@@ -220,12 +272,16 @@ def main():
     ap.add_argument("out", nargs="?", default="test.m8")
     ap.add_argument("moe", nargs="?",
                     help="also write a matching synthetic MOE1 sidecar")
-    ap.add_argument("--moe-version", type=int, default=1, choices=(1, 2),
-                    help="sidecar version (2 adds the per-layer mask)")
+    ap.add_argument("--moe-version", type=int, default=1, choices=(1, 2, 3),
+                    help="sidecar version (2 adds the mask, 3 adds CRCs)")
     ap.add_argument("--moe-experts", type=int, default=2,
                     help="expert count, 1..4")
     ap.add_argument("--moe-layer-mask", type=lambda v: int(v, 0),
-                    help="version 2 layer mask (default: every layer)")
+                    help="version 2+ layer mask (default: every layer)")
+    ap.add_argument("--moe-pattern", type=int, default=0,
+                    help="nonzero seed: finite per-expert weights, not zeros")
+    ap.add_argument("--pattern", type=int, default=0,
+                    help="nonzero seed: finite backbone weights, not zeros")
     for key, value in DEFAULTS.items():
         ap.add_argument("--" + key.replace("_", "-"), type=int, default=value,
                         dest=key)
@@ -234,14 +290,14 @@ def main():
         CFG[key] = getattr(args, key)
 
     out = pathlib.Path(args.out)
-    out.write_bytes(build())
+    out.write_bytes(build(args.pattern))
     print(out)
     if args.moe:
         if args.moe_version == 1 and args.moe_layer_mask is not None:
-            ap.error("--moe-layer-mask requires --moe-version 2")
+            ap.error("--moe-layer-mask requires --moe-version 2 or 3")
         moe = pathlib.Path(args.moe)
         moe.write_bytes(build_moe(args.moe_version, args.moe_experts,
-                                  args.moe_layer_mask))
+                                  args.moe_layer_mask, args.moe_pattern))
         print(moe)
 
 

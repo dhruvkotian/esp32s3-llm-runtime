@@ -53,10 +53,31 @@ static const char *TAG = "moe";
 #define MOE_FLAG_ROUTER_F32  1u
 #define MOE_FLAG_SYNTHETIC   2u
 
+// One slot in the bounded PSRAM hot set. The replacement unit is a whole
+// expert block because the sidecar layout is per expert across all layers.
+typedef struct {
+    int expert;             // -1 when the slot is empty
+    uint32_t last_used;     // cache tick, lower is older
+    uint32_t uses;          // requests served while resident
+} moe_slot_t;
+
+typedef struct {
+    uint8_t *arena;         // slots * slot_bytes, 16-byte aligned, or NULL
+    uint32_t capacity_bytes;
+    uint32_t slot_bytes;
+    int slots;
+    moe_slot_t slot[MOE_MAX_CACHE_SLOTS];
+    uint32_t tick;
+    uint64_t identity;      // sidecar the arena contents came from
+    int prev_top;           // previous call's first expert, -1 when unknown
+} moe_cache_t;
+
 // Per-layer expert state plus lifetime counters. Small enough for internal
 // SRAM; the sidecar payload itself stays in PSRAM.
 typedef struct {
     moe_stage_t st;
+    moe_config_t cfg;
+    moe_cache_t cache;
     int force;                      // -1 router, 0..E-1 pinned
     bool round_robin;
     uint32_t rr_count[MOE_MAX_LAYERS];
@@ -129,10 +150,13 @@ static int sha256_payload(const uint8_t *p, size_t n, uint8_t out[32])
 
 // Validate the header and every derived range. `st->file_bytes` and `blob`
 // must already be set. When `verify_sha` is true the payload is hashed too.
+// A streamed stage maps only the header at this point, so it cannot hash the
+// payload; version 3 replaces that check with a per-expert CRC on each fetch.
 static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
 {
     uint8_t *h = st->blob;
-    if (st->file_bytes < MOE_HEADER_BYTES || st->file_bytes > MOE_MAX_BYTES) {
+    if (st->file_bytes < MOE_HEADER_BYTES || st->file_bytes > MOE_MAX_BYTES ||
+        st->blob_bytes < MOE_HEADER_BYTES) {
         return MOE_ERR_SIZE;
     }
     if (memcmp(h + OFF_MAGIC, MOE_MAGIC, 4) != 0) {
@@ -144,9 +168,14 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
         return MOE_ERR_VERSION;
     }
     uint16_t version = rd16(h + OFF_VERSION);
-    if (version != 1 && version != MOE_VERSION_MAX) {
+    if (version < 1 || version > MOE_VERSION_MAX) {
         RT_LOGE(TAG, "unsupported version %u", version);
         return MOE_ERR_VERSION;
+    }
+    if (st->streamed && version < 3) {
+        RT_LOGE(TAG, "streamed reads need sidecar version 3, got %u",
+                 (unsigned)version);
+        return MOE_ERR_UNSUPPORTED;
     }
     uint32_t file_bytes = rd32(h + OFF_FILE_BYTES);
     uint32_t payload_bytes = rd32(h + OFF_PAYLOAD_BYTES);
@@ -249,10 +278,10 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
             return MOE_ERR_SHAPE;
         }
     }
-    if (st->expert_off % 16 != 0 ||
+    if (st->expert_off % 16 != 0 || st->expert_bytes % 16 != 0 ||
         (uint64_t)st->expert_off +
             (uint64_t)experts * st->expert_bytes > payload_bytes) {
-        RT_LOGE(TAG, "expert table outside the payload");
+        RT_LOGE(TAG, "expert table outside the payload or misaligned");
         return MOE_ERR_SHAPE;
     }
     if (st->router_off % 4 != 0 ||
@@ -262,7 +291,7 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
         return MOE_ERR_SHAPE;
     }
 
-    if (verify_sha) {
+    if (verify_sha && !st->streamed) {
         uint8_t digest[32];
         if (sha256_payload(st->blob + MOE_HEADER_BYTES, payload_bytes,
                            digest) != 0) {
@@ -272,6 +301,21 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
         if (memcmp(digest, h + OFF_PAYLOAD_SHA, sizeof(digest)) != 0) {
             RT_LOGE(TAG, "payload SHA-256 mismatch");
             return MOE_ERR_SHA;
+        }
+        if (version >= 3) {
+            // The whole payload is already resident, so checking the per-block
+            // table here is cheap and catches a malformed table before bind.
+            for (int e = 0; e < experts; e++) {
+                const uint8_t *blk = st->blob + MOE_HEADER_BYTES +
+                                     st->expert_off +
+                                     (size_t)e * st->expert_bytes;
+                uint32_t want = rd32(h + MOE_OFF_EXPERT_CRC + e * 4);
+                uint32_t got = rt_crc32(0, blk, st->expert_bytes);
+                if (got != want) {
+                    RT_LOGE(TAG, "expert %d CRC mismatch", e);
+                    return MOE_ERR_SHA;
+                }
+            }
         }
     }
 
@@ -291,9 +335,41 @@ static int parse_sidecar(moe_stage_t *st, bool verify_sha, bool log)
     return MOE_OK;
 }
 
-int moe_stage_file(const char *path, moe_stage_t *st)
+// Read `n` bytes at sidecar-relative offset `off` from the staged source.
+// Resident stages copy from the mapped blob; streamed stages read the file or
+// partition. A short read is an error, never a partial expert.
+static int source_read(const moe_stage_t *st, uint32_t off, void *dst, size_t n)
+{
+    if (!st || !dst || (uint64_t)off + n > st->file_bytes) {
+        return -1;
+    }
+    if (!st->streamed) {
+        memcpy(dst, st->blob + off, n);
+        return 0;
+    }
+    if (st->from_partition) {
+        // The partition stores a 4-byte length before the sidecar image.
+        return rt_partition_read(st->partition, 4 + off, dst, n);
+    }
+    if (st->fd < 0) {
+        return -1;
+    }
+    size_t got = 0;
+    while (got < n) {
+        ssize_t r = pread(st->fd, (uint8_t *)dst + got, n - got,
+                          (off_t)(off + got));
+        if (r <= 0) {
+            return -1;
+        }
+        got += (size_t)r;
+    }
+    return 0;
+}
+
+int moe_stage_file_ex(const char *path, moe_stage_t *st, bool streamed)
 {
     memset(st, 0, sizeof(*st));
+    st->fd = -1;
     snprintf(st->path, sizeof(st->path), "%s", path);
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
@@ -307,40 +383,99 @@ int moe_stage_file(const char *path, moe_stage_t *st)
         return MOE_ERR_SIZE;
     }
     size_t sz = (size_t)sb.st_size;
-    // The S3 vector kernels use vld.128, so the expert blocks must stay
-    // 16-byte aligned. Mode A copied into an aligned arena and hid this;
-    // mode B hands the sidecar bytes to the kernel directly.
-    uint8_t *blob = rt_alloc_aligned(16, sz,
-                                            RT_MEM_SPIRAM | RT_MEM_8BIT);
-    if (!blob) {
+    if (!streamed) {
+        // The S3 vector kernels use vld.128, so the expert blocks must stay
+        // 16-byte aligned. Mode A copied into an aligned arena and hid this;
+        // mode B hands the sidecar bytes to the kernel directly.
+        uint8_t *blob = rt_alloc_aligned(16, sz,
+                                        RT_MEM_SPIRAM | RT_MEM_8BIT);
+        if (!blob) {
+            close(fd);
+            return MOE_ERR_NOMEM;
+        }
+        size_t got = 0;
+        while (got < sz) {
+            ssize_t n = read(fd, blob + got, sz - got);
+            if (n <= 0) {
+                close(fd);
+                free(blob);
+                return MOE_ERR_IO;
+            }
+            got += (size_t)n;
+        }
+        close(fd);
+        st->blob = blob;
+        st->blob_bytes = sz;
+        st->file_bytes = sz;
+        int rc = parse_sidecar(st, true, true);
+        if (rc != MOE_OK) {
+            moe_stage_free(st);
+            return rc;
+        }
+        st->router = st->blob + MOE_HEADER_BYTES + st->router_off;
+        return MOE_OK;
+    }
+
+    // Streamed: keep the header and router, leave the file open. The expert
+    // blocks are fetched later, one whole block at a time.
+    uint8_t *hdr = rt_alloc_aligned(16, MOE_HEADER_BYTES,
+                                    RT_MEM_SPIRAM | RT_MEM_8BIT);
+    if (!hdr) {
         close(fd);
         return MOE_ERR_NOMEM;
     }
     size_t got = 0;
-    while (got < sz) {
-        ssize_t n = read(fd, blob + got, sz - got);
+    while (got < MOE_HEADER_BYTES) {
+        ssize_t n = read(fd, hdr + got, MOE_HEADER_BYTES - got);
         if (n <= 0) {
             close(fd);
-            free(blob);
+            free(hdr);
             return MOE_ERR_IO;
         }
         got += (size_t)n;
     }
-    close(fd);
-
-    st->blob = blob;
+    st->blob = hdr;
+    st->blob_bytes = MOE_HEADER_BYTES;
     st->file_bytes = sz;
-    int rc = parse_sidecar(st, true, true);
+    st->streamed = true;
+    st->fd = fd;
+    int rc = parse_sidecar(st, false, true);
     if (rc != MOE_OK) {
         moe_stage_free(st);
+        return rc;
     }
-    return rc;
+    size_t need = MOE_HEADER_BYTES + st->router_bytes;
+    uint8_t *blob = rt_alloc_aligned(16, need, RT_MEM_SPIRAM | RT_MEM_8BIT);
+    if (!blob) {
+        moe_stage_free(st);
+        return MOE_ERR_NOMEM;
+    }
+    memcpy(blob, hdr, MOE_HEADER_BYTES);
+    free(hdr);
+    st->blob = blob;
+    st->blob_bytes = need;
+    if (source_read(st, MOE_HEADER_BYTES + st->router_off,
+                    blob + MOE_HEADER_BYTES, st->router_bytes) != 0) {
+        RT_LOGE(TAG, "streamed router read failed");
+        moe_stage_free(st);
+        return MOE_ERR_IO;
+    }
+    st->router = blob + MOE_HEADER_BYTES;
+    return MOE_OK;
 }
 
-int moe_stage_partition(const char *label, moe_stage_t *st)
+int moe_stage_file(const char *path, moe_stage_t *st)
+{
+    return moe_stage_file_ex(path, st, false);
+}
+
+int moe_stage_partition_ex(const char *label, moe_stage_t *st, bool streamed)
 {
     memset(st, 0, sizeof(*st));
+    st->fd = -1;
+    st->from_partition = true;
     snprintf(st->path, sizeof(st->path), "partition:%s", label);
+    snprintf(st->partition, sizeof(st->partition), "%s", label);
     size_t psize = 0;
     if (rt_partition_size(label, &psize) != 0 || psize < 4) {
         RT_LOGW(TAG, "partition %s not found", label);
@@ -354,28 +489,80 @@ int moe_stage_partition(const char *label, moe_stage_t *st)
         RT_LOGW(TAG, "partition %s: bad length %u", label, (unsigned)len);
         return MOE_ERR_SIZE;
     }
-    uint8_t *blob = rt_alloc_aligned(16, len,
-                                            RT_MEM_SPIRAM | RT_MEM_8BIT);
-    if (!blob) {
+    if (!streamed) {
+        uint8_t *blob = rt_alloc_aligned(16, len,
+                                        RT_MEM_SPIRAM | RT_MEM_8BIT);
+        if (!blob) {
+            return MOE_ERR_NOMEM;
+        }
+        if (rt_partition_read(label, 4, blob, len) != 0) {
+            free(blob);
+            return MOE_ERR_IO;
+        }
+        st->blob = blob;
+        st->blob_bytes = len;
+        st->file_bytes = len;
+        int rc = parse_sidecar(st, true, true);
+        if (rc != MOE_OK) {
+            moe_stage_free(st);
+            return rc;
+        }
+        st->router = st->blob + MOE_HEADER_BYTES + st->router_off;
+        return MOE_OK;
+    }
+
+    st->streamed = true;
+    st->file_bytes = len;
+    uint8_t *hdr = rt_alloc_aligned(16, MOE_HEADER_BYTES,
+                                    RT_MEM_SPIRAM | RT_MEM_8BIT);
+    if (!hdr) {
         return MOE_ERR_NOMEM;
     }
-    if (rt_partition_read(label, 4, blob, len) != 0) {
-        free(blob);
+    st->blob = hdr;
+    st->blob_bytes = MOE_HEADER_BYTES;
+    if (source_read(st, 0, hdr, MOE_HEADER_BYTES) != 0) {
+        moe_stage_free(st);
         return MOE_ERR_IO;
     }
-    st->blob = blob;
-    st->file_bytes = len;
-    int rc = parse_sidecar(st, true, true);
+    int rc = parse_sidecar(st, false, true);
     if (rc != MOE_OK) {
         moe_stage_free(st);
+        return rc;
     }
-    return rc;
+    size_t need = MOE_HEADER_BYTES + st->router_bytes;
+    uint8_t *blob = rt_alloc_aligned(16, need, RT_MEM_SPIRAM | RT_MEM_8BIT);
+    if (!blob) {
+        moe_stage_free(st);
+        return MOE_ERR_NOMEM;
+    }
+    memcpy(blob, hdr, MOE_HEADER_BYTES);
+    free(hdr);
+    st->blob = blob;
+    st->blob_bytes = need;
+    if (source_read(st, MOE_HEADER_BYTES + st->router_off,
+                    blob + MOE_HEADER_BYTES, st->router_bytes) != 0) {
+        RT_LOGE(TAG, "streamed router read failed");
+        moe_stage_free(st);
+        return MOE_ERR_IO;
+    }
+    st->router = blob + MOE_HEADER_BYTES;
+    return MOE_OK;
+}
+
+int moe_stage_partition(const char *label, moe_stage_t *st)
+{
+    return moe_stage_partition_ex(label, st, false);
 }
 
 int moe_stage_save(const moe_stage_t *st, const char *path)
 {
     if (!st || !st->blob) {
         return MOE_ERR_UNBOUND;
+    }
+    if (st->streamed) {
+        // A streamed stage maps only the header and router, so it cannot be
+        // written back as a whole sidecar.
+        return MOE_ERR_UNSUPPORTED;
     }
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) {
@@ -406,8 +593,12 @@ void moe_stage_free(moe_stage_t *st)
     if (!st) {
         return;
     }
+    if (st->fd >= 0) {
+        close(st->fd);
+    }
     free(st->blob);
     memset(st, 0, sizeof(*st));
+    st->fd = -1;
 }
 
 // All expert logits for one layer, using the same sequential float32 dot as the
@@ -416,8 +607,7 @@ static void route_logits(const moe_ctx_t *c, int layer, const float *xb,
                          float *out)
 {
     const int experts = c->st.experts, dim = c->st.dim;
-    const float *r = (const float *)(c->st.blob + MOE_HEADER_BYTES +
-                                     c->st.router_off) +
+    const float *r = (const float *)c->st.router +
                      (size_t)layer * experts * dim;
     for (int i = 0; i < experts; i++) {
         const float *ri = r + (size_t)i * dim;
@@ -429,10 +619,55 @@ static void route_logits(const moe_ctx_t *c, int layer, const float *xb,
     }
 }
 
+// A stable identity for the bound sidecar. Every cache slot carries it, so a
+// rebind that happens to reuse an expert index cannot reuse stale bytes. The
+// payload SHA-256 is already in the header and covers the weights; the offsets
+// and geometry cover the layout that interprets them.
+static uint64_t sidecar_identity(const moe_stage_t *st)
+{
+    uint64_t h = 1469598103934665603ULL;
+    const uint8_t *sha = st->blob + OFF_PAYLOAD_SHA;
+    for (int i = 0; i < 32; i++) {
+        h ^= sha[i];
+        h *= 1099511628211ULL;
+    }
+    const uint32_t fields[] = {
+        st->version, st->dim, st->hidden, st->layers, st->experts,
+        st->expert_off, st->expert_bytes, st->router_off, st->router_bytes,
+        st->w1q_off, st->w2q_off, st->w3q_off,
+    };
+    for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+        uint32_t v = fields[i];
+        for (int b = 0; b < 4; b++) {
+            h ^= (uint8_t)(v >> (8 * b));
+            h *= 1099511628211ULL;
+        }
+    }
+    return h;
+}
+
+static void cache_note_occupancy(moe_ctx_t *c)
+{
+    uint32_t occ = 0;
+    for (int i = 0; i < c->cache.slots; i++) {
+        if (c->cache.slot[i].expert >= 0) {
+            occ++;
+        }
+    }
+    c->stats.cache_occupancy = occ;
+    if (occ > c->stats.cache_peak_occupancy) {
+        c->stats.cache_peak_occupancy = occ;
+    }
+}
+
 // Recompute the number of resident experts and keep a high-water mark. This is
 // instrumentation only: it never changes the replacement decision.
 static void note_occupancy(moe_ctx_t *c)
 {
+    if (c->cfg.source == MOE_SOURCE_STREAMED) {
+        cache_note_occupancy(c);
+        return;
+    }
     uint32_t occ = 0;
     if (c->access == 2) {
         occ = (c->ptr_expert >= 0) ? 1u : 0u;
@@ -447,6 +682,184 @@ static void note_occupancy(moe_ctx_t *c)
     if (occ > c->stats.peak_occupancy) {
         c->stats.peak_occupancy = occ;
     }
+}
+
+// Invalidate every hot-set entry. The arena stays allocated so a reset does
+// not fragment PSRAM.
+static void cache_invalidate(moe_ctx_t *c)
+{
+    for (int i = 0; i < c->cache.slots; i++) {
+        c->cache.slot[i].expert = -1;
+        c->cache.slot[i].last_used = 0;
+        c->cache.slot[i].uses = 0;
+    }
+    c->cache.tick = 0;
+    c->cache.prev_top = -1;
+    cache_note_occupancy(c);
+    c->stats.cache_peak_occupancy = c->stats.cache_occupancy;
+}
+
+// Size the hot set. Returns 0 on success, -1 when the capacity is smaller than
+// one expert block, and -2 when the arena cannot be allocated.
+static int cache_alloc(moe_ctx_t *c, uint32_t capacity_bytes)
+{
+    moe_cache_t nc;
+    memset(&nc, 0, sizeof(nc));
+    nc.identity = sidecar_identity(&c->st);
+
+    if (c->cfg.source != MOE_SOURCE_STREAMED) {
+        free(c->cache.arena);
+        c->cache = nc;
+        c->stats.cache_slots = 0;
+        c->stats.cache_capacity_bytes = 0;
+        return 0;
+    }
+    const uint32_t slot_bytes = c->st.expert_bytes;
+    if (slot_bytes == 0) {
+        return -1;
+    }
+    if (c->cfg.policy == MOE_POLICY_DISABLED) {
+        // DISABLED keeps one staging block. It is not a reuse policy, but a
+        // whole block is what carries the per-expert CRC, so every streamed
+        // read is verified before a layer slice reaches a kernel.
+        capacity_bytes = slot_bytes;
+    } else if (capacity_bytes == 0) {
+        capacity_bytes = slot_bytes * 2;
+    }
+    if (capacity_bytes < slot_bytes) {
+        return -1;
+    }
+    int slots = (int)(capacity_bytes / slot_bytes);
+    if (slots > MOE_MAX_CACHE_SLOTS) {
+        slots = MOE_MAX_CACHE_SLOTS;
+    }
+    if (slots > c->st.experts) {
+        slots = c->st.experts;
+    }
+    if (slots < 1) {
+        return -1;
+    }
+    uint8_t *arena = rt_alloc_aligned(16, (size_t)slots * slot_bytes,
+                                      RT_MEM_SPIRAM | RT_MEM_8BIT);
+    if (!arena) {
+        return -2;
+    }
+    nc.arena = arena;
+    nc.slot_bytes = slot_bytes;
+    nc.capacity_bytes = (uint32_t)slots * slot_bytes;
+    nc.slots = slots;
+    for (int i = 0; i < slots; i++) {
+        nc.slot[i].expert = -1;
+    }
+    // Swap only after the new arena exists, so a failed resize keeps the old
+    // hot set usable.
+    free(c->cache.arena);
+    c->cache = nc;
+    c->stats.cache_slots = (uint32_t)slots;
+    c->stats.cache_capacity_bytes = nc.capacity_bytes;
+    return 0;
+}
+
+static void cache_free(moe_ctx_t *c)
+{
+    free(c->cache.arena);
+    memset(&c->cache, 0, sizeof(c->cache));
+}
+
+// Pick a victim. The tuple is (pinned, kept, age), and the smallest wins. A
+// pinned expert is avoided first, then an expert selected for this call or the
+// previous call's top expert, then the oldest block. When every slot is pinned
+// or kept the policy still makes progress by falling back to the oldest.
+static int cache_victim(moe_ctx_t *c, uint32_t keep_mask)
+{
+    for (int i = 0; i < c->cache.slots; i++) {
+        if (c->cache.slot[i].expert < 0) {
+            return i;
+        }
+    }
+    int best = 0;
+    uint32_t best_key = UINT32_MAX;
+    for (int i = 0; i < c->cache.slots; i++) {
+        const int e = c->cache.slot[i].expert;
+        bool pinned = (c->cfg.policy == MOE_POLICY_STATIC) &&
+                      ((c->cfg.static_mask >> e) & 1u);
+        bool keep = (c->cfg.policy == MOE_POLICY_ORDER_AWARE) &&
+                    ((keep_mask >> e) & 1u);
+        uint32_t key = (pinned ? 0x80000000u : 0u) |
+                       (keep ? 0x40000000u : 0u) |
+                       (c->cache.slot[i].last_used & 0x3FFFFFFFu);
+        if (key < best_key) {
+            best_key = key;
+            best = i;
+        }
+    }
+    return best;
+}
+
+// Look up or fetch one whole expert block. Returns 0 on success, -2 on a short
+// read and -3 on a CRC mismatch. A failed fetch leaves the slot empty, so a
+// later request retries instead of reading a partial block.
+static int cache_fetch(moe_ctx_t *c, int e, uint32_t keep_mask,
+                       uint8_t **out, uint64_t *read_us)
+{
+    *out = NULL;
+    *read_us = 0;
+    if (!c->cache.arena || c->cache.slots <= 0) {
+        return -1;
+    }
+    // A slot is only valid for the sidecar it was read from. This is normally
+    // guaranteed by rebinding into a fresh arena, but the check makes the
+    // invariant local to the fetch path.
+    if (c->cache.identity != sidecar_identity(&c->st)) {
+        cache_invalidate(c);
+        c->cache.identity = sidecar_identity(&c->st);
+    }
+    for (int i = 0; i < c->cache.slots; i++) {
+        if (c->cache.slot[i].expert == e) {
+            c->cache.slot[i].last_used = ++c->cache.tick;
+            c->cache.slot[i].uses++;
+            c->stats.cache_hits++;
+            *out = c->cache.arena + (size_t)i * c->cache.slot_bytes;
+            return 0;
+        }
+    }
+    const int v = cache_victim(c, keep_mask);
+    uint8_t *dst = c->cache.arena + (size_t)v * c->cache.slot_bytes;
+    const bool was_valid = c->cache.slot[v].expert >= 0;
+    const uint32_t off = MOE_HEADER_BYTES + c->st.expert_off +
+                         (uint32_t)e * c->st.expert_bytes;
+    int64_t t0 = rt_now_us();
+    int rc = source_read(&c->st, off, dst, c->st.expert_bytes);
+    uint64_t dt = (uint64_t)(rt_now_us() - t0);
+    c->stats.cache_read_us += dt;
+    *read_us = dt;
+    if (rc != 0) {
+        c->cache.slot[v].expert = -1;
+        c->stats.cache_io_errors++;
+        cache_note_occupancy(c);
+        return -2;
+    }
+    c->stats.cache_bytes_read += c->st.expert_bytes;
+    if (c->st.version >= 3) {
+        uint32_t want = rd32(c->st.blob + MOE_OFF_EXPERT_CRC + e * 4);
+        uint32_t got = rt_crc32(0, dst, c->st.expert_bytes);
+        if (got != want) {
+            c->cache.slot[v].expert = -1;
+            c->stats.cache_io_errors++;
+            cache_note_occupancy(c);
+            return -3;
+        }
+    }
+    if (was_valid) {
+        c->stats.cache_evictions++;
+    }
+    c->cache.slot[v].expert = e;
+    c->cache.slot[v].last_used = ++c->cache.tick;
+    c->cache.slot[v].uses = 1;
+    c->stats.cache_misses++;
+    cache_note_occupancy(c);
+    *out = dst;
+    return 0;
 }
 
 // Make expert `e` the one the FFN kernels will read for `layer`. Returns true
@@ -486,11 +899,9 @@ static void dense_restore_all(llm_t *m, moe_ctx_t *c)
 }
 
 static bool ensure_expert(llm_t *m, moe_ctx_t *c, int layer, int e,
-                          uint64_t *copy_us)
+                          uint32_t keep_mask, uint64_t *copy_us)
 {
     const int hid = c->st.hidden, dim = c->st.dim;
-    const uint8_t *blk = c->st.blob + MOE_HEADER_BYTES + c->st.expert_off +
-                         (size_t)e * c->st.expert_bytes;
     const size_t s1 = (size_t)m->w1.stride;
     const size_t s2 = (size_t)m->w2.stride;
     const size_t r1 = (size_t)layer * hid;
@@ -498,6 +909,74 @@ static bool ensure_expert(llm_t *m, moe_ctx_t *c, int layer, int e,
     int64_t t0 = rt_now_us();
     *copy_us = 0;
 
+    if (c->cfg.source == MOE_SOURCE_STREAMED) {
+        // Every streamed read goes through cache_fetch(), which reads a whole
+        // expert block and verifies its CRC before any slice reaches a kernel.
+        // DISABLED keeps a single staging slot rather than bypassing the
+        // check, because a per-slice read cannot be covered by a per-block
+        // CRC.
+        uint8_t *blk = NULL;
+        uint64_t read_us = 0;
+        int frc = cache_fetch(c, e, keep_mask, &blk, &read_us);
+        if (frc != 0) {
+            m->moe_error = (frc == -2) ? MOE_ERR_IO : MOE_ERR_CACHE;
+            return false;
+        }
+        if (c->access == 2) {
+            // Point the kernels at the hot-set block. The block holds every
+            // layer for this expert, so the kernel's row offset is unchanged.
+            if (c->ptr_expert == e) {
+                return true;
+            }
+            if (c->ptr_expert >= 0) {
+                c->stats.evictions++;
+            }
+            m->w1.q = (int8_t *)(blk + c->st.w1q_off);
+            m->w1.scale = (float *)(blk + c->st.w1s_off);
+            m->w3.q = (int8_t *)(blk + c->st.w3q_off);
+            m->w3.scale = (float *)(blk + c->st.w3s_off);
+            m->w2.q = (int8_t *)(blk + c->st.w2q_off);
+            m->w2.scale = (float *)(blk + c->st.w2s_off);
+            c->ptr_expert = e;
+            c->stats.direct_calls++;
+            c->stats.direct_bytes += c->layer_bytes;
+            *copy_us = read_us + (uint64_t)(rt_now_us() - t0);
+            c->stats.direct_us += *copy_us;
+            note_occupancy(c);
+            return false;
+        }
+
+        // Mode A: the hot set avoids the storage read, then the layer slice
+        // is copied into the internal arena exactly as in RESIDENT mode.
+        if (c->cur[layer] == e) {
+            return true;
+        }
+        if (c->cur[layer] >= 0) {
+            c->stats.evictions++;
+        }
+        memcpy(m->w1.q + r1 * s1, blk + c->st.w1q_off + r1 * s1,
+               (size_t)hid * s1);
+        memcpy(m->w3.q + r1 * s1, blk + c->st.w3q_off + r1 * s1,
+               (size_t)hid * s1);
+        memcpy(m->w2.q + r2 * s2, blk + c->st.w2q_off + r2 * s2,
+               (size_t)dim * s2);
+        memcpy(m->w1.scale + r1, blk + c->st.w1s_off + r1 * 4,
+               (size_t)hid * 4);
+        memcpy(m->w3.scale + r1, blk + c->st.w3s_off + r1 * 4,
+               (size_t)hid * 4);
+        memcpy(m->w2.scale + r2, blk + c->st.w2s_off + r2 * 4,
+               (size_t)dim * 4);
+        c->cur[layer] = e;
+        c->stats.copies++;
+        c->stats.copy_bytes += c->layer_bytes;
+        *copy_us = read_us + (uint64_t)(rt_now_us() - t0);
+        c->stats.copy_us += *copy_us;
+        note_occupancy(c);
+        return false;
+    }
+
+    const uint8_t *blk = c->st.blob + MOE_HEADER_BYTES + c->st.expert_off +
+                         (size_t)e * c->st.expert_bytes;
     if (c->access == 2) {
         // Direct PSRAM: retarget the three qmat_t objects at this expert's
         // block. The block holds all layers for the expert, so the kernel's
@@ -737,6 +1216,16 @@ static void moe_ffn(llm_t *m, int layer, const float *xb, float *out)
         memcpy(rec.router, rlog, sizeof(rlog));
     }
 
+    // ORDER_AWARE keeps the experts selected for this call and the previous
+    // call's top expert when it chooses a victim. LRU ignores the mask.
+    uint32_t keep_mask = 0;
+    for (int j = 0; j < k; j++) {
+        keep_mask |= 1u << sel[j];
+    }
+    if (c->cache.prev_top >= 0) {
+        keep_mask |= 1u << c->cache.prev_top;
+    }
+
     uint64_t fetch_us = 0;
     uint64_t compute_us = 0;
     uint32_t refills = 0;
@@ -751,7 +1240,13 @@ static void moe_ffn(llm_t *m, int layer, const float *xb, float *out)
             }
         }
         uint64_t cpy = 0;
-        const bool hit = ensure_expert(m, c, layer, e, &cpy);
+        const bool hit = ensure_expert(m, c, layer, e, keep_mask, &cpy);
+        if (m->moe_error) {
+            // A short read or a CRC mismatch means this expert's weights are
+            // not available. Stop before the kernels see a partial block; the
+            // forward returns an error and the KV position is not committed.
+            return;
+        }
         fetch_us += cpy;
         c->stats.expert_requests++;
         if (hit) {
@@ -779,6 +1274,7 @@ static void moe_ffn(llm_t *m, int layer, const float *xb, float *out)
         compute_us += (uint64_t)(rt_now_us() - t1);
     }
 
+    c->cache.prev_top = sel[0];
     const int after = (c->access == 2) ? c->ptr_expert : c->cur[layer];
     if (c->access == 2) {
         c->stats.retargets += refills;
@@ -821,7 +1317,7 @@ static void moe_ffn_done(llm_t *m, int layer)
     c->stats.ffn_calls[layer]++;
 }
 
-int moe_bind(llm_t *m, moe_stage_t *st)
+int moe_bind_ex(llm_t *m, moe_stage_t *st, const moe_config_t *cfg_in)
 {
     if (!m || !st || !st->blob) {
         if (st) {
@@ -832,6 +1328,30 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     if (!m->int8_ready || m->moe) {
         moe_stage_free(st);
         return MOE_ERR_UNBOUND;
+    }
+    moe_config_t cfg = cfg_in ? *cfg_in : (moe_config_t)MOE_CONFIG_DEFAULT;
+    if (cfg.source != MOE_SOURCE_RESIDENT &&
+        cfg.source != MOE_SOURCE_STREAMED) {
+        moe_stage_free(st);
+        return MOE_ERR_UNSUPPORTED;
+    }
+    if (cfg.policy < MOE_POLICY_DISABLED || cfg.policy > MOE_POLICY_STATIC) {
+        moe_stage_free(st);
+        return MOE_ERR_UNSUPPORTED;
+    }
+    if (cfg.source == MOE_SOURCE_RESIDENT && cfg.policy != MOE_POLICY_DISABLED) {
+        // A hot set over a fully resident sidecar would cost more memory and
+        // change no fetch, so it is refused instead of silently ignored.
+        moe_stage_free(st);
+        return MOE_ERR_UNSUPPORTED;
+    }
+    if (cfg.source == MOE_SOURCE_STREAMED && st->version < 3) {
+        moe_stage_free(st);
+        return MOE_ERR_UNSUPPORTED;
+    }
+    if (st->experts < 32 && (cfg.static_mask >> st->experts) != 0) {
+        moe_stage_free(st);
+        return MOE_ERR_SHAPE;
     }
     const int dim = st->dim, hid = st->hidden, layers = st->layers;
     const int experts = st->experts;
@@ -871,6 +1391,8 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     }
     c->st = *st;
     memset(st, 0, sizeof(*st));
+    st->fd = -1;
+    c->cfg = cfg;
     c->force = -1;
     c->prev_expert = -1;
     c->ptr_expert = -1;
@@ -882,6 +1404,13 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     m->moe_layer_mask = c->st.layer_mask;
     c->layer_bytes = (uint32_t)(2 * hid * stride1 + dim * stride2 +
                                 (2 * hid + dim) * 4);
+    int crc = cache_alloc(c, cfg.capacity_bytes);
+    if (crc != 0) {
+        m->moe_layer_mask = 0;
+        moe_stage_free(&c->st);
+        free(c);
+        return crc == -1 ? MOE_ERR_CACHE : MOE_ERR_NOMEM;
+    }
     c->buf0 = rt_alloc_aligned(16, (size_t)dim * sizeof(float),
                                       RT_MEM_INTERNAL | RT_MEM_8BIT);
     c->buf1 = rt_alloc_aligned(16, (size_t)dim * sizeof(float),
@@ -889,6 +1418,7 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     if (!c->buf0 || !c->buf1) {
         free(c->buf0);
         free(c->buf1);
+        cache_free(c);
         m->moe_layer_mask = 0;
         moe_stage_free(&c->st);
         free(c);
@@ -915,6 +1445,7 @@ int moe_bind(llm_t *m, moe_stage_t *st)
         free(c->buf0);
         free(c->buf1);
         free(c->trace);
+        cache_free(c);
         m->moe_layer_mask = 0;
         moe_stage_free(&c->st);
         free(c);
@@ -950,6 +1481,10 @@ int moe_bind(llm_t *m, moe_stage_t *st)
     c->stats.experts = experts;
     c->stats.layers = layers;
     c->stats.mode = MOE_ACCESS_MODE;
+    c->stats.source = cfg.source;
+    c->stats.policy = cfg.policy;
+    c->stats.cache_slots = c->cache.slots;
+    c->stats.cache_capacity_bytes = c->cache.capacity_bytes;
     c->stats.top_k = 1;
     for (int i = 0; i < layers; i++) {
         if ((c->st.layer_mask >> i) & 1u) {
@@ -967,7 +1502,16 @@ int moe_bind(llm_t *m, moe_stage_t *st)
              m->w1.rows, m->w1.cols, m->w1.stride,
              m->w2.rows, m->w2.cols, m->w2.stride,
              m->w3.rows, m->w3.cols, m->w3.stride);
+    RT_LOGI(TAG, "source %s, policy %d, hot set %d x %u B = %u B",
+             cfg.source == MOE_SOURCE_STREAMED ? "streamed" : "resident",
+             cfg.policy, c->cache.slots, (unsigned)c->cache.slot_bytes,
+             (unsigned)c->cache.capacity_bytes);
     return MOE_OK;
+}
+
+int moe_bind(llm_t *m, moe_stage_t *st)
+{
+    return moe_bind_ex(m, st, NULL);
 }
 
 size_t moe_ctx_size(void)
@@ -1003,6 +1547,7 @@ void moe_unbind(llm_t *m)
     free(c->buf0);
     free(c->buf1);
     free(c->trace);
+    cache_free(c);
     moe_stage_free(&c->st);
     free(c);
 }
@@ -1104,6 +1649,29 @@ int moe_enabled_layer_count(const llm_t *m)
     return n;
 }
 
+// Point the qmat_t objects back at the internal backbone arena and restore the
+// dense rows of every disabled layer. Used when leaving Mode B, and before a
+// hot-set resize frees the arena that Mode B was pointing into.
+static void restore_backbone_views(llm_t *m, moe_ctx_t *c)
+{
+    m->w1.q = c->arena_q[0];
+    m->w1.scale = c->arena_s[0];
+    m->w2.q = c->arena_q[1];
+    m->w2.scale = c->arena_s[1];
+    m->w3.q = c->arena_q[2];
+    m->w3.scale = c->arena_s[2];
+    for (int i = 0; i < c->st.layers; i++) {
+        c->cur[i] = -1;
+    }
+    // Mode B never wrote the arena, but a disabled layer may have been
+    // clobbered before the switch. Restore those rows now.
+    for (int i = 0; i < c->st.layers; i++) {
+        if (((m->moe_layer_mask >> i) & 1u) == 0) {
+            dense_restore_layer(m, c, i);
+        }
+    }
+}
+
 void moe_set_access(llm_t *m, int mode)
 {
     moe_ctx_t *c = m ? (moe_ctx_t *)m->moe : NULL;
@@ -1113,27 +1681,72 @@ void moe_set_access(llm_t *m, int mode)
     if (mode == 1) {
         // Leaving direct PSRAM: put the arena pointers back before Mode A
         // writes into them, and invalidate the per-layer resident slots.
-        m->w1.q = c->arena_q[0];
-        m->w1.scale = c->arena_s[0];
-        m->w2.q = c->arena_q[1];
-        m->w2.scale = c->arena_s[1];
-        m->w3.q = c->arena_q[2];
-        m->w3.scale = c->arena_s[2];
-        for (int i = 0; i < c->st.layers; i++) {
-            c->cur[i] = -1;
-        }
-        // Mode B never wrote the arena, but a disabled layer may have been
-        // clobbered before the switch. Restore those rows now.
-        for (int i = 0; i < c->st.layers; i++) {
-            if (((m->moe_layer_mask >> i) & 1u) == 0) {
-                dense_restore_layer(m, c, i);
-            }
-        }
+        restore_backbone_views(m, c);
     }
     c->ptr_expert = -1;
     c->access = mode;
     c->stats.mode = mode;
     note_occupancy(c);
+}
+
+int moe_set_cache_policy(llm_t *m, int policy, uint32_t capacity_bytes,
+                         uint32_t static_mask)
+{
+    moe_ctx_t *c = m ? (moe_ctx_t *)m->moe : NULL;
+    if (!c) {
+        return MOE_ERR_UNBOUND;
+    }
+    if (c->cfg.source != MOE_SOURCE_STREAMED) {
+        return MOE_ERR_UNSUPPORTED;
+    }
+    if (policy < MOE_POLICY_DISABLED || policy > MOE_POLICY_STATIC) {
+        return MOE_ERR_UNSUPPORTED;
+    }
+    if (c->st.experts < 32 && (static_mask >> c->st.experts) != 0) {
+        return MOE_ERR_SHAPE;
+    }
+    const moe_config_t old = c->cfg;
+    // Mode B may point into the old cache arena, which the resize frees.
+    if (c->access == 2) {
+        restore_backbone_views(m, c);
+        c->ptr_expert = -1;
+    }
+    c->cfg.policy = policy;
+    c->cfg.capacity_bytes = capacity_bytes;
+    c->cfg.static_mask = static_mask;
+    int rc = cache_alloc(c, capacity_bytes);
+    if (rc != 0) {
+        c->cfg = old;
+        return rc == -1 ? MOE_ERR_CACHE : MOE_ERR_NOMEM;
+    }
+    c->ptr_expert = -1;
+    for (int i = 0; i < c->st.layers; i++) {
+        c->cur[i] = -1;
+    }
+    c->stats.source = c->cfg.source;
+    c->stats.policy = policy;
+    c->stats.cache_slots = (uint32_t)c->cache.slots;
+    c->stats.cache_capacity_bytes = c->cache.capacity_bytes;
+    note_occupancy(c);
+    return MOE_OK;
+}
+
+int moe_get_source(const llm_t *m)
+{
+    const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
+    return c ? c->cfg.source : MOE_SOURCE_RESIDENT;
+}
+
+int moe_get_policy(const llm_t *m)
+{
+    const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
+    return c ? c->cfg.policy : MOE_POLICY_DISABLED;
+}
+
+uint32_t moe_cache_capacity(const llm_t *m)
+{
+    const moe_ctx_t *c = m ? (const moe_ctx_t *)m->moe : NULL;
+    return c ? c->cache.capacity_bytes : 0;
 }
 
 int moe_get_top_k(const llm_t *m)
@@ -1204,12 +1817,24 @@ void moe_get_stats(const llm_t *m, moe_stats_t *out)
     out->hit_rate = out->expert_requests
                         ? (float)out->hits / (float)out->expert_requests
                         : 0.0f;
-    out->expert_fetches = (c->access == 2) ? c->stats.direct_calls
-                                           : c->stats.copies;
-    out->expert_fetch_bytes = (c->access == 2) ? c->stats.direct_bytes
-                                               : c->stats.copy_bytes;
-    out->expert_fetch_us = (c->access == 2) ? c->stats.direct_us
-                                            : c->stats.copy_us;
+    out->source = c->cfg.source;
+    out->policy = c->cfg.policy;
+    out->cache_slots = (uint32_t)c->cache.slots;
+    out->cache_capacity_bytes = c->cache.capacity_bytes;
+    if (c->cfg.source == MOE_SOURCE_STREAMED) {
+        // The fetch view is the storage read, not the arena copy. A Mode A
+        // cache hit still copies into the arena, but it did not touch storage.
+        out->expert_fetches = c->stats.cache_misses;
+        out->expert_fetch_bytes = c->stats.cache_bytes_read;
+        out->expert_fetch_us = c->stats.cache_read_us;
+    } else {
+        out->expert_fetches = (c->access == 2) ? c->stats.direct_calls
+                                               : c->stats.copies;
+        out->expert_fetch_bytes = (c->access == 2) ? c->stats.direct_bytes
+                                                   : c->stats.copy_bytes;
+        out->expert_fetch_us = (c->access == 2) ? c->stats.direct_us
+                                                : c->stats.copy_us;
+    }
 }
 
 void moe_reset_stats(llm_t *m)
@@ -1222,6 +1847,10 @@ void moe_reset_stats(llm_t *m)
     c->stats.experts = c->st.experts;
     c->stats.layers = c->st.layers;
     c->stats.mode = c->access;
+    c->stats.source = c->cfg.source;
+    c->stats.policy = c->cfg.policy;
+    c->stats.cache_slots = (uint32_t)c->cache.slots;
+    c->stats.cache_capacity_bytes = c->cache.capacity_bytes;
     c->stats.top_k = c->top_k;
     for (int i = 0; i < c->st.layers; i++) {
         c->stats.layer_enabled[i] = ((m->moe_layer_mask >> i) & 1u) != 0;
@@ -1234,7 +1863,11 @@ void moe_reset_stats(llm_t *m)
     // resident now, and the high-water mark starts there, not at the previous
     // window's peak.
     note_occupancy(c);
-    c->stats.peak_occupancy = c->stats.occupancy;
+    if (c->cfg.source == MOE_SOURCE_STREAMED) {
+        c->stats.cache_peak_occupancy = c->stats.cache_occupancy;
+    } else {
+        c->stats.peak_occupancy = c->stats.occupancy;
+    }
 }
 
 // Drop the resident state so the next forward starts cold. Used between
@@ -1250,7 +1883,11 @@ void moe_cache_reset(llm_t *m)
     }
     c->ptr_expert = -1;
     c->prev_expert = -1;
-    note_occupancy(c);
+    if (c->cfg.source == MOE_SOURCE_STREAMED) {
+        cache_invalidate(c);
+    } else {
+        note_occupancy(c);
+    }
 }
 
 #ifdef RT_TEST_FAULTS
@@ -1276,6 +1913,8 @@ const char *moe_strerror(int rc)
     case MOE_ERR_SHAPE:     return "shape";
     case MOE_ERR_NOMEM:     return "nomem";
     case MOE_ERR_UNBOUND:   return "unbound";
+    case MOE_ERR_UNSUPPORTED:return "unsupported";
+    case MOE_ERR_CACHE:     return "cache";
     default:                return "unknown";
     }
 }

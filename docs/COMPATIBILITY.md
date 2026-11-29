@@ -40,6 +40,7 @@ assuming it.
 | H1 | x86-64 host | n/a | n/a | stories260K `.m8` + `moe.bin` | INT8 weights, INT8 KV | top-1 + top-2 | 512 | file I/O | `HOST_PORTABLE` | not comparable | t1A and t2A MATCH | `host/logs/host_probe_1.log` |
 | H2 | x86-64 host | n/a | n/a | synthetic48-q8 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | file I/O | `HOST_PORTABLE` | not comparable | 16/16 top-1 vs independent fp32 reference | `host/`, `tools/ref_check.py` |
 | H3 | x86-64 host | n/a | n/a | synthetic fixtures, dim 8 / hidden 16 / 3 and 32 layers + version 2 sidecar | INT8 weights, fp32 KV | top-k 1..4, per-layer mask, modes A and B | 64 | file I/O | `HOST_PORTABLE` | not comparable | 340 checks under ASan/UBSan, including the LUT edges and the dense-after-experts control | `host/moe_probe.c`, `host/check_moe.sh` |
+| H4 | x86-64 host | n/a | n/a | synthetic fixtures, dim 8 / hidden 16 / 3 layers + version 3 sidecar | INT8 weights, fp32 KV | top-1 and top-2, streamed and resident, modes A and B, DISABLED/LRU/ORDER_AWARE/STATIC | 64 | file I/O | `HOST_PORTABLE` | not comparable | 131 checks under ASan/UBSan: bit-identical streamed and resident logits, LRU and STATIC counters, reset and rebind invalidation, corrupt-block and refusal cases | `host/moe_cache_probe.c`, `host/check_moe_cache.sh` |
 
 D2 and D3 are kept deliberately: they record the cost of the `__riscv` guard
 bug (about 2x) and prove that ids alone cannot detect it. Both were correct.
@@ -54,6 +55,13 @@ fresh dense load. The k=3 and k=4 rates are quoted from the same 24-token run
 and are not comparable with the v0.2.0 top-1 and top-2 figures, which used the
 published build. The host row proves the routing, gate math, mask and counters
 at shapes the board row does not cover, including both access modes.
+
+H4 covers the v0.4.0 Stage 4B streamed source and hot set. It is a host row
+only: the board policy comparison (4D) will add the matching device row with
+SD and flash read latency. Until then, the published throughput remains the
+resident D5 row, because RESIDENT is still the default and the streamed path is
+opt-in. H4's equality checks use finite synthetic weights, so a stale or
+partial block cannot pass by comparing zeros.
 
 D9 is the v0.4.0 Stage 1 row. It measures internal SRAM, PSRAM, SD and mapped
 flash before the memory planner exists. Its two tok/s values are 8-token smoke

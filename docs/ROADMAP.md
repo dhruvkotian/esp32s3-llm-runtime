@@ -211,21 +211,21 @@ multiple independent sessions.
 
 #### Stage 4: expert staging and cache management
 
-Status: 4A complete. `docs/EXPERT-CACHE.md` audits the v0.3.0 mechanism: the
-whole sidecar is resident in PSRAM, Mode A keeps one expert slice per layer in
-the internal arena, and no replacement policy or storage fetch exists yet.
-The audit proposes an additive streamed source mode with a bounded PSRAM hot
-set, per-entry identity and per-expert integrity, keeping RESIDENT and Mode A
-as the default. 4B implements the configurable hot set, 4C integrates it with
-the planner, 4D compares policies on the board and 4E covers failure and
-lifecycle cases.
+Status: 4A and 4B complete. `docs/EXPERT-CACHE.md` audits the v0.3.0
+mechanism and records the 4B implementation. A STREAMED source reads the
+header and router at bind and fetches whole expert blocks from the file or
+partition into a bounded PSRAM hot set, with per-block CRC-32 from sidecar
+version 3, per-slot sidecar identity, and DISABLED, LRU, ORDER_AWARE and
+STATIC policies. RESIDENT stays the default, so the published throughput and
+frozen artifacts are unchanged. 4C integrates the cache with the planner, 4D
+compares policies on the board and 4E covers failure and lifecycle cases.
 
 The sub-stages:
 
 | Stage | Deliverable |
 |---|---|
 | 4A | audit and design, `docs/EXPERT-CACHE.md` |
-| 4B | configurable PSRAM hot set, LRU and order-aware first |
+| 4B | streamed source and configurable PSRAM hot set, LRU and order-aware first |
 | 4C | planner terms for KV, cache, staging and other runtime memory |
 | 4D | board comparison of disabled, LRU, order-aware, static and prefetch |
 | 4E | full, short-of-memory, corrupt, missing, switch and rebind cases |

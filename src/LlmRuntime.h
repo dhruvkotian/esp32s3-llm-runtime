@@ -37,6 +37,15 @@ class LlmRuntime {
     // default; the maximum is the sidecar's expert count.
     int topK = 1;        // 1..experts
     int accessMode = 1;  // 1 (arena) or 2 (direct PSRAM)
+    // Expert source and hot-set policy, applied at bindMoe(). The default is
+    // the v0.3.0 resident sidecar with no hot set. Source 1 (streamed) needs a
+    // version 3 sidecar; policy 1 LRU, 2 order-aware, 3 static. capacityBytes
+    // 0 means two expert blocks. The hot set is bounded PSRAM and only applies
+    // to the streamed source.
+    int moeSource = 0;          // 0 resident, 1 streamed
+    int moePolicy = 0;          // 0 disabled, 1 LRU, 2 order-aware, 3 static
+    uint32_t moeCacheBytes = 0; // streamed hot-set capacity, 0 = two blocks
+    uint32_t moeStaticMask = 0; // policy 3: bit e pins expert e
     // Requested context length. 0 = the model's own ctx. A value up to the
     // model's seq is accepted; below 16 is refused because the loader's
     // sanity fingerprint needs that many positions. The KV caches, rotary
@@ -144,6 +153,21 @@ class LlmRuntime {
     uint32_t expertFetches = 0;
     uint64_t expertFetchBytes = 0;
     uint64_t expertFetchUs = 0;
+    // v0.4.0 Stage 4B. In RESIDENT mode source and policy are 0 and the cache
+    // counters stay 0. In STREAMED mode cacheHits and cacheMisses count whole
+    // expert-block requests, and expertFetches is the storage-read count.
+    int source = 0;
+    int policy = 0;
+    uint32_t cacheSlots = 0;
+    uint32_t cacheCapacityBytes = 0;
+    uint32_t cacheHits = 0;
+    uint32_t cacheMisses = 0;
+    uint32_t cacheEvictions = 0;
+    uint32_t cacheOccupancy = 0;
+    uint32_t cachePeakOccupancy = 0;
+    uint64_t cacheBytesRead = 0;
+    uint64_t cacheReadUs = 0;
+    uint32_t cacheIoErrors = 0;
   };
 
   struct GenerateOptions {
@@ -234,6 +258,13 @@ class LlmRuntime {
   bool setTopK(int k);
   bool setAccess(int mode);
   int expertCount() const;
+
+  // Change the streamed hot-set policy without rebinding. Requires a streamed
+  // sidecar; a resident sidecar returns RT_ERR_UNSUPPORTED. capacityBytes 0
+  // means two expert blocks. The hot set is resized and invalidated, and the
+  // retained prefix is dropped because the fetch path changed.
+  bool setMoeCache(int policy, uint32_t capacityBytes = 0,
+                   uint32_t staticMask = 0);
 
   // Per-layer enablement; requires a bound sidecar. A disabled layer runs the
   // dense int8 FFN from the backbone model.

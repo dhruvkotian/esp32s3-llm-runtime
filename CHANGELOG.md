@@ -53,6 +53,20 @@ All notable changes to this project are documented here. The format follows
   records the gap to the Stage 4 objective (no storage fetch, no bounded hot
   set, no policy, implicit entry identity, four-expert cap) and proposes an
   additive streamed source mode with a version 3 sidecar. No code changes.
+- v0.4.0 Stage 4B streamed expert source and hot set: sidecar version 3 adds a
+  per-expert CRC-32 table at header offset 260, and `moe_bind_ex()` selects
+  `RESIDENT` (the default, unchanged) or `STREAMED`. A streamed bind maps only
+  the header and router and fetches whole expert blocks from the file or
+  partition into a bounded PSRAM arena. `DISABLED`, `LRU`, `ORDER_AWARE` and
+  `STATIC` policies are available; a slot is tagged with the sidecar identity
+  so a rebind cannot reuse a stale block. Every streamed read is CRC-checked
+  before a kernel sees it, and a short read or mismatch fails the forward
+  without committing KV. `rt_core_bind_moe_ex()`, `rt_core_set_moe_cache()`,
+  `LlmRuntime::Config` and `LlmRuntime::setMoeCache()` expose the controls.
+  `make check-moe-cache` adds 131 ASan/UBSan checks over finite synthetic
+  weights: resident and streamed logits are bit-identical, LRU and STATIC
+  counters are pinned, reset and rebind invalidate the hot set, and a corrupt
+  block, an undersized capacity and a streamed version 2 sidecar are refused.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

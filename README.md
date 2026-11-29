@@ -85,7 +85,7 @@ provenance record (`provenance/`), not a dependency.
 | `docs/MEMORY-PLANNER.md` | v0.4.0 Stage 2: the pre-allocation memory plan and its board checks |
 | `docs/KV-CACHE.md` | v0.4.0 Stage 3: the KV-cache manager, its buffers and lifecycle |
 | `docs/KV-BENCH.md` | v0.4.0 Stage 3E: KV memory, prefill, decode and prefix reuse on the board |
-| `docs/EXPERT-CACHE.md` | v0.4.0 Stage 4A: audit of the expert mechanism and the cache design |
+| `docs/EXPERT-CACHE.md` | v0.4.0 Stage 4: expert-cache audit and the streamed hot set |
 | `docs/ALLOCATIONS.md` | every runtime allocation, with its expression, tier and lifetime |
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |
@@ -199,23 +199,35 @@ memory on a particular board.
 
 A `MOE1` sidecar supplies alternative FFN weights. Version 2 adds a per-layer
 mask, so a model can mix MoE and dense layers, and the router can select any
-`k` from 1 to the expert count. Ties are broken by expert id, so the same
+`k` from 1 to the expert count. Version 3 adds a per-expert CRC-32 and enables
+a streamed source: only the header and router stay mapped, and whole expert
+blocks are fetched into a bounded PSRAM hot set on demand. The default is the
+fully resident sidecar from v0.3.0. Ties are broken by expert id, so the same
 inputs always route the same way. See [`docs/MOE.md`](docs/MOE.md).
 
 ```cpp
+// Streamed source with an LRU hot set of two expert blocks.
+LlmRuntime::Config cfg;
+cfg.moeSource = 1;                // 0 resident (default), 1 streamed
+cfg.moePolicy = 1;                // 0 disabled, 1 LRU, 2 order-aware, 3 static
+cfg.moeCacheBytes = 0;            // 0 = two blocks
+rt.begin(cfg);
+rt.loadModel();
+
 rt.setTopK(2);                    // 1..rt.expertCount()
 rt.setLayerEnabled(0, false);     // layer 0 keeps the dense FFN
 bool on = rt.layerEnabled(0);
 
 LlmRuntime::MoeStats ms;
 if (rt.moeStats(&ms)) {
-  // ms.hitRate, ms.expertFetches, ms.expertFetchBytes, ms.expertFetchUs
+  // ms.hitRate, ms.cacheHits, ms.cacheMisses, ms.cacheEvictions,
+  // ms.cacheBytesRead, ms.expertFetches
 }
 ```
 
-`MoeStats` is a measurement of the current cache: requests, hits, misses,
-evictions and occupancy. It does not select or prefetch experts; the v0.4.0
-memory work adds that policy and will be judged against these counters.
+`MoeStats` reports requests, hits, misses, evictions and occupancy, and in
+streamed mode the PSRAM hot-set counters and storage-read time. Prefetching is
+deliberately not implemented; the policy comparison is Stage 4D.
 
 `setWorkerCore(0 | 1 | -1 | -2)` moves the attention worker between cores
 between calls; `workerCore()` reports the policy. `dotS8Backend()` reports the

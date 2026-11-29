@@ -355,6 +355,18 @@ bool LlmRuntime::begin(const Config &cfg) {
     setError(impl_, RT_ERR_ARG, "begin: accessMode");
     return false;
   }
+  if (cfg.moeSource != 0 && cfg.moeSource != 1) {
+    setError(impl_, RT_ERR_ARG, "begin: moeSource");
+    return false;
+  }
+  if (cfg.moePolicy < 0 || cfg.moePolicy > 3) {
+    setError(impl_, RT_ERR_ARG, "begin: moePolicy");
+    return false;
+  }
+  if (cfg.moeSource == 0 && cfg.moePolicy != 0) {
+    setError(impl_, RT_ERR_ARG, "begin: resident source has no hot set");
+    return false;
+  }
   if (cfg.requirePsram && esp_psram_get_size() == 0) {
     setError(impl_, RT_ERR_NO_PSRAM, "begin");
     return false;
@@ -630,7 +642,12 @@ bool LlmRuntime::bindMoe(const char *path) {
     return false;
   }
 
-  int rc = rt_core_bind_moe(&impl_->core, p);
+  rt_moe_config_t mc;
+  mc.source = impl_->cfg.moeSource;
+  mc.policy = impl_->cfg.moePolicy;
+  mc.capacity_bytes = impl_->cfg.moeCacheBytes;
+  mc.static_mask = impl_->cfg.moeStaticMask;
+  int rc = rt_core_bind_moe_ex(&impl_->core, p, &mc);
   if (rc != RT_OK) {
     // A failed bind leaves no sidecar; the model stays usable.
     impl_->state = impl_->core.moe_bound ? MOE : MODEL;
@@ -672,10 +689,33 @@ bool LlmRuntime::bindMoe(const char *path) {
   clearError(impl_);
   refreshMem(impl_);
   if (impl_->cfg.verbose) {
-    Serial.printf("[LlmRuntime] MoE bound: topK=%d access=%d\n",
+    Serial.printf("[LlmRuntime] MoE bound: topK=%d access=%d source=%d "
+                  "policy=%d cache=%u B\n",
                   rt_core_top_k(&impl_->core),
-                  rt_core_access(&impl_->core));
+                  rt_core_access(&impl_->core),
+                  rt_core_moe_source(&impl_->core),
+                  rt_core_moe_policy(&impl_->core),
+                  (unsigned)rt_core_moe_cache_capacity(&impl_->core));
   }
+  return true;
+}
+
+bool LlmRuntime::setMoeCache(int policy, uint32_t capacityBytes,
+                             uint32_t staticMask) {
+  if (!impl_ || impl_->state != MOE) {
+    setError(impl_, RT_ERR_NOT_READY, "setMoeCache");
+    return false;
+  }
+  int rc = rt_core_set_moe_cache(&impl_->core, policy, capacityBytes,
+                                 staticMask);
+  if (rc != RT_OK) {
+    setError(impl_, rc, "setMoeCache");
+    return false;
+  }
+  impl_->cfg.moePolicy = policy;
+  impl_->cfg.moeCacheBytes = capacityBytes;
+  impl_->cfg.moeStaticMask = staticMask;
+  clearError(impl_);
   return true;
 }
 
@@ -758,6 +798,18 @@ bool LlmRuntime::moeStats(MoeStats *out) const {
   out->expertFetches = s.expert_fetches;
   out->expertFetchBytes = s.expert_fetch_bytes;
   out->expertFetchUs = s.expert_fetch_us;
+  out->source = s.source;
+  out->policy = s.policy;
+  out->cacheSlots = s.cache_slots;
+  out->cacheCapacityBytes = s.cache_capacity_bytes;
+  out->cacheHits = s.cache_hits;
+  out->cacheMisses = s.cache_misses;
+  out->cacheEvictions = s.cache_evictions;
+  out->cacheOccupancy = s.cache_occupancy;
+  out->cachePeakOccupancy = s.cache_peak_occupancy;
+  out->cacheBytesRead = s.cache_bytes_read;
+  out->cacheReadUs = s.cache_read_us;
+  out->cacheIoErrors = s.cache_io_errors;
   return true;
 }
 
