@@ -270,6 +270,9 @@ int rt_core_bind_moe(rt_core_t *c, const char *moe_path){
     if (c->moe_bound) {
         moe_unbind(&c->llm);
         c->moe_bound = false;
+        // The model is dense again. A prefix computed with the sidecar must
+        // not be reused, even if the new sidecar fails to stage.
+        c->prefix_len = 0;
     }
 
     moe_stage_t st;
