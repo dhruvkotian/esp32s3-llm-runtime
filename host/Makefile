@@ -37,7 +37,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-moe-cache \
         check-moe-faults check-storage check-tools check-alloc check-plan check-kv \
-        check-model-tool check-bench-reports atomicity clean
+        check-model-tool check-bench-reports check-compat-table atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -92,6 +92,11 @@ check-bench-reports:
 	for f in ../docs/examples/*_report.json; do \
 	    python3 ../tools/bench_report.py --validate "$$f" || exit 1; \
 	done
+
+# docs/SUPPORTED-MODELS.md is generated from src/core/llm.h, the compatibility
+# matrix and the committed manifests. A stale copy fails the gate.
+check-compat-table:
+	python3 ../tools/gen_compat_table.py --check
 
 # The planner compares requested sizes with allocator reservations. A backend
 # that reports a reservation smaller than the request would make every plan

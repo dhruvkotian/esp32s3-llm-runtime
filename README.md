@@ -17,7 +17,11 @@ and the published throughput are unchanged. See [`CHANGELOG.md`](CHANGELOG.md),
 [`docs/MEMORY-PLANNER.md`](docs/MEMORY-PLANNER.md).
 
 v0.5.0 development is in progress on the `v0.5` branch. Stage 1, the public API
-review and freeze, is documented in [`docs/API.md`](docs/API.md).
+review and freeze, is documented in [`docs/API.md`](docs/API.md). Stages 2 to 6
+add the model tool, the PC-side inspector, machine-readable benchmarks, the
+CI and packaging work, and the developer guides. Start at
+[`docs/INSTALL.md`](docs/INSTALL.md) and
+[`docs/TUTORIAL.md`](docs/TUTORIAL.md).
 
 Every measured configuration is recorded in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
@@ -89,6 +93,13 @@ provenance record (`provenance/`), not a dependency.
 | `docs/NO-PSRAM.md` | v0.4.0 Stage 6: the no-PSRAM build, allocator fallback and planner retier |
 | `docs/ENERGY.md` | v0.4.0 Stage 6: the energy harness, timing capture and the missing-instrument blocker |
 | `docs/API.md` | v0.5.0 Stage 1: public API tiers, compatibility policy and lifecycle contract |
+| `docs/INSTALL.md` | v0.5.0 Stage 6: install, board settings, SD layout and the error codes |
+| `docs/TUTORIAL.md` | v0.5.0 Stage 6: first generation, ids, planning, context, MoE and benchmarking |
+| `docs/CONVERSION.md` | v0.5.0 Stage 6: checkpoint and container conversion, verify, deploy |
+| `docs/SUPPORTED-MODELS.md` | v0.5.0 Stage 6: generated envelope and tested-model table |
+| `docs/HARDWARE.md` | v0.5.0 Stage 6: board, memory budget, SD, flash partition and no-PSRAM |
+| `docs/BENCHMARKING.md` | v0.5.0 Stage 6: capture, report schema, validation and reproduction |
+| `docs/DISTRIBUTION.md` | v0.5.0 Stage 6: archive, Library Manager, PlatformIO and licences |
 | `docs/ALLOCATIONS.md` | every runtime allocation, with its expression, tier and lifetime |
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |
@@ -103,6 +114,10 @@ provenance record (`provenance/`), not a dependency.
 | `examples/minimal_generate/` | smallest core-API sketch: begin, load, generate, end |
 | `examples/model_switch_test/` | hardware acceptance: discovery, integrity, switching, rollback |
 | `tools/bench_summary.py` | summarise a `mem_bench` capture (median, p95, worst) |
+| `tools/model_tool.py` | v0.5.0: convert, inspect, verify, deploy and benchmark |
+| `tools/bench_report.py` | v0.5.0: raw capture to validated schema v1 JSON report |
+| `tools/gen_compat_table.py` | v0.5.0: generate `docs/SUPPORTED-MODELS.md` from its sources |
+| `tools/release_archive.py` | v0.5.0: reproducible release archive and checksum check |
 | `tools/capture_gate.py` | start a gated benchmark and capture the raw UART log |
 | `host/` | x86-64 build of the same core with a POSIX platform backend |
 | `host/atomicity_test.c` | failure-injection harness for the load/rollback contract |

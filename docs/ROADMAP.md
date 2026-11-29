@@ -449,19 +449,33 @@ the primary route and consider PlatformIO as a second route.
 
 #### Stage 6: documentation and public release
 
+Status: complete except the Library Manager submission, which needs the
+maintainer's GitHub account. `docs/INSTALL.md`, `docs/TUTORIAL.md`,
+`docs/CONVERSION.md`, `docs/HARDWARE.md`, `docs/BENCHMARKING.md`,
+`docs/DISTRIBUTION.md` and the generated `docs/SUPPORTED-MODELS.md` cover the
+install, first generation, conversion, hardware, reproduction and distribution
+paths. The dense, MoE and memory examples the guides reference are compiled in
+CI. `tools/gen_compat_table.py` generates the support table from the firmware
+envelope, `docs/COMPATIBILITY.md` and the committed manifests, and
+`make check-compat-table` fails on drift. The PlatformIO decision is recorded
+in `docs/DISTRIBUTION.md`: source dependency, not a registry submission for
+v0.5.0.
+
 Prepare the installation guide, first inference tutorial, model conversion
 guide, supported model compatibility table, hardware requirements, dense
 inference example, MoE inference example, memory configuration example and
 benchmark reproduction instructions. Submit to Arduino Library Manager and
 consider the PlatformIO Registry.
 
-- [ ] A new developer can go from install to generated text with the published
+- [x] A new developer can go from install to generated text with the published
       guides.
-- [ ] Every example in the guides is compile-tested.
-- [ ] The compatibility table is generated from the same data as
+- [x] Every example in the guides is compile-tested.
+- [x] The compatibility table is generated from the same data as
       `docs/COMPATIBILITY.md`.
-- [ ] The library is submitted to Arduino Library Manager.
-- [ ] PlatformIO distribution is decided, not assumed.
+- [ ] The library is submitted to Arduino Library Manager. Prepared and linted;
+      the pull request against `arduino/library-registry` needs the
+      maintainer's account.
+- [x] PlatformIO distribution is decided, not assumed.
 
 **Dependencies.** v0.4.0 memory API.
 

@@ -1,0 +1,129 @@
+# Distribution
+
+This page records how the library is packaged, what has been prepared, and
+which steps still need the maintainer's account. It does not claim a
+submission that has not happened.
+
+## Release archive
+
+Every release is a `git archive` of its tag. That is reproducible: two runs on
+the same commit produce the same bytes, and the published v0.4.0 assets
+regenerate bit for bit from `v0.4.0`. The working tree is never archived, so an
+uncommitted edit cannot leak into a release.
+
+```sh
+tools/release_archive.py --ref v0.5.0 --out dist
+tools/release_archive.py --ref v0.5.0 --out dist --check
+```
+
+The tool writes:
+
+- `esp32s3-llm-runtime-<version>.tar.gz`
+- `esp32s3-llm-runtime-<version>.zip`
+- `RELEASE_NOTES_v<version>.md`, read from the ref, not the working tree
+- `SHA256SUMS`
+
+`--check` rebuilds into a temporary directory, compares byte for byte with the
+published files, and re-verifies `SHA256SUMS`. CI builds the archive twice and
+compares, so a non-deterministic change fails before a tag is cut.
+
+The tag itself is immutable. A fix goes into a new tag; an existing tag and its
+archive are never replaced.
+
+## Arduino Library Manager
+
+Status: **prepared, not submitted.** Submission is a pull request against the
+Arduino library registry and needs the maintainer's GitHub account. The library
+side is ready:
+
+| Requirement | State |
+|---|---|
+| `library.properties` with all required fields | present |
+| `library.json` for PlatformIO | present, version checked against `library.properties` |
+| Header whose name matches the library name | `src/ESP32-S3_LLM_Runtime.h`, which includes `LlmRuntime.h` |
+| Examples that compile | 13 examples, compiled in CI |
+| `arduino-lint --library-manager submit --compliance specification` | 0 errors, 1 warning |
+| Reproducible archive and checksums | `tools/release_archive.py` |
+
+The remaining warning is that `library.properties` name `ESP32-S3 LLM Runtime`
+contains spaces. Spaces are supported and Library Manager accepts them; the
+linter recommends against them. The name is kept because it is the product
+name, and changing it would change the display name for every existing user.
+
+To submit, the maintainer:
+
+1. Cuts the release tag and publishes the archive and checksums.
+2. Confirms `arduino-lint` still reports 0 errors on the tagged tree.
+3. Opens a pull request against
+   `https://github.com/arduino/library-registry` adding the repository URL.
+4. Waits for the registry's automated checks and a maintainer review.
+
+Until that pull request is merged, install from the archive or a checkout as
+[`INSTALL.md`](INSTALL.md) describes. Do not tell a user the library is in
+Library Manager before it is.
+
+## PlatformIO
+
+Status: **decided: supported as a source dependency, not submitted to the
+PlatformIO Registry for v0.5.0.**
+
+`library.json` is present so a PlatformIO project can depend on the library
+directly:
+
+```ini
+[env:esp32s3]
+platform = espressif32
+board = esp32-s3-devkitc-1
+framework = arduino
+board_build.arduino.memory_type = qio_opi
+lib_deps = https://github.com/dhruvkotian/esp32s3-llm-runtime.git#v0.5.0
+```
+
+The reasons not to submit to the PlatformIO Registry yet:
+
+- Arduino Library Manager is the primary route and the one the installation
+  guide covers. A second registry doubles the release surface without adding a
+  user who cannot already install from the tag.
+- The registry submission needs a PlatformIO account token and a second
+  versioning step that must stay in sync with `library.properties`. The
+  `check-version` gate already catches drift between `library.json` and
+  `library.properties`, but it does not publish anything.
+- A source dependency from the tag is reproducible and needs no registry
+  account.
+
+The decision is revisited after v0.5.0 has been used from the source route. If
+the registry is added, it is a new, documented step, not an assumption.
+
+## Version numbers
+
+Three numbers move independently:
+
+| Number | Where | Meaning |
+|---|---|---|
+| Container format | `src/core/model_lib.h`, `.m8` header | The on-disk model format. |
+| Manifest schema | `manifest_version` in the manifest | The JSON contract. |
+| Runtime API | `src/rt_version.h`, `library.properties`, `library.json` | The C++ API and the Arduino library version. |
+
+`check-version` fails if `rt_version.h`, `library.properties` and
+`library.json` disagree. A manifest's `runtime_min` is compared against the
+runtime API version, so a model can declare the oldest runtime that can load
+it.
+
+## Licences
+
+The runtime code is `GPL-3.0-only`, with an SPDX identifier in each source
+file. Weights and tokenizer assets have their own licences, recorded per model
+in the manifest. The runtime licence does not grant redistribution rights for
+weights or tokenizer assets. An SPDX identifier is metadata; it does not by
+itself establish those rights.
+
+A model bundle ships its own licence record and provenance. The committed
+`synthetic48-q8` model is CC0-1.0 weights and an MIT tokenizer, and its
+manifest says so.
+
+## What is published
+
+The source archive, the release notes and `SHA256SUMS`. The repository does not
+publish the manuscript, LaTeX sources, production PDFs, the `paper/` or
+`submission/` trees, or the stories260K research weights. Those stay in the
+research repositories.

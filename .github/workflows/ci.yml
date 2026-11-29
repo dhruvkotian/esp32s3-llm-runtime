@@ -129,6 +129,10 @@ jobs:
         working-directory: host
         run: make check-bench-reports
 
+      - name: Check the generated compatibility table
+        working-directory: host
+        run: make check-compat-table
+
   lint:
     name: arduino-lint
     runs-on: ubuntu-24.04
