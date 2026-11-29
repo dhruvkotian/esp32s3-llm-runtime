@@ -68,6 +68,7 @@ provenance record (`provenance/`), not a dependency.
 | `src/platform/` | `rt_platform.h` and the ESP-IDF backend |
 | `src/rt_core.h`, `src/rt_core.c` | Layer 1 facade and lifecycle |
 | `src/rt_manifest.h`, `src/rt_manifest.c` | manifest parser, inspect and id lookup |
+| `src/rt_envelope.h`, `src/rt_envelope.c` | the documented shape envelope |
 | `src/rt_version.h` | the runtime API version, checked against `library.properties` |
 | `src/LlmRuntime.h`, `src/LlmRuntime.cpp` | Layer 2 Arduino adapter |
 | `models/` | the committed second model and its manifest |
@@ -75,6 +76,7 @@ provenance record (`provenance/`), not a dependency.
 | `tools/gen_corpus.py`, `tools/train_tiny.py`, `tools/pack_m8.py` | corpus, training and packing for the second model |
 | `tools/sd_install.py`, `examples/sd_install/` | serial-to-SD installer |
 | `docs/MANIFEST.md` | the manifest contract |
+| `docs/ENVELOPE.md` | the supported shape envelope and kernel guards |
 | `docs/MODEL2.md` | the second model: corpus, training, hashes, evidence |
 | `docs/FUZZING.md` | parser fuzzing targets and campaigns |
 | `examples/companion_probe/` | hardware regression: load, top-1, top-2, ids |
@@ -150,6 +152,32 @@ loading, so an incompatible or corrupt model never replaces a running one.
 
 A model without a manifest still loads and inspects; `ModelInfo::manifest` is
 then false.
+
+### Shape envelope
+
+A container can be valid and still be a shape this build does not run. The
+runtime documents and enforces that envelope, so an unsupported model is
+refused before the live one is touched. See
+[`docs/ENVELOPE.md`](docs/ENVELOPE.md).
+
+```cpp
+LlmRuntime::ModelInfo info;
+rt.inspectModel(path, &info);
+if (!info.supported) {
+  // info.unsupportedReason, for example "layers outside 1..32"
+}
+
+char why[96];
+if (rt_shape_check(dim, hidden, layers, heads, kv_heads, vocab, seq, ctx,
+                   why, sizeof(why)) != RT_OK) {
+  // why names the violated rule
+}
+```
+
+The envelope covers `dim`, `hidden`, `layers`, `heads`, `kv_heads`, `vocab`,
+`seq` and `ctx`. It does not replace the manifest checks for `runtime_min`,
+features or licences, and it does not promise that a supported shape fits in
+memory on a particular board.
 
 `setWorkerCore(0 | 1 | -1 | -2)` moves the attention worker between cores
 between calls; `workerCore()` reports the policy. `dotS8Backend()` reports the

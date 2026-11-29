@@ -109,6 +109,10 @@ typedef struct {
 } rt_manifest_t;
 
 typedef struct {
+    int dim, hidden, layers, heads, kv_heads, vocab, seq, ctx;
+} rt_probe_shape_t;
+
+typedef struct {
     rt_manifest_t manifest;
     char model_path[RT_MANIFEST_MAX_PATH + 1];
     char manifest_path[RT_MANIFEST_MAX_PATH + 1];
@@ -117,6 +121,15 @@ typedef struct {
     uint32_t probed_tokenizer_crc;
     bool     manifest_present;
     bool     hash_checked;
+    // Geometry read from the container header. Present for legacy models too,
+    // which have no manifest to carry it.
+    rt_probe_shape_t shape;
+    // Shape envelope verdict, from the container header alone. inspect()
+    // answers "can this build run this model" without allocating the working
+    // set. A false here is not a corrupt file: the container is valid, the
+    // shape is outside what this runtime supports.
+    bool     shape_supported;
+    char     shape_reason[96];
 } rt_model_info_t;
 
 // Parse a manifest file. Validates schema, required fields, types and the

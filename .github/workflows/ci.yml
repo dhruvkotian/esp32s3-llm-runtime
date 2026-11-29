@@ -41,6 +41,10 @@ jobs:
         working-directory: host
         run: make check-manifest
 
+      - name: Shape envelope
+        working-directory: host
+        run: make check-envelope
+
       - name: Second model (committed fixture)
         working-directory: host
         run: |

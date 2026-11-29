@@ -35,6 +35,7 @@ mkdir -p build
     -o build/untrusted_probe untrusted_probe.c \
     ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
     ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
+    ../src/rt_envelope.c \
     dot_s8_host.c rt_platform_posix.c -lm -lpthread || exit 1
 
 ASAN_OPTIONS=detect_leaks=0 ./build/untrusted_probe "$TMP/model.m8"
@@ -51,6 +52,7 @@ if [ -f ../models/synthetic48-q8.m8 ]; then
         -o build/manifest_probe_asan manifest_probe.c \
         ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
         ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
+    ../src/rt_envelope.c \
         dot_s8_host.c rt_platform_posix.c -lm -lpthread || exit 1
     out=$(ASAN_OPTIONS=detect_leaks=0 ./build/manifest_probe_asan gen \
         ../models synthetic48-q8 "Ben has a blue flower." 32) || exit 1

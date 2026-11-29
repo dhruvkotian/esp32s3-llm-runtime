@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "platform/rt_platform.h"
+#include "rt_envelope.h"
 #include "rt_manifest.h"
 
 void rt_core_init(rt_core_t *c)
@@ -70,6 +71,20 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
     int rc = model_stage_file(m8_path, &st);
     if (rc != MODEL_OK) {
         return rc;
+    }
+
+    // The container is structurally valid. Now ask whether this build runs
+    // that shape at all. Doing it here, before any state is freed, keeps the
+    // atomicity contract: an unsupported candidate leaves the live model
+    // untouched. llm_init_config() repeats the check as defense in depth.
+    char why[96];
+    int erc = rt_shape_check(st.dim, st.hidden, st.layers, st.heads,
+                             st.kv_heads, st.vocab, st.seq, st.ctx,
+                             why, sizeof(why));
+    if (erc != RT_OK) {
+        RT_LOGE("core", "%s: %s", m8_path, why);
+        model_stage_free(&st);
+        return erc;
     }
 
     bool can_roll_back = c->model_loaded;

@@ -559,6 +559,55 @@ void llm_free_state(llm_t *m)
     memset(m, 0, sizeof(*m));
 }
 
+int llm_check_shape(const llm_shape_t *s, const char **why)
+{
+    const char *r = NULL;
+    if (!s) {
+        r = "no shape";
+    } else if (s->dim < LLM_ENV_DIM_MIN || s->dim > LLM_ENV_DIM_MAX) {
+        r = "dim outside 8..4096";
+    } else if ((s->dim & 1) != 0) {
+        r = "dim must be even for the rotary pairs";
+    } else if (s->hidden < LLM_ENV_HIDDEN_MIN ||
+               s->hidden > LLM_ENV_HIDDEN_MAX) {
+        r = "hidden outside 16..16384";
+    } else if (s->layers < LLM_ENV_LAYERS_MIN ||
+               s->layers > LLM_ENV_LAYERS_MAX) {
+        r = "layers outside 1..32";
+    } else if (s->heads < LLM_ENV_HEADS_MIN || s->heads > LLM_ENV_HEADS_MAX) {
+        r = "heads outside 1..64";
+    } else if (s->kv_heads < LLM_ENV_KV_HEADS_MIN ||
+               s->kv_heads > LLM_ENV_KV_HEADS_MAX) {
+        r = "kv_heads outside 1..64";
+    } else if (s->heads % s->kv_heads != 0) {
+        r = "heads must be a multiple of kv_heads";
+    } else if (s->dim % s->heads != 0) {
+        r = "dim must be a multiple of heads";
+    } else if (s->dim / s->heads < LLM_ENV_HEAD_SIZE_MIN ||
+               s->dim / s->heads > LLM_ENV_HEAD_SIZE_MAX) {
+        r = "head_size outside 1..256";
+    } else if (s->vocab < LLM_ENV_VOCAB_MIN ||
+               s->vocab > LLM_ENV_VOCAB_MAX) {
+        r = "vocab outside 259..65535 (the tokenizer needs 259 byte tokens)";
+    } else if (s->seq < LLM_ENV_SEQ_MIN || s->seq > LLM_ENV_SEQ_MAX) {
+        r = "seq outside 1..8192";
+    } else {
+        // llm_init_config() clamps ctx to seq when it is absent or too large.
+        int ctx = (s->ctx > 0 && s->ctx < s->seq) ? s->ctx : s->seq;
+        if (ctx < 1) {
+            r = "ctx must be positive";
+#if DMA_PREFETCH
+        } else if (ctx % V_TILE != 0) {
+            r = "ctx must be a multiple of 64 with DMA prefetch";
+#endif
+        }
+    }
+    if (why) {
+        *why = r;
+    }
+    return r ? -1 : 0;
+}
+
 int llm_init_config(llm_t *m, int dim, int hidden_dim, int n_layers,
                     int n_heads, int n_kv_heads, int vocab_size,
                     int seq_len, int ctx)
@@ -566,10 +615,12 @@ int llm_init_config(llm_t *m, int dim, int hidden_dim, int n_layers,
     luts_init_once();
     memset(m, 0, sizeof(*m));
     m->worker_core = LLM_WORKER_AUTO;
-    if (dim <= 0 || hidden_dim <= 0 || n_layers <= 0 || n_heads <= 0 ||
-        n_kv_heads <= 0 || vocab_size <= 0 || seq_len <= 0) {
-        RT_LOGE(TAG, "invalid config");
-        return -2;
+    llm_shape_t shape = { dim, hidden_dim, n_layers, n_heads, n_kv_heads,
+                          vocab_size, seq_len, ctx };
+    const char *why = NULL;
+    if (llm_check_shape(&shape, &why) != 0) {
+        RT_LOGE(TAG, "shape outside the supported envelope: %s", why);
+        return -5;
     }
     if (n_heads % n_kv_heads != 0 || dim % n_heads != 0) {
         RT_LOGE(TAG, "invalid head geometry");

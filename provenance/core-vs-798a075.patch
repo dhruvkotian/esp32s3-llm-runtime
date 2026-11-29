@@ -222,16 +222,76 @@
          m->attn_task = NULL;
      }
  #endif
-@@ -516,13 +565,14 @@
+@@ -510,19 +559,71 @@
+     memset(m, 0, sizeof(*m));
+ }
+ 
++int llm_check_shape(const llm_shape_t *s, const char **why)
++{
++    const char *r = NULL;
++    if (!s) {
++        r = "no shape";
++    } else if (s->dim < LLM_ENV_DIM_MIN || s->dim > LLM_ENV_DIM_MAX) {
++        r = "dim outside 8..4096";
++    } else if ((s->dim & 1) != 0) {
++        r = "dim must be even for the rotary pairs";
++    } else if (s->hidden < LLM_ENV_HIDDEN_MIN ||
++               s->hidden > LLM_ENV_HIDDEN_MAX) {
++        r = "hidden outside 16..16384";
++    } else if (s->layers < LLM_ENV_LAYERS_MIN ||
++               s->layers > LLM_ENV_LAYERS_MAX) {
++        r = "layers outside 1..32";
++    } else if (s->heads < LLM_ENV_HEADS_MIN || s->heads > LLM_ENV_HEADS_MAX) {
++        r = "heads outside 1..64";
++    } else if (s->kv_heads < LLM_ENV_KV_HEADS_MIN ||
++               s->kv_heads > LLM_ENV_KV_HEADS_MAX) {
++        r = "kv_heads outside 1..64";
++    } else if (s->heads % s->kv_heads != 0) {
++        r = "heads must be a multiple of kv_heads";
++    } else if (s->dim % s->heads != 0) {
++        r = "dim must be a multiple of heads";
++    } else if (s->dim / s->heads < LLM_ENV_HEAD_SIZE_MIN ||
++               s->dim / s->heads > LLM_ENV_HEAD_SIZE_MAX) {
++        r = "head_size outside 1..256";
++    } else if (s->vocab < LLM_ENV_VOCAB_MIN ||
++               s->vocab > LLM_ENV_VOCAB_MAX) {
++        r = "vocab outside 259..65535 (the tokenizer needs 259 byte tokens)";
++    } else if (s->seq < LLM_ENV_SEQ_MIN || s->seq > LLM_ENV_SEQ_MAX) {
++        r = "seq outside 1..8192";
++    } else {
++        // llm_init_config() clamps ctx to seq when it is absent or too large.
++        int ctx = (s->ctx > 0 && s->ctx < s->seq) ? s->ctx : s->seq;
++        if (ctx < 1) {
++            r = "ctx must be positive";
++#if DMA_PREFETCH
++        } else if (ctx % V_TILE != 0) {
++            r = "ctx must be a multiple of 64 with DMA prefetch";
++#endif
++        }
++    }
++    if (why) {
++        *why = r;
++    }
++    return r ? -1 : 0;
++}
++
+ int llm_init_config(llm_t *m, int dim, int hidden_dim, int n_layers,
+                     int n_heads, int n_kv_heads, int vocab_size,
+                     int seq_len, int ctx)
  {
      luts_init_once();
      memset(m, 0, sizeof(*m));
-+    m->worker_core = LLM_WORKER_AUTO;
-     if (dim <= 0 || hidden_dim <= 0 || n_layers <= 0 || n_heads <= 0 ||
-         n_kv_heads <= 0 || vocab_size <= 0 || seq_len <= 0) {
+-    if (dim <= 0 || hidden_dim <= 0 || n_layers <= 0 || n_heads <= 0 ||
+-        n_kv_heads <= 0 || vocab_size <= 0 || seq_len <= 0) {
 -        ESP_LOGE(TAG, "invalid config");
-+        RT_LOGE(TAG, "invalid config");
-         return -2;
+-        return -2;
++    m->worker_core = LLM_WORKER_AUTO;
++    llm_shape_t shape = { dim, hidden_dim, n_layers, n_heads, n_kv_heads,
++                          vocab_size, seq_len, ctx };
++    const char *why = NULL;
++    if (llm_check_shape(&shape, &why) != 0) {
++        RT_LOGE(TAG, "shape outside the supported envelope: %s", why);
++        return -5;
      }
      if (n_heads % n_kv_heads != 0 || dim % n_heads != 0) {
 -        ESP_LOGE(TAG, "invalid head geometry");
@@ -239,7 +299,7 @@
          return -2;
      }
      m->dim = dim;
-@@ -590,7 +640,7 @@
+@@ -590,7 +691,7 @@
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (off != size) {
@@ -248,7 +308,7 @@
      }
      return 0;
  }
-@@ -654,6 +704,7 @@
+@@ -654,6 +755,7 @@
  
  int llm_int8_alloc(llm_t *m, bool prefer_internal)
  {
@@ -256,7 +316,7 @@
      qspec_t specs[8];
      build_qspecs(m, specs);
  
-@@ -670,7 +721,7 @@
+@@ -670,7 +772,7 @@
      }
  
      uint8_t *slab = prefer_internal ? al(total, true, true) : NULL;
@@ -265,7 +325,7 @@
          free(slab);
          slab = NULL;
      }
-@@ -680,10 +731,10 @@
+@@ -680,10 +782,10 @@
          // heap spans several regions). Allocate biggest-first so the small
          // matrices can use the smaller regions instead of one 55 KB matrix
          // being pushed into PSRAM.
@@ -278,7 +338,7 @@
      }
      m->int8_slab = slab;
  
-@@ -717,7 +768,7 @@
+@@ -717,7 +819,7 @@
                               // the worker alive; otherwise the whole 260,608 B
                               // fits internal and the worker cannot start.
                               prefer_internal && i != 0)) {
@@ -287,7 +347,7 @@
              return -1;
          }
      }
-@@ -729,7 +780,7 @@
+@@ -729,7 +831,7 @@
          } else if (!specs[i].q->scale) {
              specs[i].q->scale = al(n, prefer_internal, false);
              if (!specs[i].q->scale) {
@@ -296,7 +356,7 @@
                  return -1;
              }
          }
-@@ -744,13 +795,13 @@
+@@ -744,13 +846,13 @@
                              &m->wo, &m->w1, &m->w2, &m->w3 };
      for (int i = 0; i < 8; i++) {
          size_t n = (size_t)all[i]->rows * all[i]->stride;
@@ -312,7 +372,7 @@
               (unsigned)in_sram, (unsigned)in_psram, m->int8_slab ? "yes" : "no");
  }
  
-@@ -760,7 +811,7 @@
+@@ -760,7 +862,7 @@
      build_qspecs(m, specs);
      for (int i = 0; i < 8; i++) {
          if (!specs[i].q->q || !specs[i].q->scale) {
@@ -321,7 +381,7 @@
              return -1;
          }
          qmat_fill(specs[i].q, specs[i].src);
-@@ -794,12 +845,12 @@
+@@ -794,12 +896,12 @@
  {
      size_t w = llm_int8_bytes(m);
      size_t kv = 2 * (size_t)m->n_layers * m->ctx * m->kv_dim * sizeof(float);
@@ -336,7 +396,7 @@
               (unsigned)kv8, (unsigned)kvs, (unsigned)(kv8 + kvs));
  #endif
  }
-@@ -885,7 +936,7 @@
+@@ -885,7 +987,7 @@
      async_memcpy_config_t cfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
      cfg.backlog = 4;
      if (esp_async_memcpy_install(&cfg, (async_memcpy_handle_t *)&m->dma) != ESP_OK) {
@@ -345,7 +405,7 @@
          m->dma = NULL;
          return -1;
      }
-@@ -961,17 +1012,22 @@
+@@ -961,17 +1063,22 @@
                         uint64_t *aprof)
  {
      const int kv = m->kv_dim, hs = m->head_size;
@@ -370,7 +430,7 @@
          float *qh = m->qbuf + h * hs;
          const int g = h / m->kv_mul;
          const size_t hoff = (size_t)(l * m->n_kv_heads + g) * m->hot * hs;
-@@ -990,7 +1046,7 @@
+@@ -990,7 +1097,7 @@
          const float qs = m->qscale[h];
  #endif
  #if KV_INT8
@@ -379,7 +439,7 @@
              // Hot window in fp32.
              for (int t = 0; t < tsplit; t++) {
                  att[t] = dot_f32_head(qh, khotb + (size_t)t * hs, hs) * att_scale;
-@@ -1027,14 +1083,14 @@
+@@ -1027,14 +1134,14 @@
  #endif
          // Fold the V scale only on the int8 path; the fp32 path wants plain
          // normalised scores for the whole window.
@@ -396,7 +456,7 @@
  #if !KV_INT8
          (void)vmax;
  #endif
-@@ -1052,7 +1108,7 @@
+@@ -1052,7 +1159,7 @@
          }
          ACYC(1);
  #if KV_INT8
@@ -405,7 +465,7 @@
              // Fold the V scale into the softmax weight, quantise the weights
              // per head, then accumulate each output element with one SIMD dot
              // over positions. The V rows are contiguous in t because the
-@@ -1098,19 +1154,16 @@
+@@ -1098,19 +1205,16 @@
  }
  
  #if DUAL_CORE
@@ -427,7 +487,7 @@
      }
  }
  
-@@ -1121,18 +1174,29 @@
+@@ -1121,18 +1225,29 @@
      if (m->dc_ready) {
          return 0;
      }
@@ -466,7 +526,7 @@
      return 0;
  }
  #endif
-@@ -1140,29 +1204,37 @@
+@@ -1140,29 +1255,37 @@
  void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
  {
      const int dim = m->dim, hid = m->hidden_dim;
@@ -510,7 +570,7 @@
      if (q8 && !m->int8_ready) {
          return -2;
      }
-@@ -1178,9 +1250,9 @@
+@@ -1178,9 +1301,9 @@
      }
  
      // Section timing: only accumulated on the int8 path.
@@ -522,7 +582,7 @@
                    m->prof[idx] += (uint64_t)(now_ - pt); pt = now_; } \
      } while (0)
  
-@@ -1191,7 +1263,7 @@
+@@ -1191,7 +1314,7 @@
          float *k;
          float *v;
  #if KV_INT8
@@ -531,7 +591,7 @@
              k = m->ktmp;
              v = m->vtmp;
          } else {
-@@ -1255,7 +1327,7 @@
+@@ -1255,7 +1378,7 @@
              }
          }
  #if KV_INT8
@@ -540,7 +600,7 @@
              // Quantise the freshly written K/V for this position. One scale
              // per head per position keeps the error local to 8 values, and the
              // hot window above still holds the exact fp32 copy for t < tsplit.
-@@ -1286,7 +1358,7 @@
+@@ -1286,7 +1409,7 @@
          PROF(1);
  
  #if KV_INT8
@@ -549,7 +609,7 @@
              // One quantisation of the query per position. The integer dot
              // below consumes this instead of dequantising K to fp32. Below
              // `hot` every position is served from the fp32 mirror, so skip it.
-@@ -1301,9 +1373,9 @@
+@@ -1301,9 +1424,9 @@
              m->attn_l = l;
              m->attn_pos = pos;
              m->attn_q8 = q8;
@@ -561,7 +621,7 @@
          } else {
              attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
          }
-@@ -1344,7 +1416,7 @@
+@@ -1344,7 +1467,7 @@
              PROF(5);
              mm_f(m->xb2, m->hb, m->f_w2 + (size_t)l * hid * dim, dim, hid);
          }
@@ -570,7 +630,7 @@
          for (int i = 0; i < dim; i++) {
              m->x[i] += m->xb2[i];
          }
-@@ -1353,8 +1425,8 @@
+@@ -1353,8 +1476,8 @@
              // The residual add used to sit inside that window, so charge it
              // here to keep prof[6]'s published "w2 + residual" meaning. Then
              // reset the section timer so PROF(7) is only norm + logits.
@@ -597,7 +657,45 @@
      float *att2;
      int8_t *a8_2;
      void *attn_task;         // worker task handle (opaque here)
-@@ -108,6 +111,26 @@
+@@ -105,9 +108,64 @@
+     uint64_t aprof2[4];
+ } llm_t;
+ 
++// ---- Supported shape envelope ---------------------------------------------
++//
++// The runtime enforces this envelope instead of trusting the container header.
++// A shape outside it is rejected with a named reason before any run state is
++// allocated, so an unsupported model cannot crash or silently miscompute. The
++// bounds describe what is structurally safe for the kernels in this build, not
++// a performance promise; docs/ENVELOPE.md records the reasoning per rule.
++//
++// Context is clamped the same way llm_init_config() has always clamped it: a
++// ctx that is missing, zero or larger than seq_len means "use seq_len".
++#define LLM_ENV_DIM_MIN        8
++#define LLM_ENV_DIM_MAX        4096
++#define LLM_ENV_HIDDEN_MIN     16
++#define LLM_ENV_HIDDEN_MAX     16384
++#define LLM_ENV_LAYERS_MIN     1
++#define LLM_ENV_LAYERS_MAX     32
++#define LLM_ENV_HEADS_MIN      1
++#define LLM_ENV_HEADS_MAX      64
++#define LLM_ENV_KV_HEADS_MIN   1
++#define LLM_ENV_KV_HEADS_MAX   64
++#define LLM_ENV_HEAD_SIZE_MIN  1
++#define LLM_ENV_HEAD_SIZE_MAX  256
++#define LLM_ENV_VOCAB_MIN      259
++#define LLM_ENV_VOCAB_MAX      65535
++#define LLM_ENV_SEQ_MIN        1
++#define LLM_ENV_SEQ_MAX        8192
++
++typedef struct {
++    int dim, hidden, layers, heads, kv_heads, vocab, seq, ctx;
++} llm_shape_t;
++
++// 0 when the shape is inside the envelope. Otherwise -1 and *why points at a
++// static string naming the first violated rule. `why` may be NULL.
++int llm_check_shape(const llm_shape_t *s, const char **why);
++
  // Parse a llama2.c v0 model already resident in memory.
  int llm_parse(llm_t *m, uint8_t *raw, size_t size, int ctx);
  
@@ -1112,16 +1210,19 @@
                  return MODEL_ERR_SHAPE;
              }
              memcpy(q->q, st->payload + t->data_offset, t->data_bytes);
-@@ -775,7 +788,7 @@
+@@ -775,18 +788,20 @@
      int rc = llm_init_config(m, st->dim, st->hidden, st->layers, st->heads,
                               st->kv_heads, st->vocab, st->seq, st->ctx);
      if (rc != 0) {
 -        ESP_LOGE(TAG, "llm_init_config rc=%d", rc);
+-        return MODEL_ERR_NOMEM;
 +        RT_LOGE(TAG, "llm_init_config rc=%d", rc);
-         return MODEL_ERR_NOMEM;
++        // -5 is the shape envelope, -2 is bad geometry; both are shape errors.
++        // Only a genuine allocation failure is MODEL_ERR_NOMEM.
++        return rc == -4 ? MODEL_ERR_NOMEM : MODEL_ERR_SHAPE;
      }
      // No legacy fp32 buffer; the int8 path only reads the RMS norms.
-@@ -783,10 +796,10 @@
+     m->raw = NULL;
      m->raw_size = 0;
  
      size_t norm_n = (size_t)2 * st->layers * st->dim + st->dim;
@@ -1135,7 +1236,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -795,7 +808,7 @@
+@@ -795,7 +810,7 @@
      m->f_rms_final = m->rms_store + (size_t)2 * st->layers * st->dim;
  
      if (llm_int8_alloc(m, true) != 0) {
@@ -1144,7 +1245,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -808,20 +821,26 @@
+@@ -808,20 +823,26 @@
      llm_int8_report(m);
  
      if (tok_parse(tk, st->payload + st->tok_off, st->tok_bytes, st->vocab) != 0) {
@@ -1173,7 +1274,7 @@
      return MODEL_OK;
  }
  
-@@ -940,7 +959,7 @@
+@@ -940,7 +961,7 @@
              return MODEL_ERR_NOMEM;
          }
          if (ctx->cache[i].blob) {
@@ -1182,7 +1283,7 @@
                       (unsigned)ctx->cache[i].file_bytes);
              model_stage_free(&ctx->cache[i]);
          }
-@@ -950,7 +969,7 @@
+@@ -950,7 +971,7 @@
      ctx->cache[i] = *st;
      memset(st, 0, sizeof(*st));
      ctx->cache_tick[i] = ++ctx->tick;
@@ -1191,7 +1292,7 @@
               (unsigned)ctx->cache[i].file_bytes, model_cache_count(ctx),
               MODEL_CACHE_SLOTS);
      return MODEL_OK;
-@@ -1056,15 +1075,15 @@
+@@ -1056,15 +1077,15 @@
  
      int rc = model_compat(ctx, st);
      if (rc != MODEL_OK) {
@@ -1210,7 +1311,7 @@
      if (rc != MODEL_OK) {
          // Unreachable after model_compat, but never leave a half-copied arena.
          copy_stage_into_llm(&ctx->active, ctx->m);
-@@ -1072,21 +1091,21 @@
+@@ -1072,21 +1093,21 @@
          return rc;
      }
  
@@ -1238,7 +1339,7 @@
                       model_strerror(rr));
              return MODEL_ERR_ROLLBACK;
          }
-@@ -1105,7 +1124,7 @@
+@@ -1105,7 +1126,7 @@
              model_stage_free(&old);
          }
      }

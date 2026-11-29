@@ -789,7 +789,9 @@ int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk)
                              st->kv_heads, st->vocab, st->seq, st->ctx);
     if (rc != 0) {
         RT_LOGE(TAG, "llm_init_config rc=%d", rc);
-        return MODEL_ERR_NOMEM;
+        // -5 is the shape envelope, -2 is bad geometry; both are shape errors.
+        // Only a genuine allocation failure is MODEL_ERR_NOMEM.
+        return rc == -4 ? MODEL_ERR_NOMEM : MODEL_ERR_SHAPE;
     }
     // No legacy fp32 buffer; the int8 path only reads the RMS norms.
     m->raw = NULL;

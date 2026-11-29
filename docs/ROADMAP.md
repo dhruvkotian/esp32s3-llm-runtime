@@ -100,12 +100,16 @@ envelope. Specialised kernels remain, behind explicit shape guards.
 
 **Acceptance criteria.**
 
-- [ ] A supported envelope is documented and enforced at load time.
-- [ ] Generic dimensions work where practical. The 64-dimensional fast path,
+- [x] A supported envelope is documented and enforced at load time.
+      `docs/ENVELOPE.md` records the rules; `rt_core_load()` returns
+      `RT_ERR_UNSUPPORTED` before the live model is touched, and
+      `llm_init_config()` repeats the check for direct Layer 1 callers.
+- [x] Generic dimensions work where practical. The 64-dimensional fast path,
       SIMD kernels and tiled paths are retained with explicit shape guards;
       they are not replaced by generic loops merely to claim generality. The
-      INT8 KV `head_size == 8` guard landed in v0.2.0; the rest of the
-      envelope is still to be enforced.
+      INT8 KV `head_size == 8` guard landed in v0.2.0, and the full envelope is
+      enforced as of this release. `synthetic48-q8` exercises a different
+      geometry end to end.
 - [ ] Dense and MoE models run through the same public API.
 - [ ] MoE can be enabled per layer, not only for the whole model.
 - [ ] top-k is supported from 1 to the expert count.
@@ -229,6 +233,7 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | Arduino example compile | every push | wired, four examples |
 | `check-version` | every push | wired; compares `rt_version.h` with `library.properties` |
 | `check-manifest` | every push | wired; synthetic container, no weights needed |
+| `check-envelope` | every push | wired; 41 checks under ASan/UBSan, no weights needed |
 | `check-untrusted` | every push | wired; ASan/UBSan, deterministic cases plus model 2 |
 | Fuzz smoke | every push | wired; short libFuzzer runs on all three parsers |
 | Atomicity failure injection | every push | wired; 11 checks on the host |

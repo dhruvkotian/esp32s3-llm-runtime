@@ -81,8 +81,15 @@ class LlmRuntime {
     bool manifest = false;   // false = legacy model, no manifest on disk
     bool hasMoe = false;
     bool verified = false;   // the whole-container hash was checked
+    // The container header's shape is inside this build's envelope. When
+    // false, unsupportedReason names the rule; the file may still be
+    // structurally valid. Check this before loadModelById().
+    bool supported = false;
+    char unsupportedReason[96] = {0};
     uint32_t bytes = 0;
     uint32_t features = 0;
+    // Geometry from the container header, so these are set for legacy models
+    // that have no manifest.
     int dim = 0, hidden = 0, layers = 0, heads = 0, kvHeads = 0;
     int vocab = 0, seq = 0, ctx = 0;
   };

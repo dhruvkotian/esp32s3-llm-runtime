@@ -22,7 +22,9 @@ static void print_info(const rt_model_info_t *info)
     printf("manifest=%d\n", info->manifest_present ? 1 : 0);
     printf("hash_checked=%d\n", info->hash_checked ? 1 : 0);
     printf("features=0x%x\n", (unsigned)info->manifest.features);
-    printf("dim=%d\n", info->manifest.dim);
+    printf("dim=%d\n", info->shape.dim);
+    printf("shape_supported=%d\n", info->shape_supported ? 1 : 0);
+    printf("shape_reason=%s\n", info->shape_reason);
     printf("probed_bytes=%u\n", (unsigned)info->probed_bytes);
     printf("container_bytes=%u\n", (unsigned)info->manifest.container_bytes);
     printf("moe=%d\n", info->manifest.has_moe ? 1 : 0);

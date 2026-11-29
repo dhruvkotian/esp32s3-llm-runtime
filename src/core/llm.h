@@ -108,6 +108,41 @@ typedef struct llm_t {
     uint64_t aprof2[4];
 } llm_t;
 
+// ---- Supported shape envelope ---------------------------------------------
+//
+// The runtime enforces this envelope instead of trusting the container header.
+// A shape outside it is rejected with a named reason before any run state is
+// allocated, so an unsupported model cannot crash or silently miscompute. The
+// bounds describe what is structurally safe for the kernels in this build, not
+// a performance promise; docs/ENVELOPE.md records the reasoning per rule.
+//
+// Context is clamped the same way llm_init_config() has always clamped it: a
+// ctx that is missing, zero or larger than seq_len means "use seq_len".
+#define LLM_ENV_DIM_MIN        8
+#define LLM_ENV_DIM_MAX        4096
+#define LLM_ENV_HIDDEN_MIN     16
+#define LLM_ENV_HIDDEN_MAX     16384
+#define LLM_ENV_LAYERS_MIN     1
+#define LLM_ENV_LAYERS_MAX     32
+#define LLM_ENV_HEADS_MIN      1
+#define LLM_ENV_HEADS_MAX      64
+#define LLM_ENV_KV_HEADS_MIN   1
+#define LLM_ENV_KV_HEADS_MAX   64
+#define LLM_ENV_HEAD_SIZE_MIN  1
+#define LLM_ENV_HEAD_SIZE_MAX  256
+#define LLM_ENV_VOCAB_MIN      259
+#define LLM_ENV_VOCAB_MAX      65535
+#define LLM_ENV_SEQ_MIN        1
+#define LLM_ENV_SEQ_MAX        8192
+
+typedef struct {
+    int dim, hidden, layers, heads, kv_heads, vocab, seq, ctx;
+} llm_shape_t;
+
+// 0 when the shape is inside the envelope. Otherwise -1 and *why points at a
+// static string naming the first violated rule. `why` may be NULL.
+int llm_check_shape(const llm_shape_t *s, const char **why);
+
 // Parse a llama2.c v0 model already resident in memory.
 int llm_parse(llm_t *m, uint8_t *raw, size_t size, int ctx);
 

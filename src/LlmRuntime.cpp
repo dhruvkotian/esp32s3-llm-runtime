@@ -290,16 +290,20 @@ static void copyInfo(const rt_model_info_t &src, LlmRuntime::ModelInfo *out) {
   out->manifest = src.manifest_present;
   out->hasMoe = src.manifest.has_moe;
   out->verified = src.hash_checked;
-  out->bytes = src.manifest.container_bytes;
+  out->supported = src.shape_supported;
+  snprintf(out->unsupportedReason, sizeof(out->unsupportedReason), "%s",
+           src.shape_reason);
+  out->bytes = src.manifest_present ? src.manifest.container_bytes
+                                    : src.probed_bytes;
   out->features = src.manifest.features;
-  out->dim = src.manifest.dim;
-  out->hidden = src.manifest.hidden;
-  out->layers = src.manifest.layers;
-  out->heads = src.manifest.heads;
-  out->kvHeads = src.manifest.kv_heads;
-  out->vocab = src.manifest.vocab;
-  out->seq = src.manifest.seq;
-  out->ctx = src.manifest.ctx;
+  out->dim = src.shape.dim;
+  out->hidden = src.shape.hidden;
+  out->layers = src.shape.layers;
+  out->heads = src.shape.heads;
+  out->kvHeads = src.shape.kv_heads;
+  out->vocab = src.shape.vocab;
+  out->seq = src.shape.seq;
+  out->ctx = src.shape.ctx;
 }
 
 bool LlmRuntime::inspectModel(const char *path, ModelInfo *out,

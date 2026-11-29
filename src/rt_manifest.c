@@ -20,6 +20,7 @@
 
 #include "core/model_lib.h"
 #include "platform/rt_platform.h"
+#include "rt_envelope.h"
 
 static const char *TAG = "manifest";
 
@@ -1205,6 +1206,21 @@ int rt_model_inspect(const char *model_path, unsigned flags,
     }
     out->probed_bytes = probe.file_bytes;
     out->probed_tokenizer_crc = probe.tok_crc;
+    out->shape.dim = probe.dim;
+    out->shape.hidden = probe.hidden;
+    out->shape.layers = probe.layers;
+    out->shape.heads = probe.heads;
+    out->shape.kv_heads = probe.kv_heads;
+    out->shape.vocab = probe.vocab;
+    out->shape.seq = probe.seq;
+    out->shape.ctx = probe.ctx;
+
+    // Shape envelope, from the header alone. A legacy model is still checked:
+    // the envelope is about this build, not about the manifest.
+    out->shape_supported =
+        rt_shape_check(probe.dim, probe.hidden, probe.layers, probe.heads,
+                       probe.kv_heads, probe.vocab, probe.seq, probe.ctx,
+                       out->shape_reason, sizeof(out->shape_reason)) == RT_OK;
 
     rc = rt_manifest_path_for(model_path, out->manifest_path,
                               sizeof(out->manifest_path));

@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Shape envelope (`docs/ENVELOPE.md`): the runtime states the dimensions,
+  layer counts, head counts, vocabulary, sequence and context it runs, and
+  enforces them at load time. `rt_envelope_get()` returns the bounds,
+  `rt_shape_check()` answers for a candidate shape, and `rt_kv_kernel()` names
+  the K/V path a shape selects.
+- `inspect()` reports `shape_supported` and `shape_reason`; the Arduino
+  `ModelInfo` exposes `supported` and `unsupportedReason`.
+- `host/check_envelope.sh` and `make check-envelope`: 41 checks under
+  ASan/UBSan, including a structurally valid 33-layer container that is
+  refused without disturbing the live model.
+- `host/make_test_model.py` accepts shape overrides, so the envelope test can
+  build a valid container outside the envelope.
+
+### Changed
+
+- `rt_core_load()` returns `RT_ERR_UNSUPPORTED` for a valid container whose
+  shape is outside the envelope, before the live model is touched.
+  `llm_init_config()` repeats the check and reports a shape error to direct
+  Layer 1 callers.
+- `LlmRuntime::ModelInfo` geometry and byte count now come from the container
+  header, so legacy models without a manifest report real dimensions.
+
 ## [0.2.0] - 2026-11-29
 
 The model contract release. A compatible checkpoint can be selected, inspected

@@ -118,10 +118,13 @@ supports gets the same error, because the fix is the same: update the runtime.
 1. Reads the 4 KiB `.m8` header and checks magic, version, sizes, header CRC,
    the tensor table, every tensor's shape and byte range, the byte totals, the
    tokenizer range, and the tokenizer CRC.
-2. Reads the manifest and validates its schema.
-3. Cross-checks the manifest against the header: size, all eight config
+2. Checks the shape against this build's envelope and records
+   `shape_supported` and `shape_reason`. This happens for legacy models too;
+   see [`docs/ENVELOPE.md`](ENVELOPE.md). A false verdict is not corruption.
+3. Reads the manifest and validates its schema.
+4. Cross-checks the manifest against the header: size, all eight config
    fields, tokenizer CRC, `kv_bytes`, and the feature set.
-4. If a sidecar is declared, checks that it exists, its magic and version, its
+5. If a sidecar is declared, checks that it exists, its magic and version, its
    size, and that its dim, layers and expert count match.
 
 `RT_INSPECT_HASH` additionally hashes the whole container (and the whole

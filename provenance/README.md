@@ -59,6 +59,16 @@ Host-portability changes, all inert on the target:
 
 Security fix:
 
+- `llm.c`, `llm.h`: `llm_check_shape()` defines the supported shape envelope
+  (dim, hidden, layers, heads, kv_heads, head_size, vocab, seq, ctx) and
+  `llm_init_config()` enforces it before allocating the run state. The runtime
+  layer calls the same function through `rt_shape_check()` and reports
+  `RT_ERR_UNSUPPORTED` before a candidate can disturb the live model. This is
+  a validation addition: no arithmetic changed, and both shipped models are
+  inside the envelope.
+- `model_lib.c`: `model_commit()` maps the envelope failure and a bad head
+  geometry to `MODEL_ERR_SHAPE` instead of reporting `MODEL_ERR_NOMEM`. A
+  direct Layer 1 caller now sees the right error class.
 - `tokenizer.c`: `tok_parse()` rejects a vocabulary smaller than 259. The
   encoder emits a raw byte as id `(byte + 3)`, so the vocabulary must contain
   the 256 byte tokens at ids 3..258. Without the bound, a malformed container
