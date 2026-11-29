@@ -230,11 +230,20 @@ removes them.
 - the byte counts above against the live geometry;
 - a fresh cache has `length == 0`;
 - prefill advances the length one position at a time;
-- a forward with a gap is refused and leaves the length unchanged;
+- a forward with a gap or past the capacity is refused and leaves the length
+  unchanged;
 - reset plus replay reproduces the logits bit for bit;
 - truncate plus replay reproduces the logits bit for bit;
+- an identical prompt reuses all but the last token and reproduces the
+  cold-prefill logits;
+- a partially shared prompt reuses exactly the common tokens and reproduces a
+  cold prefill of the modified prompt;
+- a disjoint prompt and a changed identity reuse nothing;
+- reset forgets the retained prefix;
 - commit refuses a gap and a negative position;
-- free returns the manager to zero.
+- free returns the manager to zero;
+- a 64-position context sizes the caches down and reproduces the
+  full-context logits, and a refused context leaves the live model working.
 
 The golden top-1 and top-2 sequences still match after the isolation:
 `host_probe` reports `t1A_vs_frozen=MATCH` and `t2A_vs_frozen=MATCH`.

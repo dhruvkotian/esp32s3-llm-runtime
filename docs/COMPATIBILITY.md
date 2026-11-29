@@ -36,6 +36,7 @@ assuming it.
 | D7 | ESP32-S3 | 8 MB OPI | 16 MB | synthetic48-q8, dim 48 / hidden 128 / 4 layers / head_size 12 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | SDMMC 1-bit | `XTENSA_PIE_ASM` | 579.92 tok/s | host ids MATCH, 23/23 device checks | `logs/hw/model_switch_2026-11-29.log` |
 | D8 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K + MOE1 sidecar | INT8 weights, INT8 KV | top-k 1..4, per-layer mask, mode A | 512 | SDMMC 1-bit | `XTENSA_PIE_ASM` | 210.78 / 121.83 / 85.40 / 67.84 tok/s for k=1..4 | k=1 and k=2 frozen ids MATCH, mask-0 equals a dense load, 4/4 checks | `logs/hw/moe_generalisation_2026-11-29.log` |
 | D9 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K + MOE1 sidecar, then synthetic48-q8 | INT8 weights, INT8 KV | top-1 | 512 / 256 | SDMMC 1-bit, 40 MHz | `XTENSA_PIE_ASM` | not a throughput row: 8-token smoke, dense 425.76 and MoE 242.25 tok/s | memory and storage characterisation, no correctness claim | `logs/hw/mem_bench_2026-11-29.log` |
+| D10 | ESP32-S3 | 8 MB OPI | 16 MB | stories260K | INT8 weights, INT8 KV | none | 64 / 128 / 256 / 512 | SDMMC 1-bit | `XTENSA_PIE_ASM` | not a throughput row: 249 to 257 tok/s at positions 48 to 64 | cold and reused top-1 agree at every context, 40/40 checks | `logs/hw/kv_bench_2026-11-29.log` |
 | H1 | x86-64 host | n/a | n/a | stories260K `.m8` + `moe.bin` | INT8 weights, INT8 KV | top-1 + top-2 | 512 | file I/O | `HOST_PORTABLE` | not comparable | t1A and t2A MATCH | `host/logs/host_probe_1.log` |
 | H2 | x86-64 host | n/a | n/a | synthetic48-q8 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | file I/O | `HOST_PORTABLE` | not comparable | 16/16 top-1 vs independent fp32 reference | `host/`, `tools/ref_check.py` |
 | H3 | x86-64 host | n/a | n/a | synthetic fixtures, dim 8 / hidden 16 / 3 and 32 layers + version 2 sidecar | INT8 weights, fp32 KV | top-k 1..4, per-layer mask, modes A and B | 64 | file I/O | `HOST_PORTABLE` | not comparable | 340 checks under ASan/UBSan, including the LUT edges and the dense-after-experts control | `host/moe_probe.c`, `host/check_moe.sh` |
@@ -60,6 +61,12 @@ checks that the memory path still generates, not throughput claims, and its
 storage latencies are analysed in `docs/MEMORY-BENCHMARKS.md`. The row exists
 so those numbers have a home in this table rather than floating without a
 configuration.
+
+D10 is the v0.4.0 Stage 3E row. It loads the same model at four configured
+contexts and measures KV bytes, prefill, decode, prefix reuse and reset. Its
+decode rate is higher than D5 because it runs at positions 48 to 64, where
+attention is cheap; it is not a replacement for the definitive 211.12 tok/s.
+The exact bytes and latencies are tabulated in `docs/KV-BENCH.md`.
 
 ## Kernel shape constraints
 
@@ -117,7 +124,9 @@ every ESP32-S3 application, and should be re-benchmarked under a real load.
 
 - Affinity under an application load (camera, audio, SD reads). D5/D6 are an
   idle loop; the default is opposite-caller, which is tested but not universal.
-- Context lengths other than 256 (`synthetic48-q8`) and 512 (`stories260K`).
+- Context lengths other than 64, 128, 256 and 512 on stories260K (D10), and
+  256 on synthetic48-q8 (D7). The runtime accepts 16..`seq`; the untested part
+  is the latency and memory curve outside the measured points.
 - Head sizes other than 8: these run, but on the fp32 KV fallback. There is no
   INT8 KV throughput row for them.
 - Boards other than the ESP32-S3.

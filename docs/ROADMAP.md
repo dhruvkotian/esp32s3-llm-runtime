@@ -354,6 +354,7 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | Arduino example compile | every push | wired, the matrix in `ci.yml` |
 | `check-alloc` | every push | wired; requested versus actual allocator reservation |
 | `check-plan` | every push | wired; five-phase memory plan, no weights needed |
+| `check-kv` | every push | wired; KV bytes, length, reset, context and prefix reuse |
 | `check-version` | every push | wired; compares `rt_version.h` with `library.properties` |
 | `check-manifest` | every push | wired; synthetic container, no weights needed |
 | `check-envelope` | every push | wired; 41 checks under ASan/UBSan, no weights needed |
