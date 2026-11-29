@@ -78,6 +78,30 @@ bool rt_ptr_internal(const void *p) {
   return true;
 }
 
+// The host has one heap, so it reports that heap as internal and no PSRAM.
+// `largest` is not available from mallinfo2; report the total free bytes and
+// document that it is an upper bound. The planner tests pass their own
+// snapshot, so this backend is only a truthful default for probes.
+int rt_mem_snapshot(rt_mem_snapshot_t *out) {
+  if (!out) {
+    return -1;
+  }
+  memset(out, 0, sizeof(*out));
+  struct mallinfo2 mi = mallinfo2();
+  out->internal.total = mi.arena;
+  out->internal.free = mi.fordblks;
+  out->internal.largest = mi.fordblks;
+  out->internal.min_free = 0;
+  out->has_psram = false;
+  out->dma_largest = mi.fordblks;
+  out->stack_free = 0;
+  return 0;
+}
+
+size_t rt_alloc_size(const void *p) {
+  return p ? malloc_usable_size((void *)p) : 0;
+}
+
 // ------------------------------------------------------------------ time ----
 
 int64_t rt_now_us(void) {

@@ -41,12 +41,15 @@ for a few seconds, and writes every received byte unedited.
 
 ### Memory
 
-`mem_line()` calls `heap_caps_get_info()` for `MALLOC_CAP_INTERNAL` and
-`MALLOC_CAP_SPIRAM`, `heap_caps_get_minimum_free_size()` for the since-boot
-low-water marks, `heap_caps_get_largest_free_block(MALLOC_CAP_DMA |
-MALLOC_CAP_INTERNAL)` for DMA-capable memory, and
-`uxTaskGetStackHighWaterMark(NULL)` for the loop task. On ESP-IDF the stack
-figure is in bytes.
+`mem_line()` calls `rt_mem_snapshot()`, the platform hook added in Stage 2. On
+ESP-IDF it reports the same fields as before: `heap_caps_get_info()` for
+`MALLOC_CAP_INTERNAL` and `MALLOC_CAP_SPIRAM`, the since-boot low-water marks,
+`heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)` for
+DMA-capable memory, and `uxTaskGetStackHighWaterMark(NULL)` for the loop task.
+On ESP-IDF the stack figure is in bytes. The same commit adds
+`rt_alloc_size()`, which reports the bytes the allocator reserved for one
+pointer; the sketch's `ALLOC` lines record requested versus actual for a range
+of sizes in both tiers.
 
 Phases: `pre` before any benchmark allocation, `post_storage` after the SD and
 flash tests, `begin` after `LlmRuntime::begin()`, `model1` after the dense model

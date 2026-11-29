@@ -33,6 +33,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "platform/rt_platform.h"
+
 static LlmRuntime rt;
 
 static const size_t BUF_BYTES = 64 * 1024;
@@ -96,22 +98,47 @@ static uint64_t now_us(void)
 
 static void mem_line(const char *phase)
 {
-  multi_heap_info_t in, sp;
-  heap_caps_get_info(&in, MALLOC_CAP_INTERNAL);
-  heap_caps_get_info(&sp, MALLOC_CAP_SPIRAM);
-  size_t dma = heap_caps_get_largest_free_block(
-      MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-  size_t stack = uxTaskGetStackHighWaterMark(NULL);
+  rt_mem_snapshot_t s;
+  if (rt_mem_snapshot(&s) != 0) {
+    Serial.printf("MEM %s unavailable\n", phase);
+    return;
+  }
   Serial.printf("MEM %s int_free=%u int_largest=%u int_min_free=%u "
                 "psram_free=%u psram_largest=%u psram_min_free=%u "
                 "dma_largest=%u stack_free=%u\n",
-                phase, (unsigned)in.total_free_bytes,
-                (unsigned)in.largest_free_block,
-                (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
-                (unsigned)sp.total_free_bytes,
-                (unsigned)sp.largest_free_block,
-                (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM),
-                (unsigned)dma, (unsigned)stack);
+                phase, (unsigned)s.internal.free,
+                (unsigned)s.internal.largest,
+                (unsigned)s.internal.min_free,
+                (unsigned)s.psram.free, (unsigned)s.psram.largest,
+                (unsigned)s.psram.min_free, (unsigned)s.dma_largest,
+                (unsigned)s.stack_free);
+}
+
+// Requested vs actual allocator consumption. The planner rounds every request
+// and adds the allocator's own metadata; this probe records what that costs on
+// this board instead of guessing a percentage. Each line is machine-readable.
+static void alloc_probe_line(void)
+{
+  static const size_t sizes[] = {
+      1, 8, 15, 16, 17, 64, 100, 1000, 4096, 32768, 262144,
+  };
+  static const unsigned tiers[2] = {
+      RT_MEM_INTERNAL | RT_MEM_8BIT,
+      RT_MEM_SPIRAM | RT_MEM_8BIT,
+  };
+  static const char *names[2] = {"internal", "psram"};
+  for (int t = 0; t < 2; t++) {
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+      void *p = rt_alloc_aligned(16, sizes[i], tiers[t]);
+      size_t actual = rt_alloc_size(p);
+      Serial.printf("ALLOC tier=%s req=%u actual=%u delta=%d\n", names[t],
+                    (unsigned)sizes[i], (unsigned)actual,
+                    p ? (int)actual - (int)sizes[i] : -1);
+      if (p) {
+        rt_free(p);
+      }
+    }
+  }
 }
 
 static void parts_line(void)
@@ -435,6 +462,7 @@ void setup()
                 (unsigned)heap_caps_get_total_size(MALLOC_CAP_INTERNAL),
                 (unsigned)heap_caps_get_total_size(MALLOC_CAP_SPIRAM));
   mem_line("pre");
+  alloc_probe_line();
 
   g_buf = (uint8_t *)heap_caps_aligned_alloc(
       16, BUF_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);

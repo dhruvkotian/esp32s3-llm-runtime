@@ -53,6 +53,10 @@ jobs:
         working-directory: host
         run: make check-tools
 
+      - name: Allocation measurement hooks
+        working-directory: host
+        run: make check-alloc
+
       - name: Second model (committed fixture)
         working-directory: host
         run: |

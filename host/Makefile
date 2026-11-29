@@ -36,7 +36,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-tools \
-        atomicity clean
+        check-alloc atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -67,6 +67,12 @@ check-moe:
 check-tools:
 	python3 ../tools/bench_summary.py --self-test
 
+# The planner compares requested sizes with allocator reservations. A backend
+# that reports a reservation smaller than the request would make every plan
+# optimistic, so the hooks get their own gate.
+check-alloc: $(BUILD)/alloc_probe
+	./$(BUILD)/alloc_probe
+
 # Failure injection: a failed switch must leave the old model generating the
 # same tokens. Requires the reference model, a second model and a scratch dir.
 atomicity: $(BUILD)/atomicity_test
@@ -79,6 +85,12 @@ $(BUILD)/atomicity_test: atomicity_test.c rt_faults.c $(CORE) \
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -DRT_TEST_FAULTS -o $@ atomicity_test.c \
 	  rt_faults.c $(CORE) dot_s8_host.c rt_platform_posix.c $(LDLIBS)
+
+$(BUILD)/alloc_probe: alloc_probe.c rt_platform_posix.c \
+                      $(wildcard ../src/platform/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ alloc_probe.c rt_platform_posix.c \
+	  $(LDLIBS)
 
 $(BUILD)/host_probe: $(HOST) $(CORE) $(wildcard ../src/core/*.h) \
                      $(wildcard ../src/platform/*.h)

@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "esp_cpu.h"
 #include "esp_heap_caps.h"
@@ -54,6 +55,33 @@ size_t rt_largest_free(unsigned flags) {
 }
 
 bool rt_ptr_internal(const void *p) { return esp_ptr_internal(p); }
+
+int rt_mem_snapshot(rt_mem_snapshot_t *out) {
+  if (!out) {
+    return -1;
+  }
+  memset(out, 0, sizeof(*out));
+  multi_heap_info_t in, sp;
+  heap_caps_get_info(&in, MALLOC_CAP_INTERNAL);
+  heap_caps_get_info(&sp, MALLOC_CAP_SPIRAM);
+  out->internal.total = in.total_free_bytes + in.total_allocated_bytes;
+  out->internal.free = in.total_free_bytes;
+  out->internal.largest = in.largest_free_block;
+  out->internal.min_free = in.minimum_free_bytes;
+  out->psram.total = sp.total_free_bytes + sp.total_allocated_bytes;
+  out->psram.free = sp.total_free_bytes;
+  out->psram.largest = sp.largest_free_block;
+  out->psram.min_free = sp.minimum_free_bytes;
+  out->has_psram = out->psram.total > 0;
+  out->dma_largest = heap_caps_get_largest_free_block(
+      MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  out->stack_free = uxTaskGetStackHighWaterMark(NULL);
+  return 0;
+}
+
+size_t rt_alloc_size(const void *p) {
+  return p ? heap_caps_get_allocated_size((void *)p) : 0;
+}
 
 int64_t rt_now_us(void) { return esp_timer_get_time(); }
 

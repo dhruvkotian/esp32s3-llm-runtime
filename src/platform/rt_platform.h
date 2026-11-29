@@ -35,6 +35,36 @@ void rt_free(void *p);
 size_t rt_largest_free(unsigned flags);
 bool rt_ptr_internal(const void *p);
 
+// One heap tier, as the allocator reports it. `total` is the bytes the heap
+// manages, `free` the bytes available now, and `largest` the biggest single
+// block a new allocation could take. `min_free` is the low-water mark since
+// boot (0 when the backend does not track it).
+typedef struct {
+    size_t total;
+    size_t free;
+    size_t largest;
+    size_t min_free;
+} rt_heap_info_t;
+
+// A point-in-time snapshot of the memory the runtime allocates from. This is
+// the input to the v0.4.0 planner: it must be measured, not assumed.
+typedef struct {
+    rt_heap_info_t internal;   // internal SRAM
+    rt_heap_info_t psram;      // PSRAM; zero when absent
+    bool   has_psram;
+    size_t dma_largest;        // largest internal block usable by DMA
+    size_t stack_free;         // calling task's remaining stack, 0 unknown
+} rt_mem_snapshot_t;
+
+// Fill *out from the platform allocator. Returns 0 on success, -1 when the
+// backend cannot report memory.
+int rt_mem_snapshot(rt_mem_snapshot_t *out);
+
+// Bytes the allocator actually reserved for `p`, including alignment and
+// per-allocation metadata. Returns 0 for NULL or when the backend cannot
+// report it. This is what turns a requested size into an actual cost.
+size_t rt_alloc_size(const void *p);
+
 int64_t rt_now_us(void);
 uint32_t rt_cycle_count(void);
 
