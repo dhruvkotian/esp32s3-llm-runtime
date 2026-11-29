@@ -10,6 +10,7 @@
 
 #include "llm.h"
 #include "bench_cfg.h"
+#include "dot_s8_backend.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -120,10 +121,11 @@ static inline float rsqrt_fast(float x)
 // cost ~25 cycles per row, which is more than the dot itself at dim 64.
 // Requires a 16-byte aligned pair and n a multiple of 16. The S3 is Xtensa;
 // any other target (the host build) takes the portable scalar sum, which is
-// exact, so only the speed differs.
+// exact, so only the speed differs. dot_s8_backend.h owns the selection and
+// fails the build rather than falling back silently.
 static inline int32_t dot_s8_i(const int8_t *a, const int8_t *b, int n)
 {
-#if defined(__XTENSA__)
+#if RT_DOT_S8_BACKEND_IS_ASM
     int32_t acc;
     int32_t cnt = n >> 4;
     __asm__ volatile(
@@ -149,6 +151,40 @@ static inline int32_t dot_s8_i(const int8_t *a, const int8_t *b, int n)
     }
     return acc;
 #endif
+}
+
+const char *llm_dot_s8_backend(void)
+{
+    return RT_DOT_S8_BACKEND;
+}
+
+int llm_set_worker_core(llm_t *m, int core)
+{
+    if (!m) {
+        return -1;
+    }
+    if (core != LLM_WORKER_AUTO && core != LLM_WORKER_SAME &&
+        core != 0 && core != 1) {
+        RT_LOGE(TAG, "worker core %d: expected 0, 1, AUTO or SAME", core);
+        return -1;
+    }
+#if DUAL_CORE
+    // Safe between forward passes: stop the worker and let the next pass
+    // recreate it on the new core. The worker only ever blocks in
+    // rt_task_wait(), so nothing is in flight here.
+    if (m->dc_ready) {
+        rt_task_stop(m->attn_task);
+        m->attn_task = NULL;
+        m->dc_ready = false;
+    }
+#endif
+    m->worker_core = core;
+    return 0;
+}
+
+int llm_worker_core(const llm_t *m)
+{
+    return m ? m->worker_core : LLM_WORKER_AUTO;
 }
 
 static bool take(size_t *off, size_t n, size_t size, size_t *out)
@@ -522,6 +558,7 @@ int llm_init_config(llm_t *m, int dim, int hidden_dim, int n_layers,
 {
     luts_init_once();
     memset(m, 0, sizeof(*m));
+    m->worker_core = LLM_WORKER_AUTO;
     if (dim <= 0 || hidden_dim <= 0 || n_layers <= 0 || n_heads <= 0 ||
         n_kv_heads <= 0 || vocab_size <= 0 || seq_len <= 0) {
         RT_LOGE(TAG, "invalid config");
@@ -660,6 +697,7 @@ static void build_qspecs(llm_t *m, qspec_t s[8])
 
 int llm_int8_alloc(llm_t *m, bool prefer_internal)
 {
+    RT_LOGI(TAG, "dot_s8 backend: %s", llm_dot_s8_backend());
     qspec_t specs[8];
     build_qspecs(m, specs);
 
@@ -1125,19 +1163,28 @@ static int dc_start(llm_t *m)
         return 0;
     }
     m->attn_main = rt_task_current();
-    // Put the worker on the core the caller is not on. The ESP-IDF firmware
-    // runs app_main on core 0, so this is still core 1 there; the Arduino
+    // The published default is the core the caller is not on. The ESP-IDF
+    // firmware runs app_main on core 0, so that is core 1 there; the Arduino
     // loop task runs on core 1, so the worker moves to core 0. Creating it on
-    // the caller's core would only time-slice the two halves.
-    int core = (rt_task_core() == 0) ? 1 : 0;
+    // the caller's core would only time-slice the two halves. Applications
+    // that already own a core can pin 0 or 1 with llm_set_worker_core().
+    int core = m->worker_core;
+    if (core == LLM_WORKER_AUTO) {
+        core = (rt_task_core() == 0) ? 1 : 0;
+    } else if (core == LLM_WORKER_SAME) {
+        core = rt_task_core();
+    }
     if (rt_task_start(attn_worker, m, "attn1", core, 4096, 1,
                       &m->attn_task) != 0) {
         RT_LOGE(TAG, "attn worker create failed");
         return -1;
     }
     m->dc_ready = true;
-    RT_LOGI(TAG, "attn worker ready on core %d (caller %d)", core,
-            rt_task_core());
+    RT_LOGI(TAG, "attn worker ready on core %d (caller %d, policy %s)", core,
+            rt_task_core(),
+            m->worker_core == LLM_WORKER_AUTO ? "auto"
+            : m->worker_core == LLM_WORKER_SAME ? "same"
+                                                : "pinned");
     return 0;
 }
 #endif

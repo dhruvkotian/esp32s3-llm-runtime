@@ -55,6 +55,8 @@ typedef struct llm_t {
     int8_t *a8;              // folded softmax weights for the V dot
     // Dual-core attention split (DUAL_CORE in bench_cfg.h). The worker core
     // runs the upper half of the heads with its own scratch buffers.
+    // worker_core is LLM_WORKER_AUTO by default; see llm_set_worker_core().
+    int worker_core;
     float *att2;
     int8_t *a8_2;
     void *attn_task;         // worker task handle (opaque here)
@@ -107,6 +109,26 @@ typedef struct llm_t {
 
 // Parse a llama2.c v0 model already resident in memory.
 int llm_parse(llm_t *m, uint8_t *raw, size_t size, int ctx);
+
+// Which int8 dot-product backend this build selected: "XTENSA_PIE_ASM",
+// "HOST_PORTABLE" or "SCALAR_FALLBACK". Also emitted as a compile-time
+// DOT_S8_BACKEND= diagnostic by dot_s8_backend.h.
+const char *llm_dot_s8_backend(void);
+
+// Attention-worker affinity for the dual-core split. The published default is
+// LLM_WORKER_AUTO (the core the caller is not on). Pin 0 or 1 when the
+// application already owns a core, and benchmark before assuming the default
+// is best under a real workload. LLM_WORKER_SAME keeps the worker on the
+// caller's core; the two halves then time-slice, which is useful for testing
+// but is not a throughput win. Safe between forward passes: an already-running
+// worker is stopped and recreated on the new core by the next pass.
+#define LLM_WORKER_AUTO (-1)
+#define LLM_WORKER_SAME (-2)
+// Returns 0, or -1 if the core is not 0, 1, LLM_WORKER_AUTO or
+// LLM_WORKER_SAME. Must not be called while a forward pass is running.
+int llm_set_worker_core(llm_t *m, int core);
+// The configured policy, not the resolved core.
+int llm_worker_core(const llm_t *m);
 
 // Initialise the config and allocate the run state (scratch, KV caches,
 // rotary table) without a legacy fp32 buffer. The struct is zeroed first, so

@@ -138,6 +138,10 @@ int main(int argc, char **argv) {
   rt_core_t core;
   rt_core_init(&core);
 
+  // Record the selected backend in every run. The host build must be
+  // HOST_PORTABLE; check_backend.sh asserts this and the failure cases.
+  printf("DOT_S8_BACKEND=%s\n", rt_core_dot_s8_backend());
+
   int rc = rt_core_load(&core, model);
   if (rc != RT_OK) {
     fprintf(stderr, "load %s failed: %d\n", model, rc);
@@ -147,6 +151,22 @@ int main(int argc, char **argv) {
          model, core.llm.dim, core.llm.hidden_dim, core.llm.n_layers,
          core.llm.n_heads, core.llm.n_kv_heads, core.llm.vocab_size,
          core.llm.ctx);
+
+  // RT_WORKER_CORE=auto|same|0|1 exercises the affinity policy. The host has
+  // one core, so this proves the policy does not change results; placement is
+  // checked on the board.
+  const char *wc = getenv("RT_WORKER_CORE");
+  if (wc) {
+    int policy = strcmp(wc, "auto") == 0   ? LLM_WORKER_AUTO
+                 : strcmp(wc, "same") == 0 ? LLM_WORKER_SAME
+                                           : atoi(wc);
+    if (rt_core_set_worker_core(&core, policy) != RT_OK) {
+      fprintf(stderr, "worker core %s rejected\n", wc);
+      rt_core_free(&core);
+      return 2;
+    }
+    printf("worker_core=%d (%s)\n", rt_core_worker_core(&core), wc);
+  }
 
   if (argc > 3 && dump_dense_logits(&core, argv[3]) != 0) {
     rt_core_free(&core);

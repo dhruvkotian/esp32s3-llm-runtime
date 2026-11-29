@@ -12,7 +12,7 @@
 
 CC ?= cc
 CFLAGS ?= -O2 -std=gnu11 -ffp-contract=off -Wall -Wextra
-CPPFLAGS += -DRT_SKIP_SANITY=1 -I../src -I../src/core -I../src/platform
+CPPFLAGS += -DRT_HOST_BUILD=1 -DRT_SKIP_SANITY=1 -I../src -I../src/core -I../src/platform
 LDLIBS += -lm -lpthread
 
 # Local research tree; override if it lives elsewhere.
@@ -27,9 +27,15 @@ CORE := ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
         ../src/core/tokenizer.c ../src/rt_core.c
 HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
-.PHONY: all models run clean
+.PHONY: all models run check-backend check-affinity clean
 
 all: $(BUILD)/host_probe
+
+check-backend: all
+	./check_backend.sh
+
+check-affinity: all
+	./check_affinity.sh
 
 $(BUILD)/host_probe: $(HOST) $(CORE) $(wildcard ../src/core/*.h) \
                      $(wildcard ../src/platform/*.h)

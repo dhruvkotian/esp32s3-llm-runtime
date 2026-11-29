@@ -23,6 +23,20 @@ Requirements: a C11 compiler, libm and pthreads. `make models` needs the local
 research tree at `../../esp32s3-int8-transformer` (override with
 `make TRANSFORMER=/path/to/esp32s3-int8-transformer models`).
 
+The build prints `DOT_S8_BACKEND=HOST_PORTABLE` and the probe prints it again,
+so a run records which backend produced the ids. Two further checks:
+
+```bash
+make check-backend    # host, missing backend, opt-in scalar, Xtensa toolchain
+make check-affinity   # auto | 0 | 1 | same produce identical ids
+```
+
+`check-backend` also cross-compiles `src/core/llm.c` with
+`xtensa-esp32s3-elf-gcc` when it is installed, which is the same compiler the
+ESP-IDF and Arduino builds use; it asserts `XTENSA_PIE_ASM`. The host has one
+core, so `check-affinity` proves determinism only — placement and throughput
+are measured on the board.
+
 The model is derived, not committed. `make models` runs the documented packer
 command and must produce:
 
@@ -76,11 +90,15 @@ arithmetic.
 | `rt_platform_posix.c` | memory, time, log, CRC/SHA, partitions, pthread tasks |
 | `dot_s8_host.c` | portable versions of the `dot_s8.S` exports |
 | `host_probe.c` | the two-arm regression |
+| `check_backend.sh` | backend-selection regression (six cases) |
+| `check_affinity.sh` | worker-affinity determinism |
 | `Makefile` | build and model regeneration |
 
 The only `#if` in the core that exists for this build is the one around the
-inline `dot_s8_i` assembly in `llm.c`, which is `#if defined(__XTENSA__)` with an
-exact scalar fallback. The S3 is Xtensa, not RISC-V; guarding on the wrong macro
-still gives correct ids but halves device throughput, so it is worth checking
-`riscv32`-versus-`xtensa` assumptions against `dot_s8.S` before trusting a
-performance number.
+inline `dot_s8_i` assembly in `llm.c`. The selection now lives in
+`src/core/dot_s8_backend.h`: `__XTENSA__` selects the PIE loop, `RT_HOST_BUILD`
+selects these portable kernels, and anything else fails the build unless
+`RT_ALLOW_SCALAR_DOT` is set on purpose. The S3 is Xtensa, not RISC-V; guarding
+on the wrong macro still gives correct ids but halves device throughput, so it
+is worth checking `riscv32`-versus-`xtensa` assumptions against `dot_s8.S`
+before trusting a performance number.

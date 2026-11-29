@@ -13,12 +13,14 @@ unchanged.
 | File | Role |
 |---|---|
 | `SOURCES.base.sha256` | hashes of the original copies at `798a075` |
-| `SOURCES.sha256` | hashes of the current files |
+| `SOURCES.sha256` | hashes of the current files, including runtime-only additions |
 | `provenance/core-vs-798a075.patch` | every change, as a unified diff |
+| `provenance/regen.sh` | regenerates the two files above from `SOURCES.base.sha256` |
 
 ## What changed
 
-Only `bench_cfg.h`, `llm.c`, `model_lib.c` and `moe.c` differ. Most changes are
+Only `bench_cfg.h`, `llm.c`, `llm.h`, `model_lib.c` and `moe.c` differ from the
+base. `dot_s8_backend.h` is new and has no base counterpart. Most changes are
 mechanical:
 
 - `ESP_LOG{E,W,I}` → `RT_LOG{E,W,I}` (the macro still takes `TAG` and a format).
@@ -39,13 +41,21 @@ Host-portability changes, all inert on the target:
 - `bench_cfg.h`: `DUAL_CORE` and `DMA_PREFETCH` defaults are wrapped in
   `#ifndef`, so a host build can override them. The published defaults are
   still 1 and 0.
-- `llm.c`: adds `<stdlib.h>`; the inline `dot_s8_i` assembly is guarded by
-  `__XTENSA__` with an exact scalar fallback. The S3 path is unchanged; the
-  guard only exists so the host build can compile the same file.
+- `llm.c`: adds `<stdlib.h>`. The inline `dot_s8_i` guard is now
+  `RT_DOT_S8_BACKEND_IS_ASM` from `dot_s8_backend.h`; on Xtensa that is the
+  unchanged PIE loop, on the host it is the exact scalar sum. A target that is
+  neither Xtensa nor `RT_HOST_BUILD` fails to compile unless
+  `RT_ALLOW_SCALAR_DOT` is set on purpose. This replaces a `__riscv` guard that
+  silently compiled the scalar loop on the Xtensa S3.
+- `llm.c`, `llm.h`: `worker_core` and `llm_set_worker_core()` make the
+  attention worker's core configurable (auto, same, 0 or 1). The published
+  default is unchanged: the core the caller is not on.
+- `llm.c`: logs `dot_s8 backend: <name>` once per model load, so every serial
+  capture records which loop produced its ids.
 - `model_lib.c`: `RT_SKIP_SANITY` (default 0) lets a host build skip the
   loader's bit-exact logit fingerprint. The target keeps the check.
 
-Unchanged: `dot_s8.S`, `llm.h`, `model_lib.h`, `moe.h`, `tokenizer.c`,
+Unchanged: `dot_s8.S`, `model_lib.h`, `moe.h`, `tokenizer.c`,
 `tokenizer.h`, and every arithmetic expression.
 
 ## Host portability
@@ -76,6 +86,9 @@ mkdir -p /tmp/corecheck/src/core
 cp <base>/firmware/main/* /tmp/corecheck/src/core/
 cd /tmp/corecheck && patch -p1 < <repo>/provenance/core-vs-798a075.patch
 sha256sum -c <repo>/SOURCES.sha256
+
+# After editing a core file, regenerate both records.
+cd <repo> && ./provenance/regen.sh
 ```
 
 The Phase 1 hardware capture is `logs/runtime_phase1.log`: both frozen id

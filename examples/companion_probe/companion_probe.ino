@@ -7,8 +7,16 @@
 
 #include <LlmRuntime.h>
 #include <esp_log.h>
+#include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+
+// Attention-worker affinity. Override at compile time, e.g.
+//   -DWORKER_CORE=1
+// -1 = auto (the core the loop task is not on), -2 = same core, 0/1 = pin.
+#ifndef WORKER_CORE
+#define WORKER_CORE (-1)
+#endif
 
 static LlmRuntime rt;
 
@@ -90,7 +98,10 @@ void setup() {
   cfg.moePath = "/sdcard/models/moe.bin";
   cfg.topK = 1;
   cfg.accessMode = 1;
+  cfg.workerCore = WORKER_CORE;
   cfg.verbose = true;
+
+  Serial.printf("DOT_S8_BACKEND=%s\n", LlmRuntime::dotS8Backend());
 
   if (!rt.begin(cfg)) {
     Serial.printf("begin failed: %s\n", rt.lastErrorString());
@@ -110,6 +121,42 @@ void setup() {
 
   run_arm("t1A", 1, EXPECT_T1);
   run_arm("t2A", 2, EXPECT_T2);
+
+  // Affinity sweep: identical prompt and token count under each policy, so the
+  // only difference is where the attention worker runs. One sample each; this
+  // is a probe, not a benchmark harness. The loop task is on core 1, so
+  // "auto" and "0" should agree and "1" should lose the parallel second half.
+  {
+    static const int policies[3] = {-1, 0, 1};
+    static const char *names[3] = {"auto", "0", "1"};
+    LlmRuntime::GenerateOptions opt;
+    opt.maxTokens = 24;
+    opt.greedy = true;
+    for (int i = 0; i < 3; i++) {
+      if (!rt.setWorkerCore(policies[i])) {
+        Serial.printf("AFFINITY policy=%s set failed: %s\n", names[i],
+                      rt.lastErrorString());
+        continue;
+      }
+      g_n = 0;
+      g_text_len = 0;
+      g_text[0] = '\0';
+      int64_t t0 = esp_timer_get_time();
+      int n = rt.generate("Once upon a time", opt, collect, nullptr);
+      int64_t dt = esp_timer_get_time() - t0;
+      bool match = (n == 24);
+      for (int j = 0; j < 24 && match; j++) {
+        if (g_ids[j] != EXPECT_T1[j]) {
+          match = false;
+        }
+      }
+      Serial.printf("AFFINITY policy=%s core=%d us=%lld tok_s=%.2f match=%d\n",
+                    names[i], rt.workerCore(), (long long)dt,
+                    dt > 0 ? (double)n * 1e6 / (double)dt : 0.0,
+                    match ? 1 : 0);
+    }
+    rt.setWorkerCore(WORKER_CORE);
+  }
 
   const LlmRuntime::Stats &s = rt.stats();
   Serial.printf("stats: load=%u us ttft=%u us gen=%u us tok/s=%.2f\n",

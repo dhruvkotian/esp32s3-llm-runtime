@@ -205,6 +205,7 @@ bool LlmRuntime::begin(const Config &cfg) {
   refreshMem(impl_);
   impl_->state = READY;
   if (cfg.verbose) {
+    Serial.printf("[LlmRuntime] dot_s8 backend: %s\n", dotS8Backend());
     Serial.printf("[LlmRuntime] ready: psram=%u free=%u largest=%u, "
                   "internal free=%u largest=%u\n",
                   (unsigned)esp_psram_get_size(),
@@ -241,6 +242,13 @@ bool LlmRuntime::loadModel(const char *path) {
 
   impl_->state = MODEL;
   clearError(impl_);
+  if (rt_core_set_worker_core(&impl_->core, impl_->cfg.workerCore) != RT_OK) {
+    // Not fatal: AUTO is already in force, but say so rather than ignoring it.
+    if (impl_->cfg.verbose) {
+      Serial.printf("[LlmRuntime] workerCore %d rejected; using auto\n",
+                    impl_->cfg.workerCore);
+    }
+  }
   refreshMem(impl_);
   if (impl_->cfg.verbose) {
     Serial.printf("[LlmRuntime] loaded %s in %u us: dim=%d hidden=%d "
@@ -332,6 +340,25 @@ bool LlmRuntime::setAccess(int mode) {
   impl_->cfg.accessMode = mode;
   clearError(impl_);
   return true;
+}
+
+bool LlmRuntime::setWorkerCore(int core) {
+  if (!impl_ || impl_->state < MODEL) {
+    setError(impl_, RT_ERR_NO_MODEL, "setWorkerCore");
+    return false;
+  }
+  int rc = rt_core_set_worker_core(&impl_->core, core);
+  if (rc != RT_OK) {
+    setError(impl_, rc, "setWorkerCore");
+    return false;
+  }
+  impl_->cfg.workerCore = core;
+  clearError(impl_);
+  return true;
+}
+
+int LlmRuntime::workerCore() const {
+  return impl_ ? rt_core_worker_core(&impl_->core) : -1;
 }
 
 int LlmRuntime::generate(const char *prompt, const GenerateOptions &opt,
@@ -452,6 +479,8 @@ int LlmRuntime::lastError() const {
 const char *LlmRuntime::lastErrorString() const {
   return impl_ ? impl_->errBuf : "runtime not initialised";
 }
+
+const char *LlmRuntime::dotS8Backend() { return rt_core_dot_s8_backend(); }
 
 void LlmRuntime::end() {
   if (!impl_) {

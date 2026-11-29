@@ -94,6 +94,27 @@ int rt_core_access(const rt_core_t *c)
     return c ? moe_get_access(&c->llm) : 1;
 }
 
+int rt_core_set_worker_core(rt_core_t *c, int core)
+{
+    if (!c || !c->model_loaded) {
+        return RT_ERR_NO_MODEL;
+    }
+    if (llm_set_worker_core(&c->llm, core) != 0) {
+        return RT_ERR_ARG;
+    }
+    return RT_OK;
+}
+
+int rt_core_worker_core(const rt_core_t *c)
+{
+    return c ? llm_worker_core(&c->llm) : LLM_WORKER_AUTO;
+}
+
+const char *rt_core_dot_s8_backend(void)
+{
+    return llm_dot_s8_backend();
+}
+
 void rt_core_reset_cache(rt_core_t *c)
 {
     if (c && c->moe_bound) {

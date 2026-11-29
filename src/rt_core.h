@@ -63,6 +63,16 @@ int rt_core_set_top_k(rt_core_t *c, int k);
 int rt_core_set_access(rt_core_t *c, int mode);
 int rt_core_top_k(const rt_core_t *c);
 int rt_core_access(const rt_core_t *c);
+
+// Attention-worker affinity. core is 0, 1, LLM_WORKER_AUTO or LLM_WORKER_SAME;
+// the published default is AUTO (the core the caller is not on). Safe between
+// forward passes; a running worker is moved by the next pass.
+int rt_core_set_worker_core(rt_core_t *c, int core);
+int rt_core_worker_core(const rt_core_t *c);
+
+// The int8 dot-product backend this build selected.
+const char *rt_core_dot_s8_backend(void);
+
 void rt_core_reset_cache(rt_core_t *c);
 
 // Tokenizer wrappers.

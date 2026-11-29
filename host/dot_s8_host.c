@@ -6,6 +6,14 @@
 
 #include <stdint.h>
 
+// The host kernels exist only for a non-Xtensa build. If this file is ever
+// compiled for the target it would shadow the PIE assembly, so fail instead.
+#ifdef __XTENSA__
+#error "dot_s8_host.c is the host backend; do not compile it for Xtensa"
+#endif
+#define RT_DOT_S8_NO_PRAGMA 1
+#include "core/dot_s8_backend.h"
+
 #include "llm.h"
 
 int32_t llm_dot_s8(const int8_t *a, const int8_t *b, int n) {

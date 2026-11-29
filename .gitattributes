@@ -1,0 +1,4 @@
+# Unified diffs contain context lines that begin with a space, so a blank
+# context line is " " and git's whitespace check flags it. The patch is a
+# generated record of the source, not hand-written code.
+provenance/*.patch -whitespace

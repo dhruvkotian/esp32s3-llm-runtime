@@ -37,7 +37,9 @@ class LlmRuntime {
     bool mountSd = true;
     bool requirePsram = true;
     bool verbose = true;
-    int sdCmd = 38;
+    // Attention-worker affinity: -1 = the core the caller is not on (default),
+    // -2 = the caller's core, 0 or 1 = pin. Applied at loadModel().
+    int workerCore = -1;    int sdCmd = 38;
     int sdClk = 39;
     int sdD0 = 40;
     int sdFreqKhz = 40000;  // SDMMC_FREQ_HIGHSPEED
@@ -88,6 +90,12 @@ class LlmRuntime {
   bool setTopK(int k);
   bool setAccess(int mode);
 
+  // Attention-worker affinity: 0, 1, -1 (auto: the caller's opposite core) or
+  // -2 (the caller's core). Safe between generate() calls; the worker is
+  // recreated on the next pass. Benchmark before overriding the default.
+  bool setWorkerCore(int core);
+  int workerCore() const;
+
   // Returns the number of tokens generated, or a negative code.
   int generate(const char *prompt, const GenerateOptions &opt,
                TokenCallback cb = nullptr, void *user = nullptr);
@@ -98,6 +106,10 @@ class LlmRuntime {
   State state() const;
   int lastError() const;
   const char *lastErrorString() const;
+
+  // The int8 dot-product backend this build selected. Compile-time constant;
+  // also printed by begin() so every serial capture records it.
+  static const char *dotS8Backend();
 
   // Frees the model and unmounts the card if this object mounted it.
   void end();

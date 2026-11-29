@@ -10,6 +10,9 @@ CLI 1.5.1 and ESP32 core 3.3.12, and the example reproduces the frozen ESP-IDF
 ids for top-1 and top-2 on the board and on x86-64 Linux. It is not a release
 and it does not change the published firmware or the research baseline.
 
+Every measured configuration is recorded in
+[`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
+
 ## Layering
 
 ```
@@ -30,6 +33,25 @@ Rules:
 - Layer 2 contains no matrix multiply, attention, RoPE, KV-cache or router
   code. It calls the facade.
 - Layer 3 includes only `LlmRuntime.h`; the engine types are behind a PIMPL.
+
+## Lineage
+
+The arrows are provenance and development lineage, not runtime dependencies:
+
+```
+esp32s3-int8-transformer   experiments, paper, frozen runs and golden logits
+        |  published as
+esp32s3-inference          firmware, tags, DOI; the core is taken from 798a075
+        |  extracted behind rt_platform, arithmetic unchanged
+esp32s3-llm-runtime        this repository
+        +--> Arduino applications
+        +--> ParoClaw
+        +--> AI companion
+```
+
+At runtime the library depends on the Arduino/ESP-IDF core and nothing else.
+It does not link, include or call `esp32s3-inference`; the base commit is a
+provenance record (`provenance/`), not a dependency.
 
 ## Layout
 
@@ -64,6 +86,7 @@ LlmRuntime::Config cfg;
 cfg.moePath = "/sdcard/models/moe.bin";
 cfg.topK = 1;
 cfg.accessMode = 1;
+cfg.workerCore = -1;     // auto: the core the loop task is not on
 
 rt.begin(cfg);
 rt.loadModel();          // default search under /sdcard/models
@@ -83,6 +106,10 @@ rt.end();
 
 `generateTokens()` feeds prompt ids directly and is the regression hook.
 `generate()` encodes text, runs the prompt, then generates greedily.
+
+`setWorkerCore(0 | 1 | -1 | -2)` moves the attention worker between cores
+between calls; `workerCore()` reports the policy. `dotS8Backend()` reports the
+compiled dot-product backend.
 
 State machine: `UNINIT -> READY -> MODEL -> MOE`. `loadModel()` may be called
 from `READY` or `MODEL`; `bindMoe()` requires `MODEL`; `end()` is safe in any
@@ -120,6 +147,32 @@ make run     # regenerate models, build, run the two arms
 
 See `host/README.md` for the model hashes, the result and why the loader's
 bit-exact logit CRC is skipped on the host.
+
+## Dot-product backend
+
+The int8 MAC loop is chosen by target architecture, and every build states its
+choice at compile time and at runtime:
+
+```
+DOT_S8_BACKEND=XTENSA_PIE_ASM     # ESP32-S3, dot_s8.S plus the inlined copy
+DOT_S8_BACKEND=HOST_PORTABLE      # x86-64 host, host/dot_s8_host.c
+DOT_S8_BACKEND=SCALAR_FALLBACK    # portable C on a target, opt-in only
+```
+
+A target build that is not Xtensa **fails to compile** unless
+`RT_ALLOW_SCALAR_DOT` is defined. `host/dot_s8_host.c` refuses to compile for
+Xtensa. This exists because the inline guard was once `#if defined(__riscv)`:
+the S3 is Xtensa, the scalar loop compiled, and throughput fell from 117 to
+64 tok/s with identical ids and no diagnostic.
+
+`make check-backend` asserts all six cases: host, missing backend, opt-in
+scalar, host kernels on a target, the linked runtime string, and the real
+Xtensa toolchain (skipped if it is not installed). `make check-affinity`
+asserts that `auto`, `0`, `1` and `same` produce identical ids.
+
+Measured numbers and their exact configurations live in
+[`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md). Do not quote a tok/s figure
+without its row.
 
 ## Hardware regression (2026-11-28)
 
