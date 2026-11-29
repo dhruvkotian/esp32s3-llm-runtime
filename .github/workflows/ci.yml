@@ -61,6 +61,10 @@ jobs:
         working-directory: host
         run: make check-plan
 
+      - name: KV cache manager
+        working-directory: host
+        run: make check-kv
+
       - name: Second model (committed fixture)
         working-directory: host
         run: |

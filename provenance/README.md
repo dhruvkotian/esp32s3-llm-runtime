@@ -131,6 +131,20 @@ MoE generalisation (v0.3.0), `llm.c`, `llm.h`, `moe.c` and `moe.h`:
   hit rate and mode-independent fetch totals. These are counters around the
   existing one-slot-per-layer access; no arithmetic changed.
 
+KV cache manager (v0.4.0 Stage 3A), `kv_cache.c`, `kv_cache.h`, `llm.c` and
+`llm.h`:
+
+- The context-sized state moved out of `llm_t` into `kv_cache_t` and one
+  owner, `src/core/kv_cache.c`. The buffers, their expressions, their tiers
+  and the arithmetic that reads them are unchanged. `llm.c` now calls
+  `kv_cache_alloc()`, `kv_cache_free()` and `kv_cache_commit()`.
+- The manager tracks the number of valid positions. A forward pass appends
+  exactly one position, `pos == 0` starts a new sequence, a gap is refused,
+  and `rt_core_reset_cache()` clears the sequence. Reset does not zero the
+  buffers; every read is bounded by the valid length, so stale bytes are not
+  observable.
+- `kv_cache.h` and `kv_cache.c` are new files with no base counterpart.
+
 Lookup-table fix, `llm.c`:
 
 - The silu/exp interpolation tables are `LUT_N + 2` entries. The clamped index

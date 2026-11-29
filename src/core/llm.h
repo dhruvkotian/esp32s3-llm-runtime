@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "kv_cache.h"
+
 // Per-row int8 quantized matrix. Rows are padded to a 16-byte stride so the
 // 128-bit loads in dot_s8.S are always aligned.
 typedef struct {
@@ -41,25 +43,15 @@ typedef struct llm_t {
 
     // run state
     int ctx;
-    float *x, *xb, *xb2, *qbuf, *hb, *hb2, *att;
-    float *key_cache, *value_cache;
-    // INT8 KV experiment (KV_INT8 in bench_cfg.h). K/V live in PSRAM as one
-    // byte per element with one fp32 scale per head per position. Scales are
-    // [layer][kv_head][pos], so a head reads them sequentially. The hot window
-    // below stays fp32, so recent positions keep full precision.
-    int8_t *key_q, *value_q;
-    float *key_scale, *value_scale;
-    float *ktmp, *vtmp;      // fp32 staging for the current position
-    float *kdeq, *vdeq;      // dequantised head, one position at a time
-    int8_t *qpad;            // per-head query, 16-byte padded, int8
-    float *qscale;           // per-head query scale
-    int8_t *a8;              // folded softmax weights for the V dot
+    float *x, *xb, *xb2, *qbuf, *hb, *hb2;
+    // Context-sized state: fp32 K/V, their int8 copies and scales, the hot
+    // window, the rotary table and the attention scratch. kv_cache.c owns the
+    // allocation and the valid length; see kv_cache.h.
+    kv_cache_t kv;
     // Dual-core attention split (DUAL_CORE in bench_cfg.h). The worker core
     // runs the upper half of the heads with its own scratch buffers.
     // worker_core is LLM_WORKER_AUTO by default; see llm_set_worker_core().
     int worker_core;
-    float *att2;
-    int8_t *a8_2;
     void *attn_task;         // worker task handle (opaque here)
     void *attn_main;         // calling task handle, for the done notification
     int attn_l;
@@ -72,21 +64,9 @@ typedef struct llm_t {
     int8_t *vbuf1;
     volatile int vdone0;
     volatile int vdone1;
-    // Most recent `hot` positions of K/V mirrored in internal SRAM. A PSRAM
-    // read costs 8x an SRAM read here (measured 1174 vs 139 ns per 8-float
-    // dot), and the loads block, so no prefetching helps. Older positions
-    // still come from PSRAM, which keeps long contexts correct.
-    float *khot, *vhot;
-    int hot;
     float *logits;
     int8_t *qx;
     int stride_max;
-    // Precomputed rotary table: cos/sin for every (position, dim/2) pair.
-    // powf/cosf/sinf are libm calls on this chip (the FPU only does add, mul,
-    // FMA and convert), so recomputing them inside the forward pass costs more
-    // than the vector MACs.
-    float *rope_cos, *rope_sin;
-    int rope_stride;
 
     // Optional MoE FFN callback. Called after the FFN RMSNorm, in place of the
     // dense int8 FFN. It must compute the MoE contribution into `out` (dim

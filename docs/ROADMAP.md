@@ -188,6 +188,11 @@ be refused before the working set is allocated.
 
 #### Stage 3: KV-cache manager
 
+Status: 3A complete. `src/core/kv_cache.c` owns the context-sized buffers and
+the valid length, with `make check-kv` on the host. See `docs/KV-CACHE.md`.
+Stages 3B to 3E add the configured context length, the public reset and prefix
+reuse, and the board benchmark.
+
 Make the KV cache an independent subsystem with:
 
 | Feature | Purpose |

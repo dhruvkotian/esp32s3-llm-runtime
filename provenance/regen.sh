@@ -19,7 +19,7 @@ PATCH=provenance/core-vs-798a075.patch
 # Core files with a counterpart at BASE_COMMIT.
 BASE_FILES=$(awk '{print $2}' SOURCES.base.sha256)
 # Core files added by this repository, with no base counterpart.
-EXTRA="src/core/dot_s8_backend.h"
+EXTRA="src/core/dot_s8_backend.h src/core/kv_cache.h src/core/kv_cache.c"
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT INT TERM

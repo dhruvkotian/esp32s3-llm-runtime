@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// KV-cache manager gate.
+//
+// The manager owns the context-sized buffers and the valid length. This probe
+// pins the parts that a later context-length change and prefix reuse depend on:
+//
+//   1. the reported byte counts match the allocation formulas;
+//   2. a forward pass appends exactly one position and refuses a gap;
+//   3. reset starts a new sequence and reproduces the same logits;
+//   4. truncate plus replay reproduces the same logits as a full prefill;
+//   5. free returns the struct to zero.
+//
+// It uses the committed synthetic fixture, so it needs no research weights.
+//
+// Usage: kv_probe [model.m8]
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "core/kv_cache.h"
+#include "rt_core.h"
+
+static int g_checks;
+static int g_fails;
+
+static void check(bool ok, const char *name)
+{
+    g_checks++;
+    if (!ok) {
+        g_fails++;
+    }
+    printf("%s  %s\n", ok ? "PASS" : "FAIL", name);
+}
+
+static void copy_logits(const rt_core_t *c, float *dst)
+{
+    memcpy(dst, c->llm.logits, (size_t)c->llm.vocab_size * sizeof(float));
+}
+
+static bool same_logits(const float *a, const float *b, int n)
+{
+    return memcmp(a, b, (size_t)n * sizeof(float)) == 0;
+}
+
+int main(int argc, char **argv)
+{
+    const char *model = argc > 1 ? argv[1] : "../models/synthetic48-q8.m8";
+
+    rt_core_t core;
+    rt_core_init(&core);
+    int rc = rt_core_load(&core, model);
+    check(rc == RT_OK, "load the fixture");
+    if (rc != RT_OK) {
+        printf("kv checks=%d fails=%d\n", g_checks, g_fails);
+        return 1;
+    }
+
+    llm_t *m = &core.llm;
+    kv_cache_t *kv = &m->kv;
+
+    // 1. Byte counts. The formulas are the ones docs/ALLOCATIONS.md lists.
+    size_t pos = (size_t)m->n_layers * m->ctx;
+    size_t fp32 = 2 * pos * (size_t)m->kv_dim * sizeof(float);
+    size_t int8 = 2 * pos * (size_t)m->kv_dim +
+                  2 * pos * (size_t)m->n_kv_heads * sizeof(float);
+    size_t hot = 2 * (size_t)m->n_layers * m->n_kv_heads * kv->hot *
+                 (size_t)m->head_size * sizeof(float);
+    size_t rope = 2 * (size_t)m->ctx * (size_t)(m->dim / 2) * sizeof(float);
+    check(kv->capacity == m->ctx, "capacity equals the configured context");
+    check(kv->length == 0, "a freshly loaded cache is empty");
+    check(kv_cache_fp32_bytes(kv) == fp32, "fp32 byte count matches");
+    check(kv_cache_int8_bytes(kv) == int8, "int8 byte count matches");
+    check(kv_cache_hot_bytes(kv) == hot, "hot window byte count matches");
+    check(kv_cache_rope_bytes(kv) == rope, "rotary byte count matches");
+    check(kv_cache_fast8(kv) == (m->head_size == 8),
+          "fast-path flag follows the head size");
+
+    // 2. A forward pass appends one position. The fixture is 12-wide, so it
+    // uses the fp32 cache; the length rule is the same on both paths.
+    int ids[64];
+    int n = rt_core_encode(&core, "Once upon a time", 1, ids, 64);
+    check(n > 0, "encode a prompt");
+    if (n <= 0) {
+        printf("kv checks=%d fails=%d\n", g_checks, g_fails);
+        return 1;
+    }
+
+    float *ref = malloc((size_t)m->vocab_size * sizeof(float));
+    float *tmp = malloc((size_t)m->vocab_size * sizeof(float));
+    check(ref && tmp, "allocate the comparison buffers");
+    if (!ref || !tmp) {
+        return 1;
+    }
+
+    bool forwarded = true;
+    for (int i = 0; i < n; i++) {
+        if (rt_core_forward(&core, ids[i], i, m->logits) != 0) {
+            forwarded = false;
+            break;
+        }
+    }
+    check(forwarded, "prefill the prompt");
+    check(kv->length == n, "length equals the prefilled token count");
+    copy_logits(&core, ref);
+
+    // A gap is refused and does not move the length.
+    int gap = rt_core_forward(&core, ids[0], n + 1, m->logits);
+    check(gap != 0, "a forward with a gap is refused");
+    check(kv->length == n, "a refused forward leaves the length unchanged");
+
+    // 3. Reset starts a new sequence with identical arithmetic.
+    rt_core_reset_cache(&core);
+    check(kv->length == 0, "reset empties the cache");
+    forwarded = true;
+    for (int i = 0; i < n; i++) {
+        if (rt_core_forward(&core, ids[i], i, m->logits) != 0) {
+            forwarded = false;
+            break;
+        }
+    }
+    check(forwarded, "replay the prompt after reset");
+    check(same_logits(ref, m->logits, m->vocab_size),
+          "reset replay reproduces the logits bit for bit");
+
+    // 4. Truncate to a prefix and replay the tail. This is the operation
+    // prefix reuse performs; the result must be identical to a full prefill.
+    int keep = n / 2;
+    kv_cache_truncate(kv, keep);
+    check(kv->length == keep, "truncate keeps the requested prefix");
+    forwarded = true;
+    for (int i = keep; i < n; i++) {
+        if (rt_core_forward(&core, ids[i], i, m->logits) != 0) {
+            forwarded = false;
+            break;
+        }
+    }
+    check(forwarded, "replay the tail after truncate");
+    check(same_logits(ref, m->logits, m->vocab_size),
+          "truncate plus replay reproduces the logits bit for bit");
+
+    // 5. Commit order is enforced at the manager boundary too.
+    check(kv_cache_commit(kv, n + 1) != 0, "commit refuses a gap");
+    check(kv_cache_commit(kv, -1) != 0, "commit refuses a negative position");
+    kv_cache_truncate(kv, 0);
+    check(kv_cache_commit(kv, 0) == 0, "commit accepts the next position");
+    check(kv->length == 1, "commit advances the length");
+
+    // 6. Free zeroes the struct.
+    kv_cache_free(kv);
+    check(kv->k == NULL && kv->v == NULL && kv->capacity == 0 &&
+              kv->length == 0,
+          "free returns the manager to zero");
+
+    free(ref);
+    free(tmp);
+    rt_core_free(&core);
+
+    printf("kv checks=%d fails=%d\n", g_checks, g_fails);
+    return g_fails == 0 ? 0 : 1;
+}

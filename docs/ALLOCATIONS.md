@@ -4,6 +4,10 @@ v0.4.0 Stage 2, commit 1. This is the complete list of allocations the runtime
 makes for a `.m8` model, an MOE1 sidecar and one generation. It exists so the
 memory planner models the code that runs, not an idealised tensor sum.
 
+Stage 3A moved the context-sized rows below into `src/core/kv_cache.c`. The
+expressions, tiers and lifetimes are unchanged; `docs/KV-CACHE.md` describes
+the manager and reconciles its totals with the Stage 1 measurement.
+
 Every row states what the engine requests, which heap tier it prefers, when it
 is live and which phase it belongs to. The actual allocator reservation is
 `rt_alloc_size(ptr)`, added in this commit; `examples/mem_bench` prints it for

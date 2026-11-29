@@ -47,7 +47,7 @@ mkdir -p build
     -I../src -I../src/core -I../src/platform \
     -o build/moe_probe moe_probe.c rt_faults.c \
     ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
-    ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
+    ../src/core/kv_cache.c ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
     ../src/rt_envelope.c \
     dot_s8_host.c rt_platform_posix.c -lm -lpthread || exit 1
 

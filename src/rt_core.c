@@ -298,7 +298,14 @@ const char *rt_core_dot_s8_backend(void)
 
 void rt_core_reset_cache(rt_core_t *c)
 {
-    if (c && c->moe_bound) {
+    if (!c) {
+        return;
+    }
+    // Invalidate the sequence before anything else. The KV manager keeps the
+    // buffers but marks zero positions valid, so no read can reach an earlier
+    // conversation's keys or values.
+    kv_cache_reset(&c->llm.kv);
+    if (c->moe_bound) {
         moe_cache_reset(&c->llm);
     }
 }

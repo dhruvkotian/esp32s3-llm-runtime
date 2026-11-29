@@ -15,7 +15,7 @@ CPPFLAGS := -DRT_HOST_BUILD=1 -DRT_SKIP_SANITY=1 \
 LDLIBS := -lm -lpthread
 
 CORE := ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
-        ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
+        ../src/core/kv_cache.c ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
         ../src/rt_envelope.c
 PLAT := ../host/dot_s8_host.c ../host/rt_platform_posix.c
 

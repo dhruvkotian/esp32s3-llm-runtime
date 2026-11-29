@@ -30,13 +30,13 @@ SECOND ?= ../models/synthetic48-q8.m8
 SECOND_MOE ?= -
 
 CORE := ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
-        ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
+        ../src/core/kv_cache.c ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
         ../src/rt_envelope.c
 HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-tools \
-        check-alloc check-plan atomicity clean
+        check-alloc check-plan check-kv atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -83,6 +83,17 @@ $(BUILD)/plan_probe: plan_probe.c $(PLAN_CORE) $(wildcard ../src/*.h) \
 
 check-plan: $(BUILD)/plan_probe
 	./$(BUILD)/plan_probe
+
+# The KV manager owns the context-sized allocations and the valid length. Its
+# gate uses the committed fixture and needs no research weights.
+$(BUILD)/kv_probe: kv_probe.c $(CORE) $(wildcard ../src/*.h) \
+                   $(wildcard ../src/core/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ kv_probe.c $(CORE) \
+	  dot_s8_host.c rt_platform_posix.c $(LDLIBS)
+
+check-kv: $(BUILD)/kv_probe
+	./$(BUILD)/kv_probe
 
 # Failure injection: a failed switch must leave the old model generating the
 # same tokens. Requires the reference model, a second model and a scratch dir.

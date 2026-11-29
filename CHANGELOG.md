@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- v0.4.0 Stage 3A KV-cache manager (`docs/KV-CACHE.md`): `src/core/kv_cache.c`
+  now owns every context-sized allocation (fp32 K/V, int8 copies and scales,
+  hot window, rotary table, attention scratch) and tracks the number of valid
+  positions. `forward_impl()` appends one position at a time, `pos == 0`
+  starts a new sequence, a gap is refused, and `rt_core_reset_cache()` clears
+  the sequence. Reset is O(1); every read is bounded by the valid length, so
+  stale keys and values are never observable. `make check-kv` pins the byte
+  formulas and the reset, truncate and replay paths against the committed
+  fixture. The golden top-1 and top-2 sequences are unchanged.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

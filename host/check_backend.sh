@@ -94,7 +94,7 @@ int main(void) {
 EOF
 # shellcheck disable=SC2086
 if $CC $CFLAGS $INC -DRT_HOST_BUILD=1 -o "$TMP/print" \
-        "$TMP/print.c" ../src/core/llm.c dot_s8_host.c rt_platform_posix.c \
+        "$TMP/print.c" ../src/core/llm.c ../src/core/kv_cache.c dot_s8_host.c rt_platform_posix.c \
         -lm -lpthread 2>"$TMP/err"; then
     out=$("$TMP/print")
     if [ "$out" = "DOT_S8_BACKEND=HOST_PORTABLE" ]; then

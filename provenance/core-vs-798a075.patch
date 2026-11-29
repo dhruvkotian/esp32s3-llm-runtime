@@ -188,31 +188,95 @@
  // Allocate the per-token scratch, the K/V caches and the rotary table. Split
  // out of llm_parse so the .m8 loader can reuse it: the loader knows the
  // dimensions from the blob header and does not have a legacy fp32 buffer.
-@@ -377,12 +445,12 @@
+@@ -333,111 +401,39 @@
+     m->qbuf = al(dim * sizeof(float), true, false);
+     m->hb = al(hid * sizeof(float), true, false);
+     m->hb2 = al(hid * sizeof(float), true, false);
+-    m->att = al(m->ctx * sizeof(float), true, false);
+     m->logits = al(vocab * sizeof(float), true, false);
+-    m->key_cache = al((size_t)nl * m->ctx * kv * sizeof(float), false, false);
+-    m->value_cache = al((size_t)nl * m->ctx * kv * sizeof(float), false, false);
+-#if KV_INT8
+-    m->key_q = al((size_t)nl * m->ctx * kv, false, true);
+-    m->value_q = al((size_t)nl * m->ctx * kv, false, true);
+-    m->key_scale = al((size_t)nl * m->ctx * m->n_kv_heads * sizeof(float), false, false);
+-    m->value_scale = al((size_t)nl * m->ctx * m->n_kv_heads * sizeof(float), false, false);
+-    m->ktmp = al((size_t)kv * sizeof(float), true, false);
+-    m->vtmp = al((size_t)kv * sizeof(float), true, false);
+-    m->kdeq = al((size_t)m->head_size * sizeof(float), true, false);
+-    m->vdeq = al((size_t)m->head_size * sizeof(float), true, false);
+-    m->qpad = al((size_t)m->n_heads * 16, true, true);
+-    m->qscale = al((size_t)m->n_heads * sizeof(float), true, false);
+-    m->a8 = al((size_t)m->ctx, true, true);
+-#if DMA_PREFETCH
+-    m->vbuf0 = al((size_t)m->head_size * V_TILE, true, true);
+-    m->vbuf1 = al((size_t)m->head_size * V_TILE, true, true);
+-#endif
+-#endif
+-#if DUAL_CORE
+-    // Needed on the fp32 path too: the worker writes its scores into att2.
+-    // a8_2 is only read by the int8 path but the 512 bytes are negligible.
+-    m->att2 = al((size_t)m->ctx * sizeof(float), true, false);
+-    m->a8_2 = al((size_t)m->ctx, true, true);
+-#endif
+-    // `hot` positions of K/V for all layers. The size is a build-time policy:
+-    // every position in the window costs 1.25 KB of internal SRAM that the int8
+-    // weights would otherwise use. hot=0 disables the window entirely.
+-    m->hot = HOT_POS;
+-    if (m->hot < 0) {
+-        m->hot = 0;
+-    }
+-    if (m->hot > m->ctx) {
+-        m->hot = m->ctx;
+-    }
+-    if (m->hot > 0) {
+-        m->khot = al((size_t)nl * m->n_kv_heads * m->hot * m->head_size * sizeof(float), true, false);
+-        m->vhot = al((size_t)nl * m->n_kv_heads * m->hot * m->head_size * sizeof(float), true, false);
+-    }
      if (!m->x || !m->xb || !m->xb2 || !m->qbuf || !m->hb || !m->hb2 ||
-         !m->att || !m->logits || !m->key_cache || !m->value_cache ||
-         (m->hot > 0 && (!m->khot || !m->vhot))) {
+-        !m->att || !m->logits || !m->key_cache || !m->value_cache ||
+-        (m->hot > 0 && (!m->khot || !m->vhot))) {
 -        ESP_LOGE(TAG, "state allocation failed");
++        !m->logits) {
 +        RT_LOGE(TAG, "state allocation failed");
          return -4;
      }
- #if DUAL_CORE
-     if (!m->att2 || !m->a8_2) {
+-#if DUAL_CORE
+-    if (!m->att2 || !m->a8_2) {
 -        ESP_LOGE(TAG, "dual core allocation failed");
-+        RT_LOGE(TAG, "dual core allocation failed");
++
++    // The context-sized state has one owner: kv_cache.c. It allocates the
++    // fp32 and int8 K/V caches, the scales, the hot window, the rotary table
++    // and the attention scratch, and tracks how many positions are valid.
++    if (kv_cache_alloc(&m->kv, dim, nl, kv, m->n_heads, m->n_kv_heads,
++                       m->head_size, m->ctx, HOT_POS) != 0) {
++        RT_LOGE(TAG, "kv cache allocation failed");
          return -4;
      }
- #endif
-@@ -397,7 +465,7 @@
-         || !m->vbuf0 || !m->vbuf1
- #endif
-         ) {
+-#endif
+-#if KV_INT8
+-    if (!m->key_q || !m->value_q || !m->key_scale || !m->value_scale ||
+-        !m->ktmp || !m->vtmp || !m->kdeq || !m->vdeq ||
+-        !m->qpad || !m->qscale || !m->a8
+-#if DUAL_CORE
+-        || !m->att2 || !m->a8_2
+-#endif
+ #if DMA_PREFETCH
+-        || !m->vbuf0 || !m->vbuf1
+-#endif
+-        ) {
 -        ESP_LOGE(TAG, "int8 kv allocation failed");
-+        RT_LOGE(TAG, "int8 kv allocation failed");
++    m->vbuf0 = al((size_t)m->head_size * V_TILE, true, true);
++    m->vbuf1 = al((size_t)m->head_size * V_TILE, true, true);
++    if (!m->vbuf0 || !m->vbuf1) {
++        RT_LOGE(TAG, "dma prefetch allocation failed");
          return -4;
      }
  #endif
-@@ -407,7 +475,7 @@
++
+     m->stride_max = (hid + 15) & ~15;
+     if (m->stride_max < ((dim + 15) & ~15)) {
+         m->stride_max = (dim + 15) & ~15;
      }
      m->qx = al(m->stride_max, true, true);
      if (!m->qx) {
@@ -220,33 +284,38 @@
 +        RT_LOGE(TAG, "activation buffer allocation failed");
          return -4;
      }
- 
-@@ -420,11 +488,11 @@
-     m->rope_cos = al(rope_n * sizeof(float), false, false);
-     m->rope_sin = al(rope_n * sizeof(float), false, false);
-     if (!m->rope_cos || !m->rope_sin) {
+-
+-    // Rotary table. One entry per (position, even dim index); positions past
+-    // ctx are never used because generation stops there. Deliberately in PSRAM:
+-    // internal SRAM is needed for the int8 weights, and a 64 KB table here was
+-    // enough to push the large matrices into PSRAM and lose ~5% throughput.
+-    m->rope_stride = dim / 2;
+-    size_t rope_n = (size_t)m->ctx * m->rope_stride;
+-    m->rope_cos = al(rope_n * sizeof(float), false, false);
+-    m->rope_sin = al(rope_n * sizeof(float), false, false);
+-    if (!m->rope_cos || !m->rope_sin) {
 -        ESP_LOGW(TAG, "no room for the rotary table, will compute it inline");
-+        RT_LOGW(TAG, "no room for the rotary table, will compute it inline");
-         m->rope_cos = m->rope_sin = NULL;
-         m->rope_stride = 0;
-     } else {
+-        m->rope_cos = m->rope_sin = NULL;
+-        m->rope_stride = 0;
+-    } else {
 -        int64_t t0 = esp_timer_get_time();
-+        int64_t t0 = rt_now_us();
-         for (int pos = 0; pos < m->ctx; pos++) {
-             for (int j = 0; j < m->rope_stride; j++) {
-                 int i = j * 2;
-@@ -435,8 +503,8 @@
-                 m->rope_sin[(size_t)pos * m->rope_stride + j] = sinf(val);
-             }
-         }
+-        for (int pos = 0; pos < m->ctx; pos++) {
+-            for (int j = 0; j < m->rope_stride; j++) {
+-                int i = j * 2;
+-                int head_dim = i % m->head_size;
+-                float freq = 1.0f / powf(10000.0f, (float)head_dim / (float)m->head_size);
+-                float val = (float)pos * freq;
+-                m->rope_cos[(size_t)pos * m->rope_stride + j] = cosf(val);
+-                m->rope_sin[(size_t)pos * m->rope_stride + j] = sinf(val);
+-            }
+-        }
 -        ESP_LOGI(TAG, "rotary table %d x %d built in %d us",
 -                 m->ctx, m->rope_stride, (int)(esp_timer_get_time() - t0));
-+        RT_LOGI(TAG, "rotary table %d x %d built in %d us",
-+                 m->ctx, m->rope_stride, (int)(rt_now_us() - t0));
-     }
+-    }
      return 0;
  }
-@@ -447,7 +515,7 @@
+ 
+@@ -447,7 +443,7 @@
      // The worker blocks on a notification between layers, so deleting it here
      // is safe as long as no forward pass is in flight.
      if (m->attn_task) {
@@ -255,7 +324,42 @@
          m->attn_task = NULL;
      }
  #endif
-@@ -510,19 +578,71 @@
+@@ -476,53 +472,82 @@
+     free(m->qbuf);
+     free(m->hb);
+     free(m->hb2);
+-    free(m->att);
+     free(m->logits);
+-    free(m->key_cache);
+-    free(m->value_cache);
+-#if KV_INT8
+-    free(m->key_q);
+-    free(m->value_q);
+-    free(m->key_scale);
+-    free(m->value_scale);
+-    free(m->ktmp);
+-    free(m->vtmp);
+-    free(m->kdeq);
+-    free(m->vdeq);
+-    free(m->qpad);
+-    free(m->qscale);
+-    free(m->a8);
++    kv_cache_free(&m->kv);
+ #if DMA_PREFETCH
+     free(m->vbuf0);
+     free(m->vbuf1);
+ #endif
+-#endif
+-#if DUAL_CORE
+-    free(m->att2);
+-    free(m->a8_2);
+-#endif
+-    free(m->khot);
+-    free(m->vhot);
+-    free(m->rope_cos);
+-    free(m->rope_sin);
+     free(m->qx);
+     free(m->rms_store);
      memset(m, 0, sizeof(*m));
  }
  
@@ -332,7 +436,7 @@
          return -2;
      }
      m->dim = dim;
-@@ -590,7 +710,7 @@
+@@ -590,7 +615,7 @@
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (off != size) {
@@ -341,7 +445,7 @@
      }
      return 0;
  }
-@@ -654,6 +774,7 @@
+@@ -654,6 +679,7 @@
  
  int llm_int8_alloc(llm_t *m, bool prefer_internal)
  {
@@ -349,7 +453,7 @@
      qspec_t specs[8];
      build_qspecs(m, specs);
  
-@@ -670,7 +791,7 @@
+@@ -670,7 +696,7 @@
      }
  
      uint8_t *slab = prefer_internal ? al(total, true, true) : NULL;
@@ -358,7 +462,7 @@
          free(slab);
          slab = NULL;
      }
-@@ -680,10 +801,10 @@
+@@ -680,10 +706,10 @@
          // heap spans several regions). Allocate biggest-first so the small
          // matrices can use the smaller regions instead of one 55 KB matrix
          // being pushed into PSRAM.
@@ -371,7 +475,7 @@
      }
      m->int8_slab = slab;
  
-@@ -717,7 +838,7 @@
+@@ -717,7 +743,7 @@
                               // the worker alive; otherwise the whole 260,608 B
                               // fits internal and the worker cannot start.
                               prefer_internal && i != 0)) {
@@ -380,7 +484,7 @@
              return -1;
          }
      }
-@@ -729,7 +850,7 @@
+@@ -729,7 +755,7 @@
          } else if (!specs[i].q->scale) {
              specs[i].q->scale = al(n, prefer_internal, false);
              if (!specs[i].q->scale) {
@@ -389,7 +493,7 @@
                  return -1;
              }
          }
-@@ -744,13 +865,13 @@
+@@ -744,13 +770,13 @@
                              &m->wo, &m->w1, &m->w2, &m->w3 };
      for (int i = 0; i < 8; i++) {
          size_t n = (size_t)all[i]->rows * all[i]->stride;
@@ -405,7 +509,7 @@
               (unsigned)in_sram, (unsigned)in_psram, m->int8_slab ? "yes" : "no");
  }
  
-@@ -760,7 +881,7 @@
+@@ -760,7 +786,7 @@
      build_qspecs(m, specs);
      for (int i = 0; i < 8; i++) {
          if (!specs[i].q->q || !specs[i].q->scale) {
@@ -414,7 +518,7 @@
              return -1;
          }
          qmat_fill(specs[i].q, specs[i].src);
-@@ -794,12 +915,12 @@
+@@ -794,12 +820,12 @@
  {
      size_t w = llm_int8_bytes(m);
      size_t kv = 2 * (size_t)m->n_layers * m->ctx * m->kv_dim * sizeof(float);
@@ -429,7 +533,7 @@
               (unsigned)kv8, (unsigned)kvs, (unsigned)(kv8 + kvs));
  #endif
  }
-@@ -885,7 +1006,7 @@
+@@ -885,7 +911,7 @@
      async_memcpy_config_t cfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
      cfg.backlog = 4;
      if (esp_async_memcpy_install(&cfg, (async_memcpy_handle_t *)&m->dma) != ESP_OK) {
@@ -438,7 +542,34 @@
          m->dma = NULL;
          return -1;
      }
-@@ -961,17 +1082,22 @@
+@@ -909,7 +935,7 @@
+ 
+     if (use_dma) {
+         *done[0] = 0;
+-        const int8_t *src = m->value_q +
++        const int8_t *src = m->kv.vq +
+             (((size_t)(l * m->n_kv_heads + g) * nt + ti0) * hs) * V_TILE;
+         if (esp_async_memcpy((async_memcpy_handle_t)m->dma, buf[0], (void *)src,
+                              tile_bytes, v_dma_cb, (void *)done[0]) != ESP_OK) {
+@@ -922,7 +948,7 @@
+         int nxt = cur ^ 1;
+         if (use_dma && ti + 1 <= ti1) {
+             *done[nxt] = 0;
+-            const int8_t *s2 = m->value_q +
++            const int8_t *s2 = m->kv.vq +
+                 (((size_t)(l * m->n_kv_heads + g) * nt + (ti + 1)) * hs) * V_TILE;
+             esp_async_memcpy((async_memcpy_handle_t)m->dma, buf[nxt], (void *)s2,
+                              tile_bytes, v_dma_cb, (void *)done[nxt]);
+@@ -943,7 +969,7 @@
+         for (int i = 0; i < hs; i++) {
+             const int8_t *src = use_dma
+                 ? buf[cur] + (size_t)i * V_TILE + boff
+-                : m->value_q +
++                : m->kv.vq +
+                   (((size_t)(l * m->n_kv_heads + g) * nt + ti) * hs + i) * V_TILE + boff;
+             int32_t acc = llm_dot_s8(a8 + aoff, src, len);
+             xbh[i] += (float)acc * sa;
+@@ -961,36 +987,41 @@
                         uint64_t *aprof)
  {
      const int kv = m->kv_dim, hs = m->head_size;
@@ -448,7 +579,8 @@
 +    // quant_query() writes past qpad and corrupts the heap.
 +    const bool kv8 = q8 && hs == 8;
      const float att_scale = 1.0f / sqrtf((float)hs);
-     const int tsplit = (pos + 1 < m->hot) ? pos + 1 : m->hot;
+-    const int tsplit = (pos + 1 < m->hot) ? pos + 1 : m->hot;
++    const int tsplit = (pos + 1 < m->kv.hot) ? pos + 1 : m->kv.hot;
      const size_t loff = (size_t)l * m->ctx * kv;
  
  #define ACYC(idx) do { \
@@ -462,9 +594,29 @@
 +        uint32_t pcyc = rt_cycle_count();
          float *qh = m->qbuf + h * hs;
          const int g = h / m->kv_mul;
-         const size_t hoff = (size_t)(l * m->n_kv_heads + g) * m->hot * hs;
-@@ -990,7 +1116,7 @@
-         const float qs = m->qscale[h];
+-        const size_t hoff = (size_t)(l * m->n_kv_heads + g) * m->hot * hs;
+-        const float *khotb = m->khot ? m->khot + hoff : NULL;
+-        const float *vhotb = m->vhot ? m->vhot + hoff : NULL;
+-        const float *kb = m->key_cache
+-            ? m->key_cache + loff + (size_t)g * hs : NULL;
++        const size_t hoff = (size_t)(l * m->n_kv_heads + g) * m->kv.hot * hs;
++        const float *khotb = m->kv.khot ? m->kv.khot + hoff : NULL;
++        const float *vhotb = m->kv.vhot ? m->kv.vhot + hoff : NULL;
++        const float *kb = m->kv.k
++            ? m->kv.k + loff + (size_t)g * hs : NULL;
+ #if KV_INT8
+         // Two KV heads share each 16-byte chunk, so g/2 selects the chunk
+         // and g&1 selects the half that quant_query() filled.
+-        const int8_t *kqb = m->key_q + loff + (size_t)(g / 2) * 16;
++        const int8_t *kqb = m->kv.kq + loff + (size_t)(g / 2) * 16;
+         // Scales are [layer][kv_head][pos], so one head walks contiguous
+         // floats over positions instead of every fourth float.
+-        const float *ksb = m->key_scale + ((size_t)l * m->n_kv_heads + g) * m->ctx;
+-        const int8_t *qp = m->qpad + (size_t)h * 16;
+-        const float qs = m->qscale[h];
++        const float *ksb = m->kv.ks + ((size_t)l * m->n_kv_heads + g) * m->ctx;
++        const int8_t *qp = m->kv.qpad + (size_t)h * 16;
++        const float qs = m->kv.qscale[h];
  #endif
  #if KV_INT8
 -        if (q8) {
@@ -472,7 +624,15 @@
              // Hot window in fp32.
              for (int t = 0; t < tsplit; t++) {
                  att[t] = dot_f32_head(qh, khotb + (size_t)t * hs, hs) * att_scale;
-@@ -1027,14 +1153,14 @@
+@@ -1020,28 +1051,28 @@
+         }
+         ACYC(0);
+ #if KV_INT8
+-        const float *vsb = m->value_scale +
++        const float *vsb = m->kv.vs +
+             ((size_t)l * m->n_kv_heads + g) * m->ctx;
+ #else
+         const float *vsb = NULL;
  #endif
          // Fold the V scale only on the int8 path; the fp32 path wants plain
          // normalised scores for the whole window.
@@ -489,7 +649,16 @@
  #if !KV_INT8
          (void)vmax;
  #endif
-@@ -1052,7 +1178,7 @@
+         float *xbh = m->xb + h * hs;
+         memset(xbh, 0, (size_t)hs * sizeof(float));
+-        const float *vb = m->value_cache
+-            ? m->value_cache + loff + (size_t)g * hs : NULL;
++        const float *vb = m->kv.v
++            ? m->kv.v + loff + (size_t)g * hs : NULL;
+         // Hot window first, fp32.
+         for (int t = 0; t < tsplit; t++) {
+             float a = att[t];
+@@ -1052,7 +1083,7 @@
          }
          ACYC(1);
  #if KV_INT8
@@ -498,7 +667,16 @@
              // Fold the V scale into the softmax weight, quantise the weights
              // per head, then accumulate each output element with one SIMD dot
              // over positions. The V rows are contiguous in t because the
-@@ -1098,19 +1224,16 @@
+@@ -1074,7 +1105,7 @@
+             v_accum_tiled(m, l, g, tsplit, pos, a8, sa, xbh);
+ #else
+             for (int i = 0; i < hs; i++) {
+-                const int8_t *row = m->value_q +
++                const int8_t *row = m->kv.vq +
+                     (((size_t)(l * m->n_kv_heads + g) * hs + i) * m->ctx);
+                 int32_t acc = llm_dot_s8(a8, row + tsplit, n);
+                 xbh[i] += (float)acc * sa;
+@@ -1098,19 +1129,16 @@
  }
  
  #if DUAL_CORE
@@ -514,13 +692,14 @@
 -        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 +        rt_task_wait();
          attn_heads(m, m->attn_l, m->attn_pos, m->attn_q8,
-                    half, m->n_heads, m->att2, m->a8_2, m->aprof2);
+-                   half, m->n_heads, m->att2, m->a8_2, m->aprof2);
 -        xTaskNotifyGive((TaskHandle_t)m->attn_main);
++                   half, m->n_heads, m->kv.att2, m->kv.a8_2, m->aprof2);
 +        rt_task_notify(m->attn_main);
      }
  }
  
-@@ -1121,48 +1244,74 @@
+@@ -1121,48 +1149,82 @@
      if (m->dc_ready) {
          return 0;
      }
@@ -611,10 +790,18 @@
 +    if (pos < 0 || pos >= m->ctx) {
 +        return -3;
 +    }
++    // A forward pass appends exactly one position. Position 0 starts a new
++    // sequence; any other position must be the current length. A caller that
++    // wants to reuse a shorter prefix calls kv_cache_truncate() first.
++    if (pos == 0) {
++        kv_cache_reset(&m->kv);
++    } else if (pos != m->kv.length) {
++        return -3;
++    }
      if (q8 && !m->int8_ready) {
          return -2;
      }
-@@ -1178,9 +1327,9 @@
+@@ -1178,9 +1240,9 @@
      }
  
      // Section timing: only accumulated on the int8 path.
@@ -626,46 +813,132 @@
                    m->prof[idx] += (uint64_t)(now_ - pt); pt = now_; } \
      } while (0)
  
-@@ -1191,7 +1340,7 @@
+@@ -1191,16 +1253,16 @@
          float *k;
          float *v;
  #if KV_INT8
 -        if (q8) {
+-            k = m->ktmp;
+-            v = m->vtmp;
 +        if (kv8) {
-             k = m->ktmp;
-             v = m->vtmp;
++            k = m->kv.ktmp;
++            v = m->kv.vtmp;
          } else {
-@@ -1255,7 +1404,7 @@
+-            k = m->key_cache + loff + (size_t)pos * kv;
+-            v = m->value_cache + loff + (size_t)pos * kv;
++            k = m->kv.k + loff + (size_t)pos * kv;
++            v = m->kv.v + loff + (size_t)pos * kv;
+         }
+ #else
+-        k = m->key_cache + loff + (size_t)pos * kv;
+-        v = m->value_cache + loff + (size_t)pos * kv;
++        k = m->kv.k + loff + (size_t)pos * kv;
++        v = m->kv.v + loff + (size_t)pos * kv;
+ #endif
+ 
+         if (q8) {
+@@ -1219,10 +1281,10 @@
+ 
+         for (int i = 0; i < dim; i += 2) {
+             float fcr, fci;
+-            if (m->rope_stride) {
+-                size_t idx = (size_t)pos * m->rope_stride + (i >> 1);
+-                fcr = m->rope_cos[idx];
+-                fci = m->rope_sin[idx];
++            if (m->kv.rope_stride) {
++                size_t idx = (size_t)pos * m->kv.rope_stride + (i >> 1);
++                fcr = m->kv.rope_cos[idx];
++                fci = m->kv.rope_sin[idx];
+             } else {
+                 int head_dim = i % hs;
+                 float freq = 1.0f / powf(10000.0f, (float)head_dim / (float)hs);
+@@ -1241,13 +1303,13 @@
+         }
+         // Mirror the recent positions into internal SRAM. Written once per
+         // position and never modified, so this is just a 32-byte copy per head.
+-        if (pos < m->hot) {
++        if (pos < m->kv.hot) {
+             for (int g = 0; g < m->n_kv_heads; g++) {
+-                size_t d = ((size_t)(l * m->n_kv_heads + g) * m->hot + pos) * hs;
++                size_t d = ((size_t)(l * m->n_kv_heads + g) * m->kv.hot + pos) * hs;
+                 const float *ks = k + g * hs;
+                 const float *vs = v + g * hs;
+-                float *kd = m->khot + d;
+-                float *vd = m->vhot + d;
++                float *kd = m->kv.khot + d;
++                float *vd = m->kv.vhot + d;
+                 for (int i = 0; i < hs; i++) {
+                     kd[i] = ks[i];
+                     vd[i] = vs[i];
+@@ -1255,15 +1317,15 @@
              }
          }
  #if KV_INT8
 -        if (q8 && pos >= m->hot) {
-+        if (kv8 && pos >= m->hot) {
++        if (kv8 && pos >= m->kv.hot) {
              // Quantise the freshly written K/V for this position. One scale
              // per head per position keeps the error local to 8 values, and the
              // hot window above still holds the exact fp32 copy for t < tsplit.
-@@ -1286,7 +1435,7 @@
+             // Positions below `hot` are never read from this cache, so skip
+             // them and pay nothing at short context.
+-            int8_t *kq = m->key_q + loff + (size_t)pos * kv;
+-            float *ksc = m->key_scale + ((size_t)l * m->n_kv_heads) * m->ctx + pos;
+-            float *vsc = m->value_scale + ((size_t)l * m->n_kv_heads) * m->ctx + pos;
++            int8_t *kq = m->kv.kq + loff + (size_t)pos * kv;
++            float *ksc = m->kv.ks + ((size_t)l * m->n_kv_heads) * m->ctx + pos;
++            float *vsc = m->kv.vs + ((size_t)l * m->n_kv_heads) * m->ctx + pos;
+             for (int g = 0; g < m->n_kv_heads; g++) {
+                 quant_head(k + g * hs, kq + g * hs, ksc + (size_t)g * m->ctx, hs);
+                 // V is stored transposed, [layer][kv_head][dim][pos], so the
+@@ -1273,11 +1335,11 @@
+                 quant_head(v + g * hs, vtmp8, vsc + (size_t)g * m->ctx, hs);
+                 for (int i = 0; i < hs; i++) {
+ #if DMA_PREFETCH
+-                    m->value_q[v_idx(m, l, g, i, pos)] = vtmp8[i];
++                    m->kv.vq[v_idx(m, l, g, i, pos)] = vtmp8[i];
+ #else
+                     size_t idx = (((size_t)(l * m->n_kv_heads + g) * hs + i)
+                                   * m->ctx) + pos;
+-                    m->value_q[idx] = vtmp8[i];
++                    m->kv.vq[idx] = vtmp8[i];
+ #endif
+                 }
+             }
+@@ -1286,11 +1348,11 @@
          PROF(1);
  
  #if KV_INT8
 -        if (q8 && pos >= m->hot) {
-+        if (kv8 && pos >= m->hot) {
++        if (kv8 && pos >= m->kv.hot) {
              // One quantisation of the query per position. The integer dot
              // below consumes this instead of dequantising K to fp32. Below
              // `hot` every position is served from the fp32 mirror, so skip it.
-@@ -1301,9 +1450,9 @@
+-            quant_query(m->qbuf, m->qpad, m->qscale, m->n_heads, m->kv_mul, hs);
++            quant_query(m->qbuf, m->kv.qpad, m->kv.qscale, m->n_heads, m->kv_mul, hs);
+         }
+ #endif
+ 
+@@ -1301,14 +1363,14 @@
              m->attn_l = l;
              m->attn_pos = pos;
              m->attn_q8 = q8;
 -            xTaskNotifyGive((TaskHandle_t)m->attn_task);
-+            rt_task_notify(m->attn_task);
-             attn_heads(m, l, pos, q8, 0, m->n_heads / 2, m->att, m->a8, m->aprof);
+-            attn_heads(m, l, pos, q8, 0, m->n_heads / 2, m->att, m->a8, m->aprof);
 -            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
++            rt_task_notify(m->attn_task);
++            attn_heads(m, l, pos, q8, 0, m->n_heads / 2, m->kv.att, m->kv.a8, m->aprof);
 +            rt_task_wait();
          } else {
-             attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
+-            attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
++            attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8, m->aprof);
          }
-@@ -1323,12 +1472,20 @@
+ #else
+-        attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
++        attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8, m->aprof);
+ #endif
+         PROF(2);
+ 
+@@ -1323,12 +1385,20 @@
          PROF(3);
  
          rmsnorm(m->xb, m->x, m->f_rms_ffn + (size_t)l * dim, dim, q8);
@@ -688,7 +961,7 @@
              } else {
                  llm_ffn_int8(m, l, m->xb, m->xb2);
              }
-@@ -1344,7 +1501,7 @@
+@@ -1344,7 +1414,7 @@
              PROF(5);
              mm_f(m->xb2, m->hb, m->f_w2 + (size_t)l * hid * dim, dim, hid);
          }
@@ -697,7 +970,7 @@
          for (int i = 0; i < dim; i++) {
              m->x[i] += m->xb2[i];
          }
-@@ -1353,9 +1510,9 @@
+@@ -1353,9 +1423,9 @@
              // The residual add used to sit inside that window, so charge it
              // here to keep prof[6]'s published "w2 + residual" meaning. Then
              // reset the section timer so PROF(7) is only norm + logits.
@@ -710,23 +983,107 @@
                  m->moe_ffn_done(m, l);
              }
          } else {
+@@ -1371,6 +1441,12 @@
+     }
+     PROF(7);
+ #undef PROF
++    // The position is fully written: every layer's K/V, the hot mirror and the
++    // int8 copies. Publish it only now, so a failed pass cannot leave a
++    // half-written position visible as valid.
++    if (kv_cache_commit(&m->kv, pos) != 0) {
++        return -3;
++    }
+     return 0;
+ }
+ 
+@@ -1386,16 +1462,7 @@
+ 
+ void llm_drop_fp32_cache(llm_t *m)
+ {
+-#if KV_INT8
+-    if (m->key_cache) {
+-        free(m->key_cache);
+-        m->key_cache = NULL;
+-    }
+-    if (m->value_cache) {
+-        free(m->value_cache);
+-        m->value_cache = NULL;
++    if (m) {
++        kv_cache_drop_fp32(&m->kv);
+     }
+-#else
+-    (void)m;
+-#endif
+ }
 --- a/src/core/llm.h
 +++ b/src/core/llm.h
-@@ -1,3 +1,4 @@
+@@ -1,9 +1,12 @@
 +// SPDX-License-Identifier: GPL-3.0-only
  #pragma once
  
  #include <stdbool.h>
-@@ -55,6 +56,8 @@
-     int8_t *a8;              // folded softmax weights for the V dot
+ #include <stddef.h>
+ #include <stdint.h>
+ 
++#include "kv_cache.h"
++
+ // Per-row int8 quantized matrix. Rows are padded to a 16-byte stride so the
+ // 128-bit loads in dot_s8.S are always aligned.
+ typedef struct {
+@@ -40,23 +43,15 @@
+ 
+     // run state
+     int ctx;
+-    float *x, *xb, *xb2, *qbuf, *hb, *hb2, *att;
+-    float *key_cache, *value_cache;
+-    // INT8 KV experiment (KV_INT8 in bench_cfg.h). K/V live in PSRAM as one
+-    // byte per element with one fp32 scale per head per position. Scales are
+-    // [layer][kv_head][pos], so a head reads them sequentially. The hot window
+-    // below stays fp32, so recent positions keep full precision.
+-    int8_t *key_q, *value_q;
+-    float *key_scale, *value_scale;
+-    float *ktmp, *vtmp;      // fp32 staging for the current position
+-    float *kdeq, *vdeq;      // dequantised head, one position at a time
+-    int8_t *qpad;            // per-head query, 16-byte padded, int8
+-    float *qscale;           // per-head query scale
+-    int8_t *a8;              // folded softmax weights for the V dot
++    float *x, *xb, *xb2, *qbuf, *hb, *hb2;
++    // Context-sized state: fp32 K/V, their int8 copies and scales, the hot
++    // window, the rotary table and the attention scratch. kv_cache.c owns the
++    // allocation and the valid length; see kv_cache.h.
++    kv_cache_t kv;
      // Dual-core attention split (DUAL_CORE in bench_cfg.h). The worker core
      // runs the upper half of the heads with its own scratch buffers.
+-    float *att2;
+-    int8_t *a8_2;
 +    // worker_core is LLM_WORKER_AUTO by default; see llm_set_worker_core().
 +    int worker_core;
-     float *att2;
-     int8_t *a8_2;
      void *attn_task;         // worker task handle (opaque here)
-@@ -96,6 +99,16 @@
+     void *attn_main;         // calling task handle, for the done notification
+     int attn_l;
+@@ -69,21 +64,9 @@
+     int8_t *vbuf1;
+     volatile int vdone0;
+     volatile int vdone1;
+-    // Most recent `hot` positions of K/V mirrored in internal SRAM. A PSRAM
+-    // read costs 8x an SRAM read here (measured 1174 vs 139 ns per 8-float
+-    // dot), and the loads block, so no prefetching helps. Older positions
+-    // still come from PSRAM, which keeps long contexts correct.
+-    float *khot, *vhot;
+-    int hot;
+     float *logits;
+     int8_t *qx;
+     int stride_max;
+-    // Precomputed rotary table: cos/sin for every (position, dim/2) pair.
+-    // powf/cosf/sinf are libm calls on this chip (the FPU only does add, mul,
+-    // FMA and convert), so recomputing them inside the forward pass costs more
+-    // than the vector MACs.
+-    float *rope_cos, *rope_sin;
+-    int rope_stride;
+ 
+     // Optional MoE FFN callback. Called after the FFN RMSNorm, in place of the
+     // dense int8 FFN. It must compute the MoE contribution into `out` (dim
+@@ -96,6 +79,16 @@
      // Instrumentation only; it never changes the weights or the arithmetic.
      void (*moe_ffn_done)(struct llm_t *m, int layer);
      void *moe;
@@ -743,7 +1100,7 @@
  
      // Per-section timing, accumulated over int8 forward passes only.
      uint64_t prof[8];
-@@ -105,9 +118,64 @@
+@@ -105,9 +98,64 @@
      uint64_t aprof2[4];
  } llm_t;
  
@@ -2866,3 +3223,359 @@
 +#if defined(__XTENSA__) && !RT_DOT_S8_BACKEND_IS_ASM
 +#  error "Xtensa target without the PIE dot-product backend"
 +#endif
+--- /dev/null
++++ b/src/core/kv_cache.h
+@@ -0,0 +1,92 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// The context-sized half of the run state: KV caches, their int8 copies and
++// scales, the hot window, the rotary table and the attention scratch.
++//
++// This module owns allocation and lifecycle. The transformer still reads and
++// writes the buffers directly through llm_t.kv; the arithmetic is unchanged.
++// Keeping ownership here means there is one place that knows how many bytes a
++// context costs, when a sequence starts and ends, and which buffers must not
++// outlive a model switch.
++#pragma once
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++typedef struct {
++    // Geometry. `capacity` is the number of positions the caches can hold;
++    // `length` is how many of them are valid for the current sequence.
++    int capacity;
++    int length;
++    int layers;
++    int kv_dim;
++    int heads;
++    int kv_heads;
++    int head_size;
++    int hot;          // fp32 hot-window positions, 0 when disabled
++    int rope_stride;  // dim / 2, 0 when the table could not be allocated
++    bool int8_cache;  // the build has the int8 K/V path
++
++    // fp32 K/V. Always allocated, even when the int8 path is active: the
++    // short-context and wide-head paths read them, and the planner counts
++    // them until a separate optimisation removes the allocation.
++    float *k, *v;
++    // int8 copies and per-head per-position scales.
++    int8_t *kq, *vq;
++    float *ks, *vs;
++    // Most recent `hot` positions, fp32, in internal SRAM.
++    float *khot, *vhot;
++    // Rotary table, [position][dim/2].
++    float *rope_cos, *rope_sin;
++    // Attention scores, one per position; the worker core uses att2.
++    float *att, *att2;
++    // Folded softmax weights for the int8 V dot; the worker uses a8_2.
++    int8_t *a8, *a8_2;
++    // Per-position staging: K/V before they are written to a cache, the
++    // dequantised head, and the packed int8 query.
++    float *ktmp, *vtmp;
++    float *kdeq, *vdeq;
++    int8_t *qpad;
++    float *qscale;
++} kv_cache_t;
++
++// Allocate every context-sized buffer for `capacity` positions. `hot` is
++// clamped to the capacity. On failure every partial allocation is freed and
++// the struct is zeroed. Returns 0 on success, -1 on allocation failure.
++int kv_cache_alloc(kv_cache_t *kv, int dim, int layers, int kv_dim, int heads,
++                   int kv_heads, int head_size, int capacity, int hot);
++
++// Free every buffer and zero the struct. Safe on a zeroed struct.
++void kv_cache_free(kv_cache_t *kv);
++
++// Start a new sequence. The buffers are not zeroed: every read is bounded by
++// `length`, and the first write to a position overwrites both the fp32 and the
++// int8 copy. This is the cheap reset the generation path uses.
++void kv_cache_reset(kv_cache_t *kv);
++
++// Make `len` positions valid. `len` is clamped to 0..capacity. Used by prefix
++// reuse to keep a verified prefix and discard the rest.
++void kv_cache_truncate(kv_cache_t *kv, int len);
++
++// Publish one position after it has been written. `pos` must equal `length`;
++// a caller that rewinds must call kv_cache_truncate() first. Returns 0, or -1
++// when `pos` is out of order.
++int kv_cache_commit(kv_cache_t *kv, int pos);
++
++// True when the int8 K cache can be addressed: built in and 8-wide heads.
++bool kv_cache_fast8(const kv_cache_t *kv);
++
++// Bytes held by each group, for the planner and the benchmark. `int8_bytes`
++// counts kq+vq+ks+vs; `fp32_bytes` counts k+v; `hot_bytes` counts khot+vhot;
++// `rope_bytes` counts the table; `scratch_bytes` counts att/att2/a8/a8_2 and
++// the per-position staging.
++size_t kv_cache_fp32_bytes(const kv_cache_t *kv);
++size_t kv_cache_int8_bytes(const kv_cache_t *kv);
++size_t kv_cache_hot_bytes(const kv_cache_t *kv);
++size_t kv_cache_rope_bytes(const kv_cache_t *kv);
++size_t kv_cache_scratch_bytes(const kv_cache_t *kv);
++
++// Free the fp32 K/V caches and mark them absent. Only safe when no further
++// fp32 forward will run; the int8 path never reads them. Used by the research
++// harness, not by the runtime.
++void kv_cache_drop_fp32(kv_cache_t *kv);
+--- /dev/null
++++ b/src/core/kv_cache.c
+@@ -0,0 +1,258 @@
++// SPDX-License-Identifier: GPL-3.0-only
++#include "kv_cache.h"
++
++#include <math.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "bench_cfg.h"
++#include "platform/rt_platform.h"
++
++#define TAG "kv"
++
++// Same placement rule as llm.c's al(): internal memory falls back to PSRAM,
++// external memory does not fall back to internal. Keeping the rule here means
++// the KV manager and the planner describe the same allocations.
++static void *kva(size_t n, bool internal, bool align16)
++{
++    uint32_t caps = (internal ? RT_MEM_INTERNAL : RT_MEM_SPIRAM) | RT_MEM_8BIT;
++    void *p = align16 ? rt_alloc_aligned(16, n, caps) : rt_alloc(n, caps);
++    if (!p && internal) {
++        uint32_t alt = RT_MEM_SPIRAM | RT_MEM_8BIT;
++        p = align16 ? rt_alloc_aligned(16, n, alt) : rt_alloc(n, alt);
++    }
++    return p;
++}
++
++void kv_cache_free(kv_cache_t *kv)
++{
++    if (!kv) {
++        return;
++    }
++    free(kv->k);
++    free(kv->v);
++    free(kv->kq);
++    free(kv->vq);
++    free(kv->ks);
++    free(kv->vs);
++    free(kv->khot);
++    free(kv->vhot);
++    free(kv->rope_cos);
++    free(kv->rope_sin);
++    free(kv->att);
++    free(kv->att2);
++    free(kv->a8);
++    free(kv->a8_2);
++    free(kv->ktmp);
++    free(kv->vtmp);
++    free(kv->kdeq);
++    free(kv->vdeq);
++    free(kv->qpad);
++    free(kv->qscale);
++    memset(kv, 0, sizeof(*kv));
++}
++
++// Build the rotary table. positions past capacity are never used because
++// generation stops there. Deliberately in PSRAM: internal SRAM is needed for
++// the int8 weights, and a large table here was enough to push the matrices
++// into PSRAM and lose throughput.
++static void build_rope(kv_cache_t *kv, int dim)
++{
++    kv->rope_stride = dim / 2;
++    size_t n = (size_t)kv->capacity * kv->rope_stride;
++    kv->rope_cos = kva(n * sizeof(float), false, false);
++    kv->rope_sin = kva(n * sizeof(float), false, false);
++    if (!kv->rope_cos || !kv->rope_sin) {
++        RT_LOGW(TAG, "no room for the rotary table, will compute it inline");
++        free(kv->rope_cos);
++        free(kv->rope_sin);
++        kv->rope_cos = kv->rope_sin = NULL;
++        kv->rope_stride = 0;
++        return;
++    }
++    int64_t t0 = rt_now_us();
++    for (int pos = 0; pos < kv->capacity; pos++) {
++        for (int j = 0; j < kv->rope_stride; j++) {
++            int i = j * 2;
++            int head_dim = i % kv->head_size;
++            float freq =
++                1.0f / powf(10000.0f, (float)head_dim / (float)kv->head_size);
++            float val = (float)pos * freq;
++            kv->rope_cos[(size_t)pos * kv->rope_stride + j] = cosf(val);
++            kv->rope_sin[(size_t)pos * kv->rope_stride + j] = sinf(val);
++        }
++    }
++    RT_LOGI(TAG, "rotary table %d x %d built in %d us", kv->capacity,
++            kv->rope_stride, (int)(rt_now_us() - t0));
++}
++
++int kv_cache_alloc(kv_cache_t *kv, int dim, int layers, int kv_dim, int heads,
++                   int kv_heads, int head_size, int capacity, int hot)
++{
++    if (!kv) {
++        return -1;
++    }
++    memset(kv, 0, sizeof(*kv));
++    if (dim <= 0 || layers <= 0 || kv_dim <= 0 || heads <= 0 ||
++        kv_heads <= 0 || head_size <= 0 || capacity <= 0) {
++        return -1;
++    }
++    kv->capacity = capacity;
++    kv->length = 0;
++    kv->layers = layers;
++    kv->kv_dim = kv_dim;
++    kv->heads = heads;
++    kv->kv_heads = kv_heads;
++    kv->head_size = head_size;
++    kv->int8_cache = KV_INT8 != 0;
++    kv->hot = hot < 0 ? 0 : (hot > capacity ? capacity : hot);
++
++    const size_t pos = (size_t)layers * capacity;
++
++    kv->k = kva(pos * kv_dim * sizeof(float), false, false);
++    kv->v = kva(pos * kv_dim * sizeof(float), false, false);
++#if KV_INT8
++    kv->kq = kva(pos * kv_dim, false, true);
++    kv->vq = kva(pos * kv_dim, false, true);
++    kv->ks = kva(pos * kv_heads * sizeof(float), false, false);
++    kv->vs = kva(pos * kv_heads * sizeof(float), false, false);
++    kv->ktmp = kva((size_t)kv_dim * sizeof(float), true, false);
++    kv->vtmp = kva((size_t)kv_dim * sizeof(float), true, false);
++    kv->kdeq = kva((size_t)head_size * sizeof(float), true, false);
++    kv->vdeq = kva((size_t)head_size * sizeof(float), true, false);
++    kv->qpad = kva((size_t)heads * 16, true, true);
++    kv->qscale = kva((size_t)heads * sizeof(float), true, false);
++    kv->a8 = kva((size_t)capacity, true, true);
++#endif
++    kv->att = kva((size_t)capacity * sizeof(float), true, false);
++#if DUAL_CORE
++    kv->att2 = kva((size_t)capacity * sizeof(float), true, false);
++    kv->a8_2 = kva((size_t)capacity, true, true);
++#endif
++    if (kv->hot > 0) {
++        size_t n = (size_t)layers * kv_heads * kv->hot * head_size;
++        kv->khot = kva(n * sizeof(float), true, false);
++        kv->vhot = kva(n * sizeof(float), true, false);
++    }
++    build_rope(kv, dim);
++
++    bool ok = kv->k && kv->v && kv->att;
++#if KV_INT8
++    ok = ok && kv->kq && kv->vq && kv->ks && kv->vs && kv->ktmp && kv->vtmp &&
++         kv->kdeq && kv->vdeq && kv->qpad && kv->qscale && kv->a8;
++#endif
++#if DUAL_CORE
++    ok = ok && kv->att2 && kv->a8_2;
++#endif
++    if (kv->hot > 0) {
++        ok = ok && kv->khot && kv->vhot;
++    }
++    if (!ok) {
++        kv_cache_free(kv);
++        return -1;
++    }
++    return 0;
++}
++
++void kv_cache_reset(kv_cache_t *kv)
++{
++    if (kv) {
++        kv->length = 0;
++    }
++}
++
++void kv_cache_truncate(kv_cache_t *kv, int len)
++{
++    if (!kv) {
++        return;
++    }
++    if (len < 0) {
++        len = 0;
++    }
++    if (len > kv->capacity) {
++        len = kv->capacity;
++    }
++    kv->length = len;
++}
++
++int kv_cache_commit(kv_cache_t *kv, int pos)
++{
++    if (!kv || pos < 0 || pos >= kv->capacity || pos != kv->length) {
++        return -1;
++    }
++    kv->length = pos + 1;
++    return 0;
++}
++
++bool kv_cache_fast8(const kv_cache_t *kv)
++{
++    return kv && kv->int8_cache && kv->head_size == 8;
++}
++
++size_t kv_cache_fp32_bytes(const kv_cache_t *kv)
++{
++    if (!kv) {
++        return 0;
++    }
++    return 2 * (size_t)kv->layers * kv->capacity * kv->kv_dim * sizeof(float);
++}
++
++size_t kv_cache_int8_bytes(const kv_cache_t *kv)
++{
++    if (!kv || !kv->int8_cache) {
++        return 0;
++    }
++    size_t n = 2 * (size_t)kv->layers * kv->capacity * kv->kv_dim;
++    n += 2 * (size_t)kv->layers * kv->capacity * kv->kv_heads * sizeof(float);
++    return n;
++}
++
++size_t kv_cache_hot_bytes(const kv_cache_t *kv)
++{
++    if (!kv || kv->hot <= 0) {
++        return 0;
++    }
++    return 2 * (size_t)kv->layers * kv->kv_heads * kv->hot * kv->head_size *
++           sizeof(float);
++}
++
++size_t kv_cache_rope_bytes(const kv_cache_t *kv)
++{
++    if (!kv || kv->rope_stride <= 0) {
++        return 0;
++    }
++    return 2 * (size_t)kv->capacity * kv->rope_stride * sizeof(float);
++}
++
++size_t kv_cache_scratch_bytes(const kv_cache_t *kv)
++{
++    if (!kv) {
++        return 0;
++    }
++    size_t n = (size_t)kv->capacity * sizeof(float);  // att
++#if DUAL_CORE
++    n += (size_t)kv->capacity * sizeof(float) + (size_t)kv->capacity;  // att2, a8_2
++#endif
++#if KV_INT8
++    n += 2 * (size_t)kv->kv_dim * sizeof(float);      // ktmp, vtmp
++    n += 2 * (size_t)kv->head_size * sizeof(float);   // kdeq, vdeq
++    n += (size_t)kv->capacity;                        // a8
++    n += (size_t)kv->heads * 16;                      // qpad
++    n += (size_t)kv->heads * sizeof(float);           // qscale
++#endif
++    return n;
++}
++
++void kv_cache_drop_fp32(kv_cache_t *kv)
++{
++#if KV_INT8
++    if (!kv) {
++        return;
++    }
++    free(kv->k);
++    free(kv->v);
++    kv->k = kv->v = NULL;
++#else
++    (void)kv;
++#endif
++}
