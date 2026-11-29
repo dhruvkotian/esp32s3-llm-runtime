@@ -36,7 +36,8 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-moe-cache \
-        check-moe-faults check-storage check-tools check-alloc check-plan check-kv atomicity clean
+        check-moe-faults check-storage check-tools check-alloc check-plan check-kv \
+        check-model-tool check-bench-reports atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -83,6 +84,14 @@ check-storage:
 # host gate so the fixture stays honest.
 check-tools:
 	python3 ../tools/bench_summary.py --self-test
+
+# The committed reports are generated from the raw captures. Validate the
+# schema and the required evidence, and re-run the parser self-test.
+check-bench-reports:
+	python3 ../tools/bench_report.py --self-test
+	for f in ../docs/examples/*_report.json; do \
+	    python3 ../tools/bench_report.py --validate "$$f" || exit 1; \
+	done
 
 # The planner compares requested sizes with allocator reservations. A backend
 # that reports a reservation smaller than the request would make every plan
@@ -148,6 +157,16 @@ $(BUILD)/manifest_probe: manifest_probe.c $(MANIFEST_CORE) \
                          $(wildcard ../src/*.h) $(wildcard ../src/core/*.h)
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ manifest_probe.c $(MANIFEST_CORE) $(LDLIBS)
+
+# Machine-readable inspect. The Python model tool consumes this so its verdict
+# is cross-checked against the real rt_model_inspect(), not a second parser.
+$(BUILD)/inspect_json: inspect_json.c $(MANIFEST_CORE) \
+                       $(wildcard ../src/*.h) $(wildcard ../src/core/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ inspect_json.c $(MANIFEST_CORE) $(LDLIBS)
+
+check-model-tool: $(BUILD)/inspect_json
+	./check_model_tool.sh
 
 models:
 	@mkdir -p $(MODELS)

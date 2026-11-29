@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "report_type": "benchmark",
+  "complete": true,
+  "generated_by": {
+    "tool": "bench_report.py",
+    "version": "0.5.0"
+  },
+  "capture": {
+    "path": "logs/hw/mem_plan_v040.log",
+    "sha256": "e1a6cce14864e7faa368ed563cd304dfe21e2a0c894ca87e58e118f84647897c",
+    "kind": "mem_plan",
+    "lines": 50
+  },
+  "firmware": {
+    "version": "0.4.0",
+    "arduino_core": null,
+    "backend": null
+  },
+  "hardware": {
+    "board": "esp32s3",
+    "cpu_mhz": null,
+    "psram_bytes": 8388608
+  },
+  "model": {
+    "name": "stories260k-q8",
+    "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "hash_source": "host/models/default.m8",
+    "build": null,
+    "architecture": "transformer",
+    "quantization": "int8",
+    "context_length": null,
+    "top_k": 1
+  },
+  "results": [
+    {
+      "name": "plan:?",
+      "status": "SUPPORTED",
+      "error": 0,
+      "internal_load": 289772,
+      "psram_load": 2717792,
+      "switch_internal": 0,
+      "switch_psram": 0,
+      "largest_internal": 58480,
+      "largest_psram": 707456,
+      "free_internal": 336592,
+      "free_psram": 8355008,
+      "failed": "-"
+    },
+    {
+      "name": "plan:?",
+      "status": "SUPPORTED",
+      "error": 0,
+      "internal_load": 169284,
+      "psram_load": 460480,
+      "switch_internal": 0,
+      "switch_psram": 0,
+      "largest_internal": 135168,
+      "largest_psram": 147456,
+      "free_internal": 336592,
+      "free_psram": 8355008,
+      "failed": "-"
+    },
+    {
+      "name": "plan:?",
+      "status": "INSUFFICIENT_INTERNAL",
+      "error": -112,
+      "internal_load": 4278676,
+      "psram_load": 715528192,
+      "switch_internal": 0,
+      "switch_psram": 0,
+      "largest_internal": 2097152,
+      "largest_psram": 134742016,
+      "free_internal": 336592,
+      "free_psram": 8355008,
+      "failed": "hot"
+    },
+    {
+      "name": "plan:?",
+      "status": "INSUFFICIENT_PSRAM",
+      "error": -113,
+      "internal_load": 282036,
+      "psram_load": 16923760,
+      "switch_internal": 0,
+      "switch_psram": 0,
+      "largest_internal": 58480,
+      "largest_psram": 5242880,
+      "free_internal": 336592,
+      "free_psram": 8355008,
+      "failed": "kv"
+    },
+    {
+      "name": "plan:?",
+      "status": "SUPPORTED",
+      "error": 0,
+      "internal_load": 39108,
+      "psram_load": 590656,
+      "switch_internal": 324584,
+      "switch_psram": 1951296,
+      "largest_internal": 6740,
+      "largest_psram": 147456,
+      "free_internal": 55404,
+      "free_psram": 6960744,
+      "failed": "-"
+    }
+  ],
+  "memory": {
+    "internal_sram": null,
+    "psram": null
+  },
+  "cache": null,
+  "correctness": {
+    "status": "PASS",
+    "checks": [
+      {
+        "check": " first-load plans are supported",
+        "ok": true
+      },
+      {
+        "check": " requiredMemory allocates nothing",
+        "ok": true
+      },
+      {
+        "check": " plan reports a largest internal block",
+        "ok": true
+      },
+      {
+        "check": " plan keeps stack separate",
+        "ok": true
+      },
+      {
+        "check": " oversized internal is refused",
+        "ok": true
+      },
+      {
+        "check": " oversized internal names the failing allocation",
+        "ok": true
+      },
+      {
+        "check": " refused plan allocates nothing",
+        "ok": true
+      },
+      {
+        "check": " insufficient PSRAM is refused",
+        "ok": true
+      },
+      {
+        "check": " insufficient PSRAM has its own error",
+        "ok": true
+      },
+      {
+        "check": " refused PSRAM plan allocates nothing",
+        "ok": true
+      },
+      {
+        "check": " model A loads after a supported plan",
+        "ok": true
+      },
+      {
+        "check": " switch plan is supported",
+        "ok": true
+      },
+      {
+        "check": " switch peak is larger than the candidate alone",
+        "ok": true
+      },
+      {
+        "check": " model B loads after a supported switch plan",
+        "ok": true
+      },
+      {
+        "check": " model A loads again",
+        "ok": true
+      },
+      {
+        "check": " 50 inspections do not leak",
+        "ok": true
+      },
+      {
+        "check": " malformed manifest is refused",
+        "ok": true
+      },
+      {
+        "check": " malformed manifest allocates nothing",
+        "ok": true
+      },
+      {
+        "check": " active model still generates after a refused load",
+        "ok": true
+      }
+    ]
+  },
+  "tokens_per_second": null
+}

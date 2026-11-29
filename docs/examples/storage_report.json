@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "report_type": "benchmark",
+  "complete": true,
+  "generated_by": {
+    "tool": "bench_report.py",
+    "version": "0.5.0"
+  },
+  "capture": {
+    "path": "logs/hw/storage_v040.log",
+    "sha256": "69df87e50c0702723f39b893aa56dad247a8698e3f1dbea14044404821264cb4",
+    "kind": "storage_backend",
+    "lines": 97
+  },
+  "firmware": {
+    "version": "0.4.0",
+    "arduino_core": "3.3.12",
+    "backend": "XTENSA_PIE_ASM"
+  },
+  "hardware": {
+    "board": "esp32s3",
+    "cpu_mhz": null,
+    "psram_bytes": null
+  },
+  "model": {
+    "name": "stories260k-q8",
+    "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "hash_source": "host/models/default.m8",
+    "build": "packer1 b0a507e7ad0f",
+    "architecture": "transformer",
+    "quantization": "int8",
+    "context_length": null,
+    "top_k": 1
+  },
+  "results": [
+    {
+      "name": "image",
+      "bytes": 707472,
+      "prefix": 16,
+      "expert_bytes": 174560
+    },
+    {
+      "name": "partition",
+      "label": "ffat",
+      "addr": "0x610000",
+      "size": 10354688,
+      "image": 707472,
+      "headroom": 9647216
+    },
+    {
+      "name": "install",
+      "label": "ffat",
+      "part_bytes": 10354688,
+      "image": 707472,
+      "erase_write_us": 6872848,
+      "readback": 1
+    },
+    {
+      "name": "map_setup",
+      "sidecar": 707456,
+      "us": 114,
+      "ok": 1,
+      "aligned": 1,
+      "int_free_delta": 104,
+      "psram_free_delta": 0
+    },
+    {
+      "name": "map_window",
+      "bytes": 262144,
+      "us": 46,
+      "ok": 1,
+      "int_free_delta": 104,
+      "psram_free_delta": 0
+    },
+    {
+      "name": "map_window",
+      "bytes": 524288,
+      "us": 47,
+      "ok": 1,
+      "int_free_delta": 104,
+      "psram_free_delta": 0
+    },
+    {
+      "name": "map_window",
+      "bytes": 1048576,
+      "us": 48,
+      "ok": 1,
+      "int_free_delta": 104,
+      "psram_free_delta": 0
+    },
+    {
+      "name": "map_window",
+      "bytes": 2097152,
+      "us": 48,
+      "ok": 1,
+      "int_free_delta": 104,
+      "psram_free_delta": 0
+    },
+    {
+      "name": "map_window",
+      "bytes": 4194304,
+      "us": 50,
+      "ok": 1,
+      "int_free_delta": 104,
+      "psram_free_delta": 0
+    },
+    {
+      "name": "map_window",
+      "bytes": 8388608,
+      "us": 54,
+      "ok": 1,
+      "int_free_delta": 104,
+      "psram_free_delta": 0
+    },
+    {
+      "name": "map_window",
+      "bytes": 10354688,
+      "us": 61,
+      "ok": 1,
+      "int_free_delta": 104,
+      "psram_free_delta": 0
+    }
+  ],
+  "memory": {
+    "internal_sram": 60624,
+    "psram": 6253256
+  },
+  "cache": null,
+  "correctness": {
+    "status": "PASS",
+    "checks": [
+      {
+        "check": "partition readback",
+        "ok": true
+      },
+      {
+        "check": "map_setup",
+        "ok": true
+      },
+      {
+        "check": "map_window 262144",
+        "ok": true
+      },
+      {
+        "check": "map_window 524288",
+        "ok": true
+      },
+      {
+        "check": "map_window 1048576",
+        "ok": true
+      },
+      {
+        "check": "map_window 2097152",
+        "ok": true
+      },
+      {
+        "check": "map_window 4194304",
+        "ok": true
+      },
+      {
+        "check": "map_window 8388608",
+        "ok": true
+      },
+      {
+        "check": "map_window 10354688",
+        "ok": true
+      }
+    ]
+  },
+  "tokens_per_second": null
+}

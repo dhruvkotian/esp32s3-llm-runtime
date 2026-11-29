@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "report_type": "benchmark",
+  "complete": true,
+  "generated_by": {
+    "tool": "bench_report.py",
+    "version": "0.5.0"
+  },
+  "capture": {
+    "path": "logs/hw/moe_policy_2026-11-29.log",
+    "sha256": "0c86294806bfcc98c45dc082d4507bc2b7a8e69882be801ee06a196b1d835921",
+    "kind": "moe_policy",
+    "lines": 78
+  },
+  "firmware": {
+    "version": "0.4.0",
+    "arduino_core": "3.3.12",
+    "backend": "XTENSA_PIE_ASM"
+  },
+  "hardware": {
+    "board": "esp32s3",
+    "cpu_mhz": null,
+    "psram_bytes": null
+  },
+  "model": {
+    "name": "stories260k-q8",
+    "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "hash_source": "host/models/default.m8",
+    "build": "packer1 b0a507e7ad0f",
+    "architecture": "transformer",
+    "quantization": "int8",
+    "context_length": null,
+    "top_k": 1
+  },
+  "results": [
+    {
+      "name": "plan:?",
+      "ok": 1,
+      "kv_bytes": 901120,
+      "sidecar_bytes": 707456,
+      "cache_bytes": 0,
+      "slots": 0,
+      "staging_bytes": 0,
+      "psram_load": 2957632,
+      "psram_free": 6960744
+    },
+    {
+      "name": "resident",
+      "top_k": null,
+      "experts": null,
+      "enabled_layers": null,
+      "requests": 290,
+      "hits": 0,
+      "misses": 0,
+      "hit_rate": 0.307,
+      "evictions": 0,
+      "fetch_bytes": 0,
+      "read_us": null
+    },
+    {
+      "name": "plan:?",
+      "ok": 1,
+      "kv_bytes": 901120,
+      "sidecar_bytes": 9216,
+      "cache_bytes": 174560,
+      "slots": 1,
+      "staging_bytes": 174560,
+      "psram_load": 2433952,
+      "psram_free": 5595364
+    },
+    {
+      "name": "stream_disabled",
+      "top_k": null,
+      "experts": null,
+      "enabled_layers": null,
+      "requests": 290,
+      "hits": 30,
+      "misses": 260,
+      "hit_rate": 0.307,
+      "evictions": 259,
+      "fetch_bytes": 45385600,
+      "read_us": null
+    },
+    {
+      "name": "plan:?",
+      "ok": 1,
+      "kv_bytes": 901120,
+      "sidecar_bytes": 9216,
+      "cache_bytes": 349120,
+      "slots": 2,
+      "staging_bytes": 0,
+      "psram_load": 2608512,
+      "psram_free": 6119028
+    },
+    {
+      "name": "stream_lru_2",
+      "top_k": null,
+      "experts": null,
+      "enabled_layers": null,
+      "requests": 290,
+      "hits": 108,
+      "misses": 182,
+      "hit_rate": 0.307,
+      "evictions": 180,
+      "fetch_bytes": 31769920,
+      "read_us": null
+    },
+    {
+      "name": "plan:?",
+      "ok": 1,
+      "kv_bytes": 901120,
+      "sidecar_bytes": 9216,
+      "cache_bytes": 698240,
+      "slots": 4,
+      "staging_bytes": 0,
+      "psram_load": 2957632,
+      "psram_free": 5944468
+    },
+    {
+      "name": "stream_lru_4",
+      "top_k": null,
+      "experts": null,
+      "enabled_layers": null,
+      "requests": 290,
+      "hits": 286,
+      "misses": 4,
+      "hit_rate": 0.307,
+      "evictions": 0,
+      "fetch_bytes": 698240,
+      "read_us": null
+    },
+    {
+      "name": "plan:?",
+      "ok": 1,
+      "kv_bytes": 901120,
+      "sidecar_bytes": 9216,
+      "cache_bytes": 349120,
+      "slots": 2,
+      "staging_bytes": 0,
+      "psram_load": 2608512,
+      "psram_free": 5595348
+    },
+    {
+      "name": "stream_order_2",
+      "top_k": null,
+      "experts": null,
+      "enabled_layers": null,
+      "requests": 290,
+      "hits": 114,
+      "misses": 176,
+      "hit_rate": 0.307,
+      "evictions": 174,
+      "fetch_bytes": 30722560,
+      "read_us": null
+    },
+    {
+      "name": "plan:?",
+      "ok": 1,
+      "kv_bytes": 901120,
+      "sidecar_bytes": 9216,
+      "cache_bytes": 523680,
+      "slots": 3,
+      "staging_bytes": 0,
+      "psram_load": 2783072,
+      "psram_free": 5944468
+    },
+    {
+      "name": "stream_static_3",
+      "top_k": null,
+      "experts": null,
+      "enabled_layers": null,
+      "requests": 290,
+      "hits": 183,
+      "misses": 107,
+      "hit_rate": 0.307,
+      "evictions": 104,
+      "fetch_bytes": 18677920,
+      "read_us": null
+    }
+  ],
+  "memory": {
+    "internal_sram": null,
+    "psram": null
+  },
+  "cache": {
+    "arm": "stream_static_3",
+    "source": 1,
+    "policy": 3,
+    "slots": 3,
+    "capacity_bytes": 523680,
+    "requests": 290,
+    "hits": 183,
+    "misses": 107,
+    "hit_rate": 0.307,
+    "evictions": 104,
+    "fetch_bytes": 18677920,
+    "read_us": null,
+    "io_errors": 0
+  },
+  "correctness": {
+    "status": "PASS",
+    "checks": [
+      {
+        "check": "resident_vs_frozen",
+        "ok": true
+      },
+      {
+        "check": "stream_disabled_vs_resident",
+        "ok": true
+      },
+      {
+        "check": "stream_lru_2_vs_resident",
+        "ok": true
+      },
+      {
+        "check": "stream_lru_4_vs_resident",
+        "ok": true
+      },
+      {
+        "check": "stream_order_2_vs_resident",
+        "ok": true
+      },
+      {
+        "check": "stream_static_3_vs_resident",
+        "ok": true
+      }
+    ]
+  },
+  "tokens_per_second": null
+}

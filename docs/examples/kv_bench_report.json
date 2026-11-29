@@ -1,0 +1,340 @@
+{
+  "schema_version": 1,
+  "report_type": "benchmark",
+  "complete": true,
+  "generated_by": {
+    "tool": "bench_report.py",
+    "version": "0.5.0"
+  },
+  "capture": {
+    "path": "logs/hw/kv_bench_v040.log",
+    "sha256": "ab8100ab95b1dfa5a52bc38c9ce001c6e970430c3126a5e00f8d2c58b1464f6e",
+    "kind": "kv_bench",
+    "lines": 81
+  },
+  "firmware": {
+    "version": "0.4.0",
+    "arduino_core": "3.3.12",
+    "backend": null
+  },
+  "hardware": {
+    "board": "esp32s3",
+    "cpu_mhz": 240,
+    "psram_bytes": null
+  },
+  "model": {
+    "name": "stories260k-q8",
+    "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "hash_source": "host/models/default.m8",
+    "build": null,
+    "architecture": "transformer",
+    "quantization": "int8",
+    "context_length": 512,
+    "top_k": 1
+  },
+  "results": [
+    {
+      "name": "geometry",
+      "context": 64,
+      "capacity": 64,
+      "fp32_bytes": 81920,
+      "int8_bytes": 30720,
+      "hot_bytes": 20480,
+      "rope_bytes": 16384,
+      "scratch_bytes": 1120,
+      "total_bytes": 150624
+    },
+    {
+      "name": "prefix",
+      "context": 64,
+      "reuse": 47,
+      "ttft_us": 3823,
+      "top1_match": 1
+    },
+    {
+      "name": "prefix",
+      "context": 64,
+      "reuse": 40,
+      "ttft_us": 30275,
+      "top1_match": null
+    },
+    {
+      "name": "decode",
+      "context": 64,
+      "tokens": 16,
+      "us": 64157,
+      "per_token_us": 4009,
+      "tokens_per_second": 249.0
+    },
+    {
+      "name": "geometry",
+      "context": 128,
+      "capacity": 128,
+      "fp32_bytes": 163840,
+      "int8_bytes": 61440,
+      "hot_bytes": 20480,
+      "rope_bytes": 32768,
+      "scratch_bytes": 1760,
+      "total_bytes": 280288
+    },
+    {
+      "name": "prefix",
+      "context": 128,
+      "reuse": 47,
+      "ttft_us": 3827,
+      "top1_match": 1
+    },
+    {
+      "name": "prefix",
+      "context": 128,
+      "reuse": 40,
+      "ttft_us": 30035,
+      "top1_match": null
+    },
+    {
+      "name": "decode",
+      "context": 128,
+      "tokens": 16,
+      "us": 64124,
+      "per_token_us": 4007,
+      "tokens_per_second": 249.0
+    },
+    {
+      "name": "geometry",
+      "context": 256,
+      "capacity": 256,
+      "fp32_bytes": 327680,
+      "int8_bytes": 122880,
+      "hot_bytes": 20480,
+      "rope_bytes": 65536,
+      "scratch_bytes": 3040,
+      "total_bytes": 539616
+    },
+    {
+      "name": "prefix",
+      "context": 256,
+      "reuse": 47,
+      "ttft_us": 3778,
+      "top1_match": 1
+    },
+    {
+      "name": "prefix",
+      "context": 256,
+      "reuse": 40,
+      "ttft_us": 29637,
+      "top1_match": null
+    },
+    {
+      "name": "decode",
+      "context": 256,
+      "tokens": 16,
+      "us": 63227,
+      "per_token_us": 3951,
+      "tokens_per_second": 253.0
+    },
+    {
+      "name": "geometry",
+      "context": 512,
+      "capacity": 512,
+      "fp32_bytes": 655360,
+      "int8_bytes": 245760,
+      "hot_bytes": 20480,
+      "rope_bytes": 131072,
+      "scratch_bytes": 5600,
+      "total_bytes": 1058272
+    },
+    {
+      "name": "prefix",
+      "context": 512,
+      "reuse": 47,
+      "ttft_us": 3668,
+      "top1_match": 1
+    },
+    {
+      "name": "prefix",
+      "context": 512,
+      "reuse": 40,
+      "ttft_us": 29074,
+      "top1_match": null
+    },
+    {
+      "name": "decode",
+      "context": 512,
+      "tokens": 16,
+      "us": 61912,
+      "per_token_us": 3869,
+      "tokens_per_second": 258.0
+    }
+  ],
+  "memory": {
+    "internal_sram": null,
+    "psram": null
+  },
+  "cache": null,
+  "correctness": {
+    "status": "PASS",
+    "checks": [
+      {
+        "check": " configured context is applied",
+        "ok": true
+      },
+      {
+        "check": " cold prefill runs",
+        "ok": true
+      },
+      {
+        "check": " a cold prefill reuses nothing",
+        "ok": true
+      },
+      {
+        "check": " an identical prompt reuses all but one token",
+        "ok": true
+      },
+      {
+        "check": " the reused prefix predicts the same first token",
+        "ok": true
+      },
+      {
+        "check": " a shared prefix reuses the common tokens",
+        "ok": true
+      },
+      {
+        "check": " cold prefill of the second prompt runs",
+        "ok": true
+      },
+      {
+        "check": " the shared prefix predicts the same first token",
+        "ok": true
+      },
+      {
+        "check": " decode runs",
+        "ok": true
+      },
+      {
+        "check": " reset is cheap",
+        "ok": true
+      },
+      {
+        "check": " configured context is applied",
+        "ok": true
+      },
+      {
+        "check": " cold prefill runs",
+        "ok": true
+      },
+      {
+        "check": " a cold prefill reuses nothing",
+        "ok": true
+      },
+      {
+        "check": " an identical prompt reuses all but one token",
+        "ok": true
+      },
+      {
+        "check": " the reused prefix predicts the same first token",
+        "ok": true
+      },
+      {
+        "check": " a shared prefix reuses the common tokens",
+        "ok": true
+      },
+      {
+        "check": " cold prefill of the second prompt runs",
+        "ok": true
+      },
+      {
+        "check": " the shared prefix predicts the same first token",
+        "ok": true
+      },
+      {
+        "check": " decode runs",
+        "ok": true
+      },
+      {
+        "check": " reset is cheap",
+        "ok": true
+      },
+      {
+        "check": " configured context is applied",
+        "ok": true
+      },
+      {
+        "check": " cold prefill runs",
+        "ok": true
+      },
+      {
+        "check": " a cold prefill reuses nothing",
+        "ok": true
+      },
+      {
+        "check": " an identical prompt reuses all but one token",
+        "ok": true
+      },
+      {
+        "check": " the reused prefix predicts the same first token",
+        "ok": true
+      },
+      {
+        "check": " a shared prefix reuses the common tokens",
+        "ok": true
+      },
+      {
+        "check": " cold prefill of the second prompt runs",
+        "ok": true
+      },
+      {
+        "check": " the shared prefix predicts the same first token",
+        "ok": true
+      },
+      {
+        "check": " decode runs",
+        "ok": true
+      },
+      {
+        "check": " reset is cheap",
+        "ok": true
+      },
+      {
+        "check": " configured context is applied",
+        "ok": true
+      },
+      {
+        "check": " cold prefill runs",
+        "ok": true
+      },
+      {
+        "check": " a cold prefill reuses nothing",
+        "ok": true
+      },
+      {
+        "check": " an identical prompt reuses all but one token",
+        "ok": true
+      },
+      {
+        "check": " the reused prefix predicts the same first token",
+        "ok": true
+      },
+      {
+        "check": " a shared prefix reuses the common tokens",
+        "ok": true
+      },
+      {
+        "check": " cold prefill of the second prompt runs",
+        "ok": true
+      },
+      {
+        "check": " the shared prefix predicts the same first token",
+        "ok": true
+      },
+      {
+        "check": " decode runs",
+        "ok": true
+      },
+      {
+        "check": " reset is cheap",
+        "ok": true
+      }
+    ]
+  },
+  "tokens_per_second": 249.0
+}

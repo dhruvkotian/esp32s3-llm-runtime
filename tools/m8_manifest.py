@@ -58,7 +58,7 @@ def header_crc(header):
     return zlib.crc32(zeroed) & 0xFFFFFFFF
 
 
-def parse_m8(path):
+def parse_m8(path, do_hash=True):
     blob = path.read_bytes()
     if len(blob) < M8_HEADER_BYTES:
         raise FormatError(f"{path}: shorter than a header")
@@ -110,11 +110,11 @@ def parse_m8(path):
         2 * m["layers"] * m["ctx"] * kv_dim
         + 2 * m["layers"] * m["ctx"] * m["kv_heads"] * 4
     )
-    m["sha256"] = hashlib.sha256(blob).hexdigest()
+    m["sha256"] = hashlib.sha256(blob).hexdigest() if do_hash else None
     return m
 
 
-def parse_moe(path):
+def parse_moe(path, do_hash=True):
     blob = path.read_bytes()
     if len(blob) < MOE_HEADER_BYTES:
         raise FormatError(f"{path}: shorter than a header")
@@ -159,7 +159,7 @@ def parse_moe(path):
         "layer_mask": layer_mask,
         "name": cstr(h, 136, 32),
         "build": cstr(h, 168, 32),
-        "sha256": hashlib.sha256(blob).hexdigest(),
+        "sha256": hashlib.sha256(blob).hexdigest() if do_hash else None,
     }
 
 

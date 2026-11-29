@@ -1,0 +1,368 @@
+{
+  "schema_version": 1,
+  "report_type": "benchmark",
+  "complete": true,
+  "generated_by": {
+    "tool": "bench_report.py",
+    "version": "0.5.0"
+  },
+  "capture": {
+    "path": "logs/hw/lifecycle_v040.log",
+    "sha256": "9b4b72149751d39bd2322375e85426a783622b1baf4f4b03be50e1776b4b1297",
+    "kind": "lifecycle",
+    "lines": 132
+  },
+  "firmware": {
+    "version": "0.4.0",
+    "arduino_core": null,
+    "backend": "XTENSA_PIE_ASM"
+  },
+  "hardware": {
+    "board": "esp32s3",
+    "cpu_mhz": 240,
+    "psram_bytes": 8388608
+  },
+  "model": {
+    "name": "stories260k-q8",
+    "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "hash_source": "host/models/default.m8",
+    "build": "packer1 b0a507e7ad0f",
+    "architecture": "transformer",
+    "quantization": "int8",
+    "context_length": null,
+    "top_k": 1
+  },
+  "results": [
+    {
+      "name": "step:begin1",
+      "ok": true
+    },
+    {
+      "name": "step:begin2",
+      "ok": true
+    },
+    {
+      "name": "step:gen_nomodel",
+      "ok": true
+    },
+    {
+      "name": "step:state_ready",
+      "ok": true
+    },
+    {
+      "name": "step:load_missing",
+      "ok": true
+    },
+    {
+      "name": "step:err_missing",
+      "ok": true
+    },
+    {
+      "name": "step:state_ready2",
+      "ok": true
+    },
+    {
+      "name": "step:load_ok",
+      "ok": true
+    },
+    {
+      "name": "step:gen_dense",
+      "ok": true
+    },
+    {
+      "name": "step:gen_dense_ids",
+      "ok": true
+    },
+    {
+      "name": "step:load_corrupt",
+      "ok": true
+    },
+    {
+      "name": "step:state_after_bad",
+      "ok": true
+    },
+    {
+      "name": "step:gen_after_bad",
+      "ok": true
+    },
+    {
+      "name": "step:bind_missing",
+      "ok": true
+    },
+    {
+      "name": "step:state_model2",
+      "ok": true
+    },
+    {
+      "name": "step:gen_after_bind",
+      "ok": true
+    },
+    {
+      "name": "step:bind_ok",
+      "ok": true
+    },
+    {
+      "name": "step:topk_valid",
+      "ok": true
+    },
+    {
+      "name": "step:topk_bad",
+      "ok": true
+    },
+    {
+      "name": "step:access_bad",
+      "ok": true
+    },
+    {
+      "name": "step:worker_bad",
+      "ok": true
+    },
+    {
+      "name": "step:gen_t1",
+      "ok": true
+    },
+    {
+      "name": "step:sett2",
+      "ok": true
+    },
+    {
+      "name": "step:gen_t2",
+      "ok": true
+    },
+    {
+      "name": "step:sett1",
+      "ok": true
+    },
+    {
+      "name": "step:cancel",
+      "ok": true
+    },
+    {
+      "name": "step:state_after_cancel",
+      "ok": true
+    },
+    {
+      "name": "step:maxtok_zero",
+      "ok": true
+    },
+    {
+      "name": "step:nongreedy",
+      "ok": true
+    },
+    {
+      "name": "step:null_ids",
+      "ok": true
+    },
+    {
+      "name": "step:switch",
+      "ok": true
+    },
+    {
+      "name": "step:gen_after_switch",
+      "ok": true
+    },
+    {
+      "name": "step:end1",
+      "ok": true
+    },
+    {
+      "name": "step:end2",
+      "ok": true
+    },
+    {
+      "name": "step:end_stable",
+      "ok": true
+    },
+    {
+      "name": "step:rebegin",
+      "ok": true
+    },
+    {
+      "name": "step:reload",
+      "ok": true
+    },
+    {
+      "name": "step:gen_final",
+      "ok": true
+    },
+    {
+      "name": "step:end3",
+      "ok": true
+    },
+    {
+      "name": "step:mem_restored",
+      "ok": true
+    }
+  ],
+  "memory": {
+    "internal_sram": null,
+    "psram": null
+  },
+  "cache": null,
+  "correctness": {
+    "status": "PASS",
+    "checks": [
+      {
+        "check": "lifecycle begin1",
+        "ok": true
+      },
+      {
+        "check": "lifecycle begin2",
+        "ok": true
+      },
+      {
+        "check": "lifecycle gen_nomodel",
+        "ok": true
+      },
+      {
+        "check": "lifecycle state_ready",
+        "ok": true
+      },
+      {
+        "check": "lifecycle load_missing",
+        "ok": true
+      },
+      {
+        "check": "lifecycle err_missing",
+        "ok": true
+      },
+      {
+        "check": "lifecycle state_ready2",
+        "ok": true
+      },
+      {
+        "check": "lifecycle load_ok",
+        "ok": true
+      },
+      {
+        "check": "lifecycle gen_dense",
+        "ok": true
+      },
+      {
+        "check": "lifecycle gen_dense_ids",
+        "ok": true
+      },
+      {
+        "check": "lifecycle load_corrupt",
+        "ok": true
+      },
+      {
+        "check": "lifecycle state_after_bad",
+        "ok": true
+      },
+      {
+        "check": "lifecycle gen_after_bad",
+        "ok": true
+      },
+      {
+        "check": "lifecycle bind_missing",
+        "ok": true
+      },
+      {
+        "check": "lifecycle state_model2",
+        "ok": true
+      },
+      {
+        "check": "lifecycle gen_after_bind",
+        "ok": true
+      },
+      {
+        "check": "lifecycle bind_ok",
+        "ok": true
+      },
+      {
+        "check": "lifecycle topk_valid",
+        "ok": true
+      },
+      {
+        "check": "lifecycle topk_bad",
+        "ok": true
+      },
+      {
+        "check": "lifecycle access_bad",
+        "ok": true
+      },
+      {
+        "check": "lifecycle worker_bad",
+        "ok": true
+      },
+      {
+        "check": "lifecycle gen_t1",
+        "ok": true
+      },
+      {
+        "check": "lifecycle sett2",
+        "ok": true
+      },
+      {
+        "check": "lifecycle gen_t2",
+        "ok": true
+      },
+      {
+        "check": "lifecycle sett1",
+        "ok": true
+      },
+      {
+        "check": "lifecycle cancel",
+        "ok": true
+      },
+      {
+        "check": "lifecycle state_after_cancel",
+        "ok": true
+      },
+      {
+        "check": "lifecycle maxtok_zero",
+        "ok": true
+      },
+      {
+        "check": "lifecycle nongreedy",
+        "ok": true
+      },
+      {
+        "check": "lifecycle null_ids",
+        "ok": true
+      },
+      {
+        "check": "lifecycle switch",
+        "ok": true
+      },
+      {
+        "check": "lifecycle gen_after_switch",
+        "ok": true
+      },
+      {
+        "check": "lifecycle end1",
+        "ok": true
+      },
+      {
+        "check": "lifecycle end2",
+        "ok": true
+      },
+      {
+        "check": "lifecycle end_stable",
+        "ok": true
+      },
+      {
+        "check": "lifecycle rebegin",
+        "ok": true
+      },
+      {
+        "check": "lifecycle reload",
+        "ok": true
+      },
+      {
+        "check": "lifecycle gen_final",
+        "ok": true
+      },
+      {
+        "check": "lifecycle end3",
+        "ok": true
+      },
+      {
+        "check": "lifecycle mem_restored",
+        "ok": true
+      }
+    ]
+  },
+  "tokens_per_second": null
+}

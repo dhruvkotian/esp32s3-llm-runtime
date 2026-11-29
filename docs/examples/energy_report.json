@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "report_type": "benchmark",
+  "complete": true,
+  "generated_by": {
+    "tool": "bench_report.py",
+    "version": "0.5.0"
+  },
+  "capture": {
+    "path": "logs/hw/energy_2026-11-29.log",
+    "sha256": "43a8c00920fae43c50343548824405bc151842b78e43c323ea9a4e9da7d6d388",
+    "kind": "energy",
+    "lines": 12
+  },
+  "firmware": {
+    "version": "0.4.0",
+    "arduino_core": null,
+    "backend": null
+  },
+  "hardware": {
+    "board": "esp32s3",
+    "cpu_mhz": null,
+    "psram_bytes": null
+  },
+  "model": {
+    "name": "stories260k-q8",
+    "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "hash_source": "host/models/default.m8",
+    "build": null,
+    "architecture": "transformer",
+    "quantization": "int8",
+    "context_length": null,
+    "top_k": 1
+  },
+  "results": [
+    {
+      "name": "energy",
+      "generated": 128,
+      "prompt_tokens": 128,
+      "ttft_us": 506142,
+      "decode_us": 880879,
+      "total_us": 1387068,
+      "tokens_per_second": 145.31
+    }
+  ],
+  "memory": {
+    "internal_sram": null,
+    "psram": null
+  },
+  "cache": null,
+  "correctness": {
+    "status": "PASS",
+    "checks": [
+      {
+        "check": "energy harness pass",
+        "ok": true
+      }
+    ]
+  },
+  "tokens_per_second": 145.31,
+  "energy": {
+    "note": "current_not_measured",
+    "measured": false
+  }
+}
