@@ -4,6 +4,8 @@
 
 #include <string.h>
 
+#include "rt_manifest.h"
+
 void rt_core_init(rt_core_t *c)
 {
     if (!c) {
@@ -44,8 +46,34 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
     return RT_OK;
 }
 
-int rt_core_bind_moe(rt_core_t *c, const char *moe_path)
+int rt_core_load_id(rt_core_t *c, const char *dir, const char *id)
 {
+    if (!c || !dir || !id) {
+        return RT_ERR_ARG;
+    }
+    rt_model_info_t info;
+    int rc = rt_model_find(dir, id, &info);
+    if (rc != RT_OK) {
+        return rc;
+    }
+    if (!info.manifest_present) {
+        return RT_ERR_MANIFEST;
+    }
+    rc = rt_core_load(c, info.model_path);
+    if (rc != RT_OK) {
+        return rc;
+    }
+    if (info.manifest.has_moe) {
+        rc = rt_core_bind_moe(c, info.moe_path);
+        if (rc != RT_OK) {
+            // The dense model is loaded and usable; only the sidecar failed.
+            return rc;
+        }
+    }
+    return RT_OK;
+}
+
+int rt_core_bind_moe(rt_core_t *c, const char *moe_path){
     if (!c || !moe_path) {
         return RT_ERR_ARG;
     }

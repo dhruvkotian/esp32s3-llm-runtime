@@ -14,4 +14,16 @@ enum {
     RT_ERR_NO_PSRAM = -103,
     RT_ERR_NO_MODEL = -104,
     RT_ERR_NO_MEMORY = -105,
+
+    // The model is structurally invalid: bad magic, header CRC, tensor
+    // layout or tokenizer range. Retrying will not help.
+    RT_ERR_CORRUPT = -106,
+    // The manifest asks for a runtime newer than this one.
+    RT_ERR_RUNTIME_TOO_OLD = -107,
+    // The manifest is missing, malformed, or not schema v1.
+    RT_ERR_MANIFEST = -108,
+    // A declared SHA-256 does not match the bytes on disk.
+    RT_ERR_INTEGRITY = -109,
+    // No model in the directory carries the requested manifest id.
+    RT_ERR_NOTFOUND = -110,
 };

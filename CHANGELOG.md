@@ -4,6 +4,49 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Model manifest schema v1 (`docs/MANIFEST.md`): a strict, allocation-light
+  JSON parser that rejects unknown keys, duplicate keys, trailing commas and
+  non-ASCII escapes. The manifest names the model, records the container and
+  schema versions, describes the config and optional MOE1 sidecar, declares
+  features, records exact KV memory, and separates runtime, weights and
+  tokenizer licences.
+- `rt_model_inspect()` and `rt_model_find()`: validate a model from its 4 KiB
+  header, embedded tokenizer and manifest without allocating the inference
+  working set. `RT_INSPECT_HASH` makes whole-file verification an explicit
+  option rather than a side effect.
+- `rt_core_load_id()` and the Layer 2 `inspectModel()`, `findModel()` and
+  `loadModelById()`: select a checkpoint by manifest id, inspect it first, then
+  load and bind the sidecar it declares.
+- `tools/m8_manifest.py`: derive a manifest from a container and sidecar, or
+  `--check` for drift. Hand-edited derived fields cannot pass.
+- `host/check_manifest.sh` (30 assertions, synthetic container) and
+  `host/check_version.sh`, both wired into CI.
+- `.github/workflows/ci.yml`: host build, backend regression, version
+  consistency, manifest regression, provenance regeneration and both Arduino
+  example builds on every push.
+- `docs/ROADMAP.md`: the versioned technical roadmap, release contracts,
+  architecture boundary, security and licensing rules.
+
+### Changed
+
+- New error codes distinguish a bad manifest (`RT_ERR_MANIFEST`), corruption
+  (`RT_ERR_CORRUPT`), a newer container/schema/runtime requirement
+  (`RT_ERR_RUNTIME_TOO_OLD`), a hash mismatch (`RT_ERR_INTEGRITY`) and a
+  missing id (`RT_ERR_NOTFOUND`).
+- The runtime API version now has one source of truth, `src/rt_version.h`,
+  checked against `library.properties` in CI.
+
+### Notes
+
+- v0.2.0 is in progress. Loading is atomic up to commit: inspect and
+  validation failures leave the running model in place, but a commit failure
+  (allocation or sanity) still empties it. Holding two int8 arenas at once does
+  not fit on this board. `docs/MANIFEST.md` states the limit.
+
 ## [0.1.0] - 2026-11-29
 
 First runtime release: the validated int8 engine behind a stable facade, with

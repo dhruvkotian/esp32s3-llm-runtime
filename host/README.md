@@ -16,7 +16,7 @@ ESP-IDF partition or SD services.
 cd host
 make models   # regenerate the canonical .m8 and copy the corrected sidecar
 make          # build build/host_probe
-make run      # regenerate models, build, run the two arms
+make run      # regenerate models and manifests, run the two arms, load by id
 ```
 
 Requirements: a C11 compiler, libm and pthreads. `make models` needs the local
@@ -29,7 +29,14 @@ so a run records which backend produced the ids. Two further checks:
 ```bash
 make check-backend    # host, missing backend, opt-in scalar, Xtensa toolchain
 make check-affinity   # auto | 0 | 1 | same produce identical ids
+make check-manifest   # inspect, manifest schema, hashes, sidecar, id lookup
+make check-version    # rt_version.h agrees with library.properties
 ```
+
+`check-manifest` uses a synthetic container from `make_test_model.py`, so it
+needs neither the research weights nor a board and runs in CI. It asserts a
+specific error code per case: corrupt, unsupported, too-new, bad manifest,
+integrity failure and missing id are not interchangeable.
 
 `check-backend` also cross-compiles `src/core/llm.c` with
 `xtensa-esp32s3-elf-gcc` when it is installed, which is the same compiler the

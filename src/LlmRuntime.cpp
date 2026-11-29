@@ -17,6 +17,7 @@
 #include "sdmmc_cmd.h"
 
 #include "rt_core.h"
+#include "rt_manifest.h"
 
 struct LlmRuntimeImpl {
   rt_core_t core;
@@ -44,6 +45,11 @@ static const char *rtErrorString(int rc) {
     case RT_ERR_NO_MODEL: return "no model loaded";
     case RT_ERR_NO_PSRAM: return "PSRAM not detected";
     case RT_ERR_NO_MEMORY: return "out of memory";
+    case RT_ERR_CORRUPT: return "corrupt model";
+    case RT_ERR_RUNTIME_TOO_OLD: return "needs a newer runtime";
+    case RT_ERR_MANIFEST: return "bad or missing manifest";
+    case RT_ERR_INTEGRITY: return "integrity check failed";
+    case RT_ERR_NOTFOUND: return "no model with that id";
     default: return "unknown error";
   }
 }
@@ -269,6 +275,91 @@ bool LlmRuntime::loadModel(const char *path) {
                   (unsigned)impl_->stats.psramLargest,
                   (unsigned)impl_->stats.internalFree,
                   (unsigned)impl_->stats.internalLargest);
+  }
+  return true;
+}
+
+static void copyInfo(const rt_model_info_t &src, LlmRuntime::ModelInfo *out) {
+  snprintf(out->id, sizeof(out->id), "%s", src.manifest.id);
+  snprintf(out->name, sizeof(out->name), "%s", src.manifest.name);
+  snprintf(out->path, sizeof(out->path), "%s", src.model_path);
+  snprintf(out->moePath, sizeof(out->moePath), "%s", src.moe_path);
+  snprintf(out->licenseWeights, sizeof(out->licenseWeights), "%s",
+           src.manifest.license_weights);
+  out->manifest = src.manifest_present;
+  out->hasMoe = src.manifest.has_moe;
+  out->verified = src.hash_checked;
+  out->bytes = src.manifest.container_bytes;
+  out->features = src.manifest.features;
+  out->dim = src.manifest.dim;
+  out->hidden = src.manifest.hidden;
+  out->layers = src.manifest.layers;
+  out->heads = src.manifest.heads;
+  out->kvHeads = src.manifest.kv_heads;
+  out->vocab = src.manifest.vocab;
+  out->seq = src.manifest.seq;
+  out->ctx = src.manifest.ctx;
+}
+
+bool LlmRuntime::inspectModel(const char *path, ModelInfo *out,
+                              bool verifyHash) {
+  if (!impl_ || !path || !out) {
+    if (impl_) {
+      setError(impl_, RT_ERR_ARG, "inspectModel");
+    }
+    return false;
+  }
+  rt_model_info_t info;
+  unsigned flags = verifyHash ? RT_INSPECT_HASH : RT_INSPECT_DEFAULT;
+  int rc = rt_model_inspect(path, flags, &info);
+  if (rc != RT_OK) {
+    setError(impl_, rc, "inspect");
+    return false;
+  }
+  copyInfo(info, out);
+  clearError(impl_);
+  return true;
+}
+
+bool LlmRuntime::findModel(const char *dir, const char *id, ModelInfo *out) {
+  if (!impl_ || !dir || !id || !out) {
+    if (impl_) {
+      setError(impl_, RT_ERR_ARG, "findModel");
+    }
+    return false;
+  }
+  rt_model_info_t info;
+  int rc = rt_model_find(dir, id, &info);
+  if (rc != RT_OK) {
+    setError(impl_, rc, "find");
+    return false;
+  }
+  copyInfo(info, out);
+  clearError(impl_);
+  return true;
+}
+
+bool LlmRuntime::loadModelById(const char *dir, const char *id) {
+  if (!impl_ || !dir || !id) {
+    if (impl_) {
+      setError(impl_, RT_ERR_ARG, "loadModelById");
+    }
+    return false;
+  }
+  if (impl_->state == UNINIT) {
+    setError(impl_, RT_ERR_NOT_READY, "loadModelById");
+    return false;
+  }
+  ModelInfo info;
+  if (!findModel(dir, id, &info)) {
+    return false;
+  }
+  if (!loadModel(info.path)) {
+    return false;
+  }
+  if (info.hasMoe && !bindMoe(info.moePath)) {
+    // The dense model is loaded and usable; the sidecar is what failed.
+    return false;
   }
   return true;
 }

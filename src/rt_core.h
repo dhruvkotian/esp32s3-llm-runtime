@@ -43,6 +43,15 @@ void rt_core_init(rt_core_t *c);
 // context is left empty (model_loaded == false).
 int rt_core_load(rt_core_t *c, const char *m8_path);
 
+// Load by manifest id from a directory. The model is inspected first, so an
+// incompatible or corrupt blob never disturbs a running model. On success the
+// declared sidecar is bound and top-k is left at 1.
+//
+// A failure after the container has been accepted (allocation or the sanity
+// fingerprint) can still empty the context; inspect-then-load removes the
+// common failure, not every one. See docs/MANIFEST.md.
+int rt_core_load_id(rt_core_t *c, const char *dir, const char *id);
+
 // Stage and bind an MOE1 sidecar. Requires a loaded model. moe_bind() consumes
 // the stage, so this function never frees it twice.
 int rt_core_bind_moe(rt_core_t *c, const char *moe_path);

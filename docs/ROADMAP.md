@@ -64,23 +64,24 @@ model and answer "can I run this, and why not" without loading it.
 
 **Acceptance criteria.**
 
-- [ ] Three version numbers are defined and documented, with a compatibility
+- [x] Three version numbers are defined and documented, with a compatibility
       matrix between them.
-- [ ] A manifest schema exists and is versioned.
-- [ ] `inspect()` validates the manifest, feature compatibility, file layout
+- [x] A manifest schema exists and is versioned (`docs/MANIFEST.md`).
+- [x] `inspect()` validates the manifest, feature compatibility, file layout
       and hashes without allocating the full inference working set.
-- [ ] Full-file verification is an explicit option, separate from `inspect()`.
-- [ ] Integrity and authenticity are separate capabilities. Per-tensor
+- [x] Full-file verification is an explicit option, separate from `inspect()`.
+- [x] Integrity and authenticity are separate capabilities. Per-tensor
       SHA-256 detects corruption; a signature establishes who produced the
       model. A build may support integrity without supporting signatures.
+      v0.2.0 implements integrity and refuses a declared signature.
 - [ ] Loading is atomic: a failed inspect or load leaves the previous model
       usable.
-- [ ] A model can be selected by id from a directory, not only by a path.
-- [ ] A converter wraps the existing `.m8` and `.moe` files into the manifest
+- [x] A model can be selected by id from a directory, not only by a path.
+- [x] A converter wraps the existing `.m8` and `.moe` files into the manifest
       format. Arbitrary checkpoint formats are not added in this release.
 - [ ] The host build can inspect and load at least two redistributable test
       models with different shapes.
-- [ ] Error codes distinguish "unsupported feature", "corrupt", "wrong
+- [x] Error codes distinguish "unsupported feature", "corrupt", "wrong
       runtime", and "does not fit memory".
 
 **Dependencies.** None beyond v0.1.0.
@@ -224,6 +225,8 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | `check-backend` | every push | wired in `.github/workflows/ci.yml` |
 | Provenance verification | every push | wired; clones the public base tree |
 | Arduino example compile | every push | wired, both examples |
+| `check-version` | every push | wired; compares `rt_version.h` with `library.properties` |
+| `check-manifest` | every push | wired; synthetic container, no weights needed |
 | `check-affinity` and host regression | every push | needs a redistributable model fixture |
 | Lifecycle and placement | self-hosted runner | needs the board |
 

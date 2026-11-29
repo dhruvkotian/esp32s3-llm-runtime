@@ -69,6 +69,23 @@ class LlmRuntime {
     uint32_t seed = 1;         // reserved
   };
 
+  // What inspectModel()/findModel() report. Deliberately flat: Layer 3 should
+  // not include the manifest headers to ask whether a model will load.
+  struct ModelInfo {
+    char id[33] = {0};
+    char name[49] = {0};
+    char path[96] = {0};
+    char moePath[96] = {0};
+    char licenseWeights[49] = {0};
+    bool manifest = false;   // false = legacy model, no manifest on disk
+    bool hasMoe = false;
+    bool verified = false;   // the whole-container hash was checked
+    uint32_t bytes = 0;
+    uint32_t features = 0;
+    int dim = 0, hidden = 0, layers = 0, heads = 0, kvHeads = 0;
+    int vocab = 0, seq = 0, ctx = 0;
+  };
+
   // Return false from the callback to stop early. `piece` is NUL-terminated
   // and valid only for the duration of the call.
   using TokenCallback = bool (*)(void *user, int token, const char *piece);
@@ -84,6 +101,18 @@ class LlmRuntime {
 
   // Load an .m8 model. nullptr uses Config::modelPath or the default search.
   bool loadModel(const char *path = nullptr);
+
+  // Inspect a model and its manifest without loading it. `verifyHash` reads
+  // and hashes the whole container (and sidecar); leave it false on the boot
+  // path. The current model is untouched on every path.
+  bool inspectModel(const char *path, ModelInfo *out, bool verifyHash = false);
+
+  // Find a manifest id under `dir` and inspect the matching model.
+  bool findModel(const char *dir, const char *id, ModelInfo *out);
+
+  // Inspect by id, then load the container and bind the sidecar it declares.
+  // A model that fails inspection never replaces the running one.
+  bool loadModelById(const char *dir, const char *id);
 
   // Stage and bind an MOE1 sidecar. nullptr uses Config::moePath. Requires a
   // loaded model; on failure the model stays usable (dense).

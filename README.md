@@ -63,7 +63,11 @@ provenance record (`provenance/`), not a dependency.
 | `src/core/` | engine based on `798a075`, adapted to the platform boundary |
 | `src/platform/` | `rt_platform.h` and the ESP-IDF backend |
 | `src/rt_core.h`, `src/rt_core.c` | Layer 1 facade and lifecycle |
+| `src/rt_manifest.h`, `src/rt_manifest.c` | manifest parser, inspect and id lookup |
+| `src/rt_version.h` | the runtime API version, checked against `library.properties` |
 | `src/LlmRuntime.h`, `src/LlmRuntime.cpp` | Layer 2 Arduino adapter |
+| `tools/m8_manifest.py` | generate or check a manifest from a container |
+| `docs/MANIFEST.md` | the manifest contract |
 | `examples/companion_probe/` | hardware regression: load, top-1, top-2, ids |
 | `host/` | x86-64 build of the same core with a POSIX platform backend |
 | `SOURCES.base.sha256` | hashes of the original `798a075` copies |
@@ -109,6 +113,30 @@ rt.end();
 
 `generateTokens()` feeds prompt ids directly and is the regression hook.
 `generate()` encodes text, runs the prompt, then generates greedily.
+
+### Model manifest
+
+A model is a `.m8` container plus an optional `<base>.manifest.json`. The
+manifest is the compatibility contract: it names the model, states which
+runtime can load it, describes the config and sidecar, records exact KV memory,
+declares features, and separates the runtime, weights and tokenizer licences.
+See [`docs/MANIFEST.md`](docs/MANIFEST.md).
+
+```cpp
+LlmRuntime::ModelInfo info;
+rt.inspectModel("/sdcard/models/stories260k-q8.m8", &info);  // no load
+// info.id, info.dim, info.hasMoe, info.verified, info.licenseWeights, ...
+
+rt.loadModelById("/sdcard/models", "stories260k-q8");        // inspect, load, bind
+```
+
+`inspectModel()` reads the 4 KiB header, the embedded tokenizer and the
+manifest, never the inference working set. `verifyHash=true` additionally
+hashes the whole container and sidecar. `loadModelById()` inspects before
+loading, so an incompatible or corrupt model never replaces a running one.
+
+A model without a manifest still loads and inspects; `ModelInfo::manifest` is
+then false.
 
 `setWorkerCore(0 | 1 | -1 | -2)` moves the attention worker between cores
 between calls; `workerCore()` reports the policy. `dotS8Backend()` reports the
