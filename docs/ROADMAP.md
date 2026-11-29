@@ -211,6 +211,25 @@ multiple independent sessions.
 
 #### Stage 4: expert staging and cache management
 
+Status: 4A complete. `docs/EXPERT-CACHE.md` audits the v0.3.0 mechanism: the
+whole sidecar is resident in PSRAM, Mode A keeps one expert slice per layer in
+the internal arena, and no replacement policy or storage fetch exists yet.
+The audit proposes an additive streamed source mode with a bounded PSRAM hot
+set, per-entry identity and per-expert integrity, keeping RESIDENT and Mode A
+as the default. 4B implements the configurable hot set, 4C integrates it with
+the planner, 4D compares policies on the board and 4E covers failure and
+lifecycle cases.
+
+The sub-stages:
+
+| Stage | Deliverable |
+|---|---|
+| 4A | audit and design, `docs/EXPERT-CACHE.md` |
+| 4B | configurable PSRAM hot set, LRU and order-aware first |
+| 4C | planner terms for KV, cache, staging and other runtime memory |
+| 4D | board comparison of disabled, LRU, order-aware, static and prefetch |
+| 4E | full, short-of-memory, corrupt, missing, switch and rebind cases |
+
 Make the expert cache configurable and compare policies against traces:
 
 | Policy | What it tests |

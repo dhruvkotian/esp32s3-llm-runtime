@@ -46,6 +46,13 @@ All notable changes to this project are documented here. The format follows
   failures. An identical prompt drops TTFT from about 143 ms to 3.7 ms and a
   shared 40-token prefix to about 29 ms, with top-1 agreement at every
   context.
+- v0.4.0 Stage 4A expert-cache audit (`docs/EXPERT-CACHE.md`): where the
+  sidecar and per-layer arena live, how Mode A and Mode B move weights, what
+  the hit, miss and eviction counters mean, how a switch invalidates the
+  cache, and how the FFN hook sits next to the attention worker. The audit
+  records the gap to the Stage 4 objective (no storage fetch, no bounded hot
+  set, no policy, implicit entry identity, four-expert cap) and proposes an
+  additive streamed source mode with a version 3 sidecar. No code changes.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

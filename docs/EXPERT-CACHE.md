@@ -1,0 +1,275 @@
+# Expert cache audit
+
+v0.4.0 Stage 4A. This is an audit of the expert mechanism that shipped in
+v0.3.0, written before adding a replacement policy or an external fetch path.
+It records what exists, what the counters mean, and where the current design
+differs from the Stage 4 objective. It changes no code.
+
+- Sidecar contract: `docs/MOE.md`
+- Implementation: `src/core/moe.c`, `src/core/moe.h`
+- Planner rows: `docs/ALLOCATIONS.md`
+- Public controls: `src/rt_core.h`, `src/LlmRuntime.h`
+
+## What exists today
+
+The runtime already has two expert access paths, selected at run time with
+`rt_core_set_access()`:
+
+| Mode | Weights read from | Copy per layer call | Published default |
+|---|---|---|---|
+| A, arena copy | internal SRAM FFN arena | yes, one layer slice | yes (`MOE_ACCESS_MODE 1`) |
+| B, direct PSRAM | the sidecar blob in PSRAM | no, pointer retarget | no |
+
+Neither mode fetches from SD or flash after bind. `moe_stage_file()` reads the
+whole sidecar into one PSRAM allocation and verifies the payload SHA-256 once.
+Every expert block is therefore resident in PSRAM for the lifetime of the
+binding. The word "cache" in the current code means the internal-SRAM
+residency of one layer slice, not a bounded PSRAM hot set.
+
+For the committed `moe.bin` (stories260k geometry: dim 64, hidden 172,
+5 layers, 4 experts):
+
+| Allocation | Bytes | Tier | Lifetime |
+|---|---:|---|---|
+| Sidecar blob, all experts and layers | 707,456 | PSRAM | `moe_bind()` to `moe_unbind()` |
+| Router table, inside the blob | 5,120 | PSRAM | same |
+| One expert block, inside the blob | 174,560 | PSRAM | same |
+| Backbone FFN backup | 174,560 | PSRAM | same |
+| Internal FFN arena (`w1`/`w2`/`w3` q and scales) | 174,560 | internal | model load to unload |
+| Top-2 output buffers | 512 | internal | `moe_bind()` to `moe_unbind()` |
+| Trace ring, 4,096 records of 80 B | 327,680 | PSRAM | `moe_bind()` to `moe_unbind()` |
+| `moe_ctx_t` | 3,048 | internal | `moe_bind()` to `moe_unbind()` |
+
+The internal arena total equals exactly one expert block. That is not a
+coincidence: the arena holds the backbone FFN for all layers, and one expert
+block holds the same rows for all layers. Mode A therefore has capacity for
+one expert, spread as one slice per layer.
+
+## How an expert reaches the kernel
+
+Mode A, per layer call:
+
+1. The router selects `k` experts.
+2. `ensure_expert()` checks `cur[layer]`. If it equals the selected expert,
+   this is a hit and no bytes move.
+3. Otherwise the selected expert's slice for this layer is copied from the
+   PSRAM blob into the internal arena rows for that layer. That is
+   `layer_bytes = 34,912` for the committed fixture.
+4. The int8 FFN kernels run against the arena.
+5. For top-k, the weighted sum uses `buf0`; the last executed expert is left
+   resident because execution runs in reverse score order unless the resident
+   expert is selected, in which case it runs first.
+
+Mode B, per layer call:
+
+1. The router selects `k` experts.
+2. `ensure_expert()` retargets `m->w1.q`, `m->w2.q`, `m->w3.q` and their
+   scales at the selected expert's block in PSRAM. If the pointer already
+   targets that expert, this is a hit.
+3. The kernels read PSRAM directly. No bytes move.
+
+## Slot count and identity
+
+| Property | Mode A | Mode B |
+|---|---|---|
+| Resident slots | one per layer, `layers` total | one global pointer target |
+| Capacity | one expert block | one expert block addressed |
+| Two experts resident for the same layer | no | no |
+| Replacement decision | overwrite the layer slice | retarget the pointers |
+| Identity of a slot | the expert index in `cur[layer]` | `ptr_expert` |
+
+An entry is identified only by its expert index. There is no per-entry tag for
+the model, layer, tensor layout or quantization, because the whole sidecar is
+replaced on rebind and is validated against the model geometry at bind time.
+That is sufficient today: a stale index cannot survive `moe_unbind()`.
+
+The sidecar itself has identity: `payload_sha256` covers the payload, the
+header CRC covers the layout, and the geometry must match the model. The
+`model_sanity_crc` field is advisory and is logged, not enforced.
+
+## Hit, miss and eviction accounting
+
+A request is one expert selected for one layer call, so a top-k call makes `k`
+requests. `ensure_expert()` returns true when no transfer is needed:
+
+- Mode A: `cur[layer] == e`.
+- Mode B: `ptr_expert == e`.
+
+A false return increments `misses` and one of `copies` (A) or `direct_calls`
+(B). An eviction is counted when a slot that held a different expert is
+replaced. `occupancy` counts valid slots, `peak_occupancy` its high-water
+mark, and `hit_rate` is `hits / expert_requests`.
+
+Two properties matter for the next stage:
+
+- The counters are per request, not per unique expert. A repeated top-2 call
+  can produce one hit and one miss.
+- The execution order is already tuned so the resident expert, when selected,
+  runs first. That is a one-slot, one-call heuristic, not a replacement
+  policy.
+
+## Invalidation and lifecycle
+
+| Event | Effect on expert state |
+|---|---|
+| `rt_core_load()` | `drop_live_model()` calls `moe_unbind()`, which restores the backbone rows and frees the blob and context |
+| `rt_core_bind_moe()` | unbinds the previous sidecar, stages and binds the new one; a failed stage leaves the model dense |
+| `rt_core_reset_cache()` | `moe_cache_reset()` clears `cur[]`, `ptr_expert` and `prev_expert` |
+| `rt_core_free()` | unbinds, then frees the model |
+| `LlmRuntime::resetContext()` | resets the KV cache, the MoE cache and the retained prefix |
+| prefix reuse | cleared by any of the events above; a retained prefix is never used with a different sidecar |
+
+The sidecar blob is not shared between models. A switch stages a second blob
+while the active model still holds its own, which is why the planner counts
+both in the switch peak.
+
+## Interaction with the attention worker
+
+The attention worker runs the upper half of the attention heads. The MoE hook
+runs later in the same layer, in the caller's FFN section, after the worker has
+finished its half of attention and is waiting for the next notification. There
+is no overlap between an expert transfer and attention today.
+
+That idle window is the natural place to issue a prefetch in Stage 4B, but it
+is not used now. The worker stack is 4 KB and the transfer would have to run on
+the caller or a third task; either choice needs its own measurement.
+
+## Gap against the Stage 4 objective
+
+| Stage 4 requirement | Current state |
+|---|---|
+| Keep frequent experts in a bounded PSRAM hot set | the whole sidecar is in PSRAM, unbounded except by `MOE_MAX_BYTES` |
+| Fetch a missing expert from backing storage | no fetch path after bind; the file is read once |
+| Choose which experts stay resident | no policy; Mode A keeps the last expert per layer |
+| Per-entry identity | implicit in the bound sidecar, not tagged per entry |
+| Configurable capacity in bytes | no; capacity is the sidecar size |
+| Planner accounts for the cache | it counts the whole blob, not a budget |
+| Eight experts | the format caps experts at 4 (`MOE_MAX_EXPERTS`) |
+| Per-block integrity on a re-read | only the whole payload is hashed, at bind |
+
+The important conclusion is that Stage 4B cannot be a small policy switch on
+top of the current allocator. A bounded PSRAM hot set needs a second source
+mode that does not stage the whole file, and a per-block fetch path with its
+own integrity check. The existing Mode A mechanism should stay as the default
+and as the reference implementation.
+
+## Proposed design for 4B
+
+Additive, not a rewrite:
+
+1. **Source mode.** Keep `RESIDENT` as the default: the whole sidecar is
+   staged as today. Add `STREAMED`: read the header and router, then fetch
+   expert blocks into a bounded PSRAM arena on demand. The per-layer internal
+   arena and the kernels do not change.
+2. **Cache object.** One PSRAM arena of `capacityBytes`, divided into whole
+   expert-block slots. The block is the replacement unit because the sidecar
+   layout is per expert across all layers. A partial block is not useful to
+   any layer.
+3. **Entry identity.** Each slot records the sidecar identity (payload
+   SHA-256 or a short digest of it), the expert index, `expert_bytes`, the
+   tensor offsets and the quantization layout. A slot is reusable only when
+   all of them match. This is redundant in RESIDENT mode and necessary in
+   STREAMED mode after a rebind.
+4. **Policies.**
+   - `DISABLED`: no hot set. In STREAMED mode every request reads from
+     storage; in RESIDENT mode this is today's Mode A/B behavior.
+   - `LRU`: evict the least recently used block.
+   - `ORDER_AWARE`: the existing execution-order heuristic, extended to a
+     multi-slot set. Keep the block that the current layer will use next and
+     the block that the previous token used most.
+   - `STATIC`: a configured list of experts stays pinned; the rest use LRU.
+   - `PREFETCH`: deferred to a later experiment within Stage 4, as agreed.
+5. **Integrity.** A streamed re-read must be checked before the kernels see
+   it. The v1 and v2 headers only carry a whole-payload SHA-256, which is too
+   expensive to verify per block. Proposal: sidecar version 3 adds a CRC-32
+   per expert block, stored in a table after the header. v1 and v2 remain
+   resident-only, so every frozen artifact keeps its exact behavior.
+6. **Expert count.** The user-facing example uses eight experts. Raising
+   `MOE_MAX_EXPERTS` from 4 to 8 is a format and API change, so it belongs in
+   the same version 3 work. It should be a separate commit with its own
+   envelope, host fixtures and planner rows.
+
+Proposed public shape, subject to review before implementation:
+
+```cpp
+LlmRuntime::ExpertCacheConfig cache;
+cache.enabled = true;
+cache.capacityBytes = 512 * 1024;
+cache.policy = LlmRuntime::ExpertPolicy::ORDER_AWARE;
+```
+
+The C facade would mirror it in `rt_core.h`. The default stays the resident
+sidecar with the current policy, so existing sketches and measurements do not
+change.
+
+## 4C: planner integration
+
+The planner gains one explicit term and one refusal rule:
+
+```
+PSRAM working set = KV + expert cache arena + stream staging + model + other
+```
+
+- In RESIDENT mode the term is the sidecar file size, as today.
+- In STREAMED mode the term is the header, router, cache arena and any
+  read buffer, not the whole file.
+- The cache arena is requested from the same PSRAM pool as the KV caches. A
+  plan that fits only by overlapping them is refused, not accepted.
+- `requiredMemory()` and `loadModel()` answer the five questions in the brief:
+  how much PSRAM is free for experts, how much KV occupies, whether the
+  requested hot set fits, whether a reduced capacity would fit, and whether
+  inference can continue with the cache disabled.
+
+## 4D: policy comparison
+
+Same model, prompts, top-k and backing storage for every arm:
+
+| Arm | Source | Policy |
+|---|---|---|
+| 1 | RESIDENT | DISABLED (today's baseline) |
+| 2 | STREAMED | LRU |
+| 3 | STREAMED | ORDER_AWARE |
+| 4 | STREAMED | STATIC |
+| 5 | STREAMED | PREFETCH, once implemented |
+
+Record hit rate, misses, evictions, bytes fetched, fetch time, occupancy,
+peak occupancy, FFN time and end-to-end tok/s, plus exact output equality with
+the resident baseline. The existing trace record already carries `ek[]`,
+`gk[]`, `refills`, `retargets`, `bytes_copied`, `psram_bytes`, `copy_us`,
+`compute_us` and `ffn_us`, so the comparison needs no new instrumentation for
+the first four arms.
+
+The earlier 16.6% FFN-time difference is a hypothesis to retest, not a result
+to assume. It came from a different model shape and access pattern.
+
+## 4E: failure and lifecycle matrix
+
+Every row must either produce correct weights or refuse, never a silent mix:
+
+| Case | Required outcome |
+|---|---|
+| Cache full | evict by policy, or refuse the request; no partial block |
+| Insufficient PSRAM | planner refuses before allocation, or the cache degrades to disabled with a clear status |
+| Corrupt expert file | header or payload check fails; model stays usable |
+| Missing expert | explicit error; no zero-filled block |
+| Model switch | unbind frees the cache; the new model starts cold |
+| Sidecar rebind | old entries are invalidated by identity, even for the same expert index |
+| Repeated cache clearing | no leak, no stale occupancy |
+| Top-1 and top-2 | both keep the same output as the resident baseline |
+| Maximum top-k | every selected expert is fetched or resident; no truncation |
+| Cache disabled | inference continues on the resident path or on direct reads |
+
+## Decisions needed before 4B
+
+1. Confirm that Stage 4B should add a streamed source mode, rather than only
+   adding a replacement policy over the fully resident sidecar. The current
+   fixtures fit in PSRAM, so a policy alone would not change their memory
+   use.
+2. Confirm whether raising the expert cap to 8 is part of Stage 4 or a later
+   format change.
+3. Confirm that a version 3 sidecar may add per-expert CRCs. v1 and v2 stay
+   resident-only and byte-identical.
+4. Confirm that the default remains RESIDENT with the current policy, so the
+   published throughput and the frozen artifacts are unaffected.
+
+Until those are settled, Stage 4B should not change the default path.
