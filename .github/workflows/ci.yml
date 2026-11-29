@@ -49,6 +49,10 @@ jobs:
         working-directory: host
         run: make check-moe
 
+      - name: Benchmark summariser
+        working-directory: host
+        run: make check-tools
+
       - name: Second model (committed fixture)
         working-directory: host
         run: |
@@ -118,7 +122,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation]
+        example: [lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation, mem_bench]
     steps:
       - uses: actions/checkout@v4
 

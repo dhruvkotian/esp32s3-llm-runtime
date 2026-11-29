@@ -7,6 +7,9 @@ build/
 # Host build models (derived; regenerate with `make -C host models`)
 host/models/
 
+# Release assets built for upload; the published copies live on GitHub
+dist/
+
 # Editor and OS noise
 .vscode/
 .idea/

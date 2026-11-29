@@ -35,7 +35,8 @@ CORE := ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
 HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
-        check-version check-untrusted check-envelope check-moe atomicity clean
+        check-version check-untrusted check-envelope check-moe check-tools \
+        atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -59,6 +60,12 @@ check-envelope:
 
 check-moe:
 	./check_moe.sh
+
+# The benchmark summariser is host tooling, but a silent parsing regression
+# would corrupt every published memory table. Its self-test is part of the
+# host gate so the fixture stays honest.
+check-tools:
+	python3 ../tools/bench_summary.py --self-test
 
 # Failure injection: a failed switch must leave the old model generating the
 # same tokens. Requires the reference model, a second model and a scratch dir.
