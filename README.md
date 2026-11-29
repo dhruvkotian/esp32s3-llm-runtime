@@ -4,11 +4,12 @@ A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
-Status: **Layer 1/2 runtime with the platform boundary, hardware regression
-passing, and a host port of the same core.** The library compiles with Arduino
-CLI 1.5.1 and ESP32 core 3.3.12, and the example reproduces the frozen ESP-IDF
-ids for top-1 and top-2 on the board and on x86-64 Linux. It is not a release
-and it does not change the published firmware or the research baseline.
+Status: **v0.1.0 — Layer 1/2 runtime with the platform boundary, hardware
+regression passing, and a host port of the same core.** The library compiles
+with Arduino CLI 1.5.1 and ESP32 core 3.3.12, and the example reproduces the
+frozen ESP-IDF ids for top-1 and top-2 on the board and on x86-64 Linux. This
+is the first runtime release; it does not change the published firmware or the
+research baseline. See [`CHANGELOG.md`](CHANGELOG.md).
 
 Every measured configuration is recorded in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
