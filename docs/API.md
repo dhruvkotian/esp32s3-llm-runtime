@@ -388,7 +388,8 @@ by the direct path and the serving worker and covered by
    does not construct `Config` or `GenerateOptions` by hand.
 6. `Config` strings stay borrowed. The lifetime rule is documented instead of
    adding hidden allocation to `begin()`.
-7. The API is single-task. Concurrency belongs to the v0.6.0 serving layer.
+7. The direct API is single-task. Concurrency lives in the v0.6.0 serving layer
+   (`LlmService`), which owns one worker and one context.
 8. Conversion and deployment tooling will target this frozen surface. No
    arbitrary architecture support is implied.
 9. The model contract is `.m8` version 1, manifest schema 1 and `MOE1` version
@@ -409,6 +410,7 @@ by the direct path and the serving worker and covered by
 | `examples/no_psram_bench/` | Core with `requirePsram = false` | Arduino no-PSRAM job |
 | `examples/kv_bench/` | `kvBytes()`, context and prefix reuse | Arduino matrix |
 | `examples/energy_bench/` | Timing windows | Arduino matrix |
+| `examples/serve_demo/` | `LlmService`: queue, cancel, timeout, stats | Arduino matrix |
 
 ## Not frozen
 
@@ -416,6 +418,17 @@ by the direct path and the serving worker and covered by
 - The Stage 4 benchmark JSON schema.
 - The internal Layer 1 headers.
 - Any feature marked experimental in its header comment.
+- The exact set of serving bits and counters. `llm::Backend` may gain methods
+  in a minor release; a pure-virtual addition that breaks an implementation is
+  treated as a breaking change.
+
+## Migration from v0.5.0
+
+There are no breaking changes. `capabilities()`, `cancelFlag` and `timeoutMs`
+are additive, and the direct `generate()` path keeps its v0.5.0 behaviour.
+`RT_ERR_CANCELLED` and `RT_ERR_TIMEOUT` are appended after `RT_ERR_CTX`, so
+existing codes keep their values. A new application can include `LlmService.h`
+for the queue or `LlmBackend.h` for the contract alone.
 
 ## Migration from v0.4.0
 

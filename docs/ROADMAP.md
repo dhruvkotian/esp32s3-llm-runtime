@@ -492,15 +492,15 @@ ownership and cancellation have their own semantics.
 
 **Acceptance criteria.**
 
-- [ ] A backend interface exposes streaming, cancellation, timeouts,
+- [x] A backend interface exposes streaming, cancellation, timeouts,
       statistics and capabilities.
-- [ ] The one-worker serving architecture is documented, including queue
+- [x] The one-worker serving architecture is documented, including queue
       behaviour under load.
-- [ ] Session ownership is explicit: who may cancel, what happens to a
+- [x] Session ownership is explicit: who may cancel, what happens to a
       cancelled request, and when a context becomes reusable.
-- [ ] Cancellation leaves the context in a defined state.
-- [ ] The ParoClaw adapter uses only the backend interface.
-- [ ] Persistent agent memory and hardware tools remain in ParoClaw (Layer 3),
+- [x] Cancellation leaves the context in a defined state.
+- [x] The ParoClaw adapter uses only the backend interface.
+- [x] Persistent agent memory and hardware tools remain in ParoClaw (Layer 3),
       not in the runtime.
 
 **Dependencies.** v0.5.0 stable public API.
@@ -521,6 +521,7 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | `check-alloc` | every push | wired; requested versus actual allocator reservation |
 | `check-plan` | every push | wired; five-phase memory plan, no weights needed |
 | `check-kv` | every push | wired; KV bytes, length, reset, context and prefix reuse |
+| `check-serving` | every push | wired; backend contract, feature bits and the stop predicate |
 | `check-version` | every push | wired; compares `rt_version.h` with `library.properties` |
 | `check-manifest` | every push | wired; synthetic container, no weights needed |
 | `check-envelope` | every push | wired; 41 checks under ASan/UBSan, no weights needed |
@@ -533,6 +534,7 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | `arduino-lint` | every push | wired; Library Manager compliance, 0 errors |
 | Reproducible release archive | every push | wired; builds twice, compares, verifies `SHA256SUMS` |
 | `check-affinity` and `make run` | self-hosted runner | need the stories260K research weights |
+| `serve_demo` acceptance | self-hosted runner | needs the board and a model on SD |
 | Lifecycle, placement and device acceptance | self-hosted runner | need the board |
 
 The committed second model removed the fixture blocker for inspection,

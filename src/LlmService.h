@@ -95,6 +95,7 @@ class LlmService : public llm::Backend {
     uint32_t id = 0;
     llm::Result result = llm::Result::kError;
     bool valid = false;
+    bool notified = false;  // onDone() has returned
   };
 
   static void taskEntry(void *arg);
@@ -119,6 +120,7 @@ class LlmService : public llm::Backend {
   uint32_t nextId_ = 1;
   uint32_t runningId_ = 0;
   volatile bool runningCancel_ = false;
+  bool finishing_ = false;
   bool stopping_ = false;
 
   Done *done_ = nullptr;

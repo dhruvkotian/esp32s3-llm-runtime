@@ -6,14 +6,13 @@ A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
-Status: **v0.5.0: developer experience and deployment.** A developer who has
-not seen the research repositories can install the library, inspect or convert
-a compatible model on a PC, deploy it to SD or a flash partition, load it from a
-sketch, generate text and turn a raw capture into a validated JSON report. The
-public API is frozen for the 0.x line. The engine, the v0.1.0 reference ids and
-the published throughput are unchanged. See [`CHANGELOG.md`](CHANGELOG.md),
-[`docs/RELEASE_NOTES_v0.5.0.md`](docs/RELEASE_NOTES_v0.5.0.md) and
-[`docs/API.md`](docs/API.md).
+Status: **v0.6.0: serving layer and ParoClaw integration.** An application can
+still call the runtime directly, or submit requests through a backend contract
+with streaming, cancellation, timeouts, capabilities and a single-worker
+queue. The engine, the v0.1.0 reference ids and the published throughput are
+unchanged. See [`CHANGELOG.md`](CHANGELOG.md),
+[`docs/RELEASE_NOTES_v0.6.0.md`](docs/RELEASE_NOTES_v0.6.0.md),
+[`docs/SERVING.md`](docs/SERVING.md) and [`docs/API.md`](docs/API.md).
 
 Start at [`docs/INSTALL.md`](docs/INSTALL.md) and
 [`docs/TUTORIAL.md`](docs/TUTORIAL.md).
@@ -25,8 +24,8 @@ Every measured configuration is recorded in
 
 ```
 Layer 3  ParoClaw / companion        chat, tools, memory, WiFi
-              |  LlmRuntime.h (only)
-Layer 2  LlmRuntime                  board, SD, generation loop, stats
+              |  LlmBackend.h or LlmService.h
+Layer 2  LlmRuntime / LlmService      board, SD, generation loop, queue, stats
               |  rt_core.h
 Layer 1  rt_core + src/core          validated engine, no Arduino.h
               |  rt_platform.h
@@ -40,7 +39,9 @@ Rules:
   through `rt_platform.h`.
 - Layer 2 contains no matrix multiply, attention, RoPE, KV-cache or router
   code. It calls the facade.
-- Layer 3 includes only `LlmRuntime.h`; the engine types are behind a PIMPL.
+- Layer 3 includes `LlmRuntime.h` for direct calls, or `LlmService.h` for the
+  queue. The serving contract `LlmBackend.h` has no Arduino header, so a
+  non-device backend can implement it. The engine types stay behind a PIMPL.
 
 ## Lineage
 

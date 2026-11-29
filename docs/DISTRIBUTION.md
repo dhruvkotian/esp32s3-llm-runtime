@@ -12,8 +12,8 @@ regenerate bit for bit from `v0.4.0`. The working tree is never archived, so an
 uncommitted edit cannot leak into a release.
 
 ```sh
-tools/release_archive.py --ref v0.5.0 --out dist
-tools/release_archive.py --ref v0.5.0 --out dist --check
+tools/release_archive.py --ref v0.6.0 --out dist
+tools/release_archive.py --ref v0.6.0 --out dist --check
 ```
 
 The tool writes:
@@ -32,40 +32,40 @@ archive are never replaced.
 
 ## Arduino Library Manager
 
-Status: **prepared, not submitted.** Submission is a pull request against the
-Arduino library registry and needs the maintainer's GitHub account. The library
-side is ready:
+Status: **accepted.** Pull request
+[#9759](https://github.com/arduino/library-registry/pull/9759) added
+`https://github.com/dhruvkotian/esp32s3-llm-runtime` to the registry and was
+merged on 2026-11-29. The indexer picks up new tags from the same repository
+URL, so a later release needs no second submission.
 
 | Requirement | State |
 |---|---|
 | `library.properties` with all required fields | present |
 | `library.json` for PlatformIO | present, version checked against `library.properties` |
 | Header whose name matches the library name | `src/ESP32-S3_LLM_Runtime.h`, which includes `LlmRuntime.h` |
-| Examples that compile | 13 examples, compiled in CI |
+| Examples that compile | 14 examples, compiled in CI |
 | `arduino-lint --library-manager submit --compliance specification` | 0 errors, 1 warning |
 | Reproducible archive and checksums | `tools/release_archive.py` |
 
 The remaining warning is that `library.properties` name `ESP32-S3 LLM Runtime`
-contains spaces. Spaces are supported and Library Manager accepts them; the
-linter recommends against them. The name is kept because it is the product
-name, and changing it would change the display name for every existing user.
+contains spaces (LP015). Spaces are supported and the registry accepted the
+name; the linter recommends against them. The name is kept because it is the
+product name, and changing it would need a rename request and a new release.
 
-To submit, the maintainer:
+For a later release, the maintainer:
 
-1. Cuts the release tag and publishes the archive and checksums.
+1. Cuts the tag and publishes the archive and checksums.
 2. Confirms `arduino-lint` still reports 0 errors on the tagged tree.
-3. Opens a pull request against
-   `https://github.com/arduino/library-registry` adding the repository URL.
-4. Waits for the registry's automated checks and a maintainer review.
+3. Waits for the hourly indexer to list the new version. No registry pull
+   request is needed while the repository URL is unchanged.
 
-Until that pull request is merged, install from the archive or a checkout as
-[`INSTALL.md`](INSTALL.md) describes. Do not tell a user the library is in
-Library Manager before it is.
+The indexer log for this library is at
+`https://downloads.arduino.cc/libraries/logs/github.com/dhruvkotian/esp32s3-llm-runtime/`.
 
 ## PlatformIO
 
 Status: **decided: supported as a source dependency, not submitted to the
-PlatformIO Registry for v0.5.0.**
+PlatformIO Registry for v0.6.0.**
 
 `library.json` is present so a PlatformIO project can depend on the library
 directly:
@@ -76,7 +76,7 @@ platform = espressif32
 board = esp32-s3-devkitc-1
 framework = arduino
 board_build.arduino.memory_type = qio_opi
-lib_deps = https://github.com/dhruvkotian/esp32s3-llm-runtime.git#v0.5.0
+lib_deps = https://github.com/dhruvkotian/esp32s3-llm-runtime.git#v0.6.0
 ```
 
 The reasons not to submit to the PlatformIO Registry yet:
@@ -91,7 +91,7 @@ The reasons not to submit to the PlatformIO Registry yet:
 - A source dependency from the tag is reproducible and needs no registry
   account.
 
-The decision is revisited after v0.5.0 has been used from the source route. If
+The decision is revisited after v0.6.0 has been used from the source route. If
 the registry is added, it is a new, documented step, not an assumption.
 
 ## Version numbers

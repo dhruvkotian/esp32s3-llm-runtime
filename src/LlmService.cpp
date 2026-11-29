@@ -205,10 +205,9 @@ void LlmService::runJob(Job &job) {
 }
 
 void LlmService::finish(const Job &job, llm::Result result, int tokens) {
-  // onDone() runs on the worker task, outside the lock, so a sink may submit a
-  // follow-up request without deadlocking. wait() is not safe from the sink.
-  job.sink->onDone(result, tokens);
-
+  // Record the outcome before onDone(), then mark it notified after. wait()
+  // only accepts a notified entry, so it never returns while the sink is still
+  // on the stack of a caller that is about to destroy it.
   xSemaphoreTake(lock_, portMAX_DELAY);
   if (result == llm::Result::kOk) {
     stats_.completed++;
@@ -223,7 +222,19 @@ void LlmService::finish(const Job &job, llm::Result result, int tokens) {
   d.id = job.id;
   d.result = result;
   d.valid = true;
+  d.notified = false;
   doneHead_ = (doneHead_ + 1) % doneCapacity_;
+  finishing_ = (runningId_ == job.id);
+  xSemaphoreGive(lock_);
+
+  // onDone() runs on the worker task, outside the lock, so a sink may submit a
+  // follow-up request without deadlocking. wait() is not safe from the sink.
+  job.sink->onDone(result, tokens);
+
+  xSemaphoreTake(lock_, portMAX_DELAY);
+  d.notified = true;
+  runningId_ = 0;
+  finishing_ = false;
   xSemaphoreGive(lock_);
   xSemaphoreGive(doneSem_);
 }
@@ -323,11 +334,11 @@ bool LlmService::cancel(uint32_t requestId) {
   }
   bool found = false;
   xSemaphoreTake(lock_, portMAX_DELAY);
-  if (runningId_ == requestId) {
+  if (runningId_ == requestId && !finishing_) {
     // The running job polls this flag at token boundaries.
     runningCancel_ = true;
     found = true;
-  } else {
+  } else if (runningId_ != requestId) {
     for (int i = 0, idx = head_; i < queued_; ++i,
              idx = (idx + 1) % capacity_) {
       if (jobs_[idx].id == requestId) {
@@ -454,7 +465,7 @@ void LlmService::reject() {
 
 bool LlmService::findDone(uint32_t id, llm::Result *out) const {
   for (int i = 0; i < doneCapacity_; ++i) {
-    if (done_[i].valid && done_[i].id == id) {
+    if (done_[i].valid && done_[i].notified && done_[i].id == id) {
       *out = done_[i].result;
       return true;
     }
@@ -500,6 +511,7 @@ void LlmService::releaseState() {
   head_ = tail_ = queued_ = doneHead_ = 0;
   runningId_ = 0;
   runningCancel_ = false;
+  finishing_ = false;
   stopping_ = false;
   nextId_ = 1;
   stats_ = llm::ServiceStats();

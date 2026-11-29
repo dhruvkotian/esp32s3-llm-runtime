@@ -45,16 +45,17 @@ arduino-cli core install esp32:esp32@3.3.12
 
 ## Install the library
 
-Once the library is in the Arduino Library Manager index, use **Tools > Manage
-Libraries** and install **ESP32-S3 LLM Runtime**. Until then, use one of these
-routes.
+The library was accepted into the Arduino Library Manager registry; it appears
+in the index after the next indexer run. In **Tools > Manage Libraries**, search
+for **ESP32-S3 LLM Runtime** and install it. If it is not listed yet, or you are
+pinned to an older version, use one of these routes.
 
 From a release archive:
 
 ```sh
 mkdir -p ~/Arduino/libraries
-tar xzf esp32s3-llm-runtime-0.5.0.tar.gz -C /tmp
-cp -r /tmp/esp32s3-llm-runtime-0.5.0 ~/Arduino/libraries/
+tar xzf esp32s3-llm-runtime-0.6.0.tar.gz -C /tmp
+cp -r /tmp/esp32s3-llm-runtime-0.6.0 ~/Arduino/libraries/
 ```
 
 From a checkout:
