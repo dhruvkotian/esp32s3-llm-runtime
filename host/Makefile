@@ -36,7 +36,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-moe-cache \
-        check-tools check-alloc check-plan check-kv atomicity clean
+        check-moe-faults check-tools check-alloc check-plan check-kv atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -66,6 +66,11 @@ check-moe:
 # bit for bit and a corrupt block must be refused.
 check-moe-cache:
 	./check_moe_cache.sh
+
+# The failure and lifecycle matrix needs a mutable copy of a version 3
+# sidecar and allocation fault injection. It runs under ASan/UBSan.
+check-moe-faults:
+	./check_moe_faults.sh
 
 # The benchmark summariser is host tooling, but a silent parsing regression
 # would corrupt every published memory table. Its self-test is part of the

@@ -305,20 +305,61 @@ slots remove the reads entirely for this 4-expert sidecar.
 
 ## 4E: failure and lifecycle matrix
 
-Every row must either produce correct weights or refuse, never a silent mix:
+Every row must either produce correct weights or refuse, never a silent mix.
+The host gate is `host/check_moe_faults.sh` (`make check-moe-faults`), 388
+checks under ASan/UBSan with allocation fault injection. It mutates a scratch
+copy of a version 3 sidecar after the streamed stage has opened it, so the
+runtime sees the same short read or bad CRC that a failing card produces.
 
-| Case | Required outcome |
-|---|---|
-| Cache full | evict by policy, or refuse the request; no partial block |
-| Insufficient PSRAM | planner refuses before allocation, or the cache degrades to disabled with a clear status |
-| Corrupt expert file | header or payload check fails; model stays usable |
-| Missing expert | explicit error; no zero-filled block |
-| Model switch | unbind frees the cache; the new model starts cold |
-| Sidecar rebind | old entries are invalidated by identity, even for the same expert index |
-| Repeated cache clearing | no leak, no stale occupancy |
-| Top-1 and top-2 | both keep the same output as the resident baseline |
-| Maximum top-k | every selected expert is fetched or resident; no truncation |
-| Cache disabled | inference continues on the resident path or on direct reads |
+| Case | Injection | Observed outcome |
+|---|---|---|
+| Missing sidecar | path does not exist | `MOE_ERR_IO`; model stays dense and runs |
+| Corrupt header | bad magic, then bad header CRC | `MOE_ERR_MAGIC`, then `MOE_ERR_HEADER_CRC`; model stays dense |
+| Missing expert data | truncate at the expert table start | forward fails; KV length unchanged; no valid entry |
+| Short read | truncate mid block | forward fails; no partial entry; retry after repair succeeds |
+| CRC mismatch | flip one payload byte, header intact | forward fails; block never becomes a hit |
+| Invalid expert index | `top_k` 0, negative, or above the count | `RT_ERR_ARG`; previous policy and pin unchanged |
+| Storage read error | truncate to zero after staging | same path as a short read; model recovers after repair |
+| Cache full | two slots, third expert | LRU evicts; no partial block |
+| Insufficient PSRAM | injected arena allocation failure | `RT_ERR_PLAN_PSRAM`; old hot set still hits |
+| Zero capacity | `capacity_bytes` 0 | two blocks, clamped to the expert count |
+| Below one block | half a block | `RT_ERR_ARG`; old capacity and policy kept |
+| Above available PSRAM | `UINT32_MAX` | clamped to `min(8, experts)`; no oversized allocation |
+| Eight slots | 8-expert sidecar, large request | eight slots, last expert matches resident |
+| Model switch | successful reload | sidecar unbound; new model starts dense and cold |
+| Failed model load | 33-layer candidate | live model and sidecar untouched |
+| Failed model commit | post-commit fault | rollback re-commits the model and re-binds the sidecar |
+| Failed MoE bind | corrupt header over a live sidecar | model stays dense and usable; good bind works again |
+| Repeated rebind | eight streamed and resident cycles | no stale entry, no leak under ASan |
+| Cache clear | `moe_cache_reset` | occupancy 0; next forward misses once |
+| Sidecar switch | A, then B, then A | B is cold and correct; A's logits return exactly |
+| Free and re-init | `rt_core_free` then `rt_core_init` twice | reload, bind and forward succeed |
+| Top-1 and top-2 | six greedy tokens, every policy | identical ids to the resident baseline |
+| Maximum top-k | `top_k == experts` | accepted; every selected expert is fetched or resident |
+
+The critical invariant is enforced in one place. `cache_fetch()` writes a slot
+only after `source_read()` has returned the whole block and the version 3
+per-expert CRC has matched. On a short read or a CRC mismatch it sets
+`slot[v].expert = -1`, counts `cache_io_errors`, and returns an error before
+any layer slice reaches a kernel. A second attempt reads again; it never
+serves the failed bytes. The failed read may discard the victim slot it was
+reading into, but that slot is marked invalid rather than exposed, and a valid
+block in another slot still hits. The FFN hook is the only writer, so there is
+no concurrent reader of a slot being refilled.
+
+Inference correctness is checked directly, not inferred from the error code.
+After a failed fetch at position 1 the valid KV length is still 1, a token
+counter that only increments on a successful forward stays at 1, and a retry
+after restoring the bytes commits position 1 with logits that match a clean
+run. A six-token forced-expert sequence with a CRC failure in the middle and a
+repair produces the same ids as the same sequence without the failure.
+
+One limitation is explicit: a fragmented PSRAM heap is not reproducible on a
+host. Its observable outcome is an allocation failure, so the probe injects
+that failure at the arena allocation and checks the recovery contract. The
+fragmentation shape itself, and card removal on a real board, are not measured
+here. The file-layer faults use the same `pread()` path as a card that returns
+a short read, so the code under test is the shipping path.
 
 ## Decisions needed before 4B
 

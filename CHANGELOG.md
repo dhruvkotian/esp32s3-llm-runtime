@@ -102,6 +102,21 @@ All notable changes to this project are documented here. The format follows
   121.81 tok/s against 122.18 resident with four storage reads, while two
   slots thrash at 2.65 to 2.76 tok/s. The raw capture is
   `logs/hw/moe_policy_2026-11-29.log`.
+- v0.4.0 Stage 4E failure and lifecycle matrix (`docs/EXPERT-CACHE.md`):
+  `host/moe_fault_probe.c` drives the streamed source through a missing
+  sidecar, bad magic, bad header CRC, a missing expert block, a short read, a
+  per-expert CRC mismatch and an invalid expert index. It then covers zero,
+  undersized, one-block, oversized and eight-slot capacities, an injected
+  arena allocation failure, all four policies, repeated rebind, model switch,
+  failed load, failed bind, cache clear, sidecar switch and free/re-init.
+  Every storage fault either refuses or recovers; a failed fetch leaves the
+  valid KV length and the emitted-token count unchanged, a partial block never
+  becomes a hit, and a retry after repair reproduces the clean logits. The
+  top-1 and top-2 golden sequences match the resident baseline under every
+  policy and both access modes. `make check-moe-faults` runs 388 checks under
+  ASan/UBSan with allocation fault injection. A fragmented PSRAM heap is not
+  reproducible on a host, so its observable allocation failure is injected
+  instead.
 - v0.4.0 Stage 1 memory and storage baseline (`docs/MEMORY-BENCHMARKS.md`).
   `examples/mem_bench/` measures internal SRAM, PSRAM, stack and DMA headroom
   across load, MoE bind, three model-switch round trips and teardown, plus SD

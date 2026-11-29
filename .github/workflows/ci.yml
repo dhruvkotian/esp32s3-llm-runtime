@@ -53,6 +53,10 @@ jobs:
         working-directory: host
         run: make check-moe-cache
 
+      - name: Streamed cache failures and lifecycle
+        working-directory: host
+        run: make check-moe-faults
+
       - name: Benchmark summariser
         working-directory: host
         run: make check-tools

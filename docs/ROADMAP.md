@@ -211,9 +211,9 @@ multiple independent sessions.
 
 #### Stage 4: expert staging and cache management
 
-Status: 4A, 4B, 4C and 4D complete. `docs/EXPERT-CACHE.md` audits the v0.3.0
-mechanism and records the 4B implementation. A STREAMED source reads the
-header and router at bind and fetches whole expert blocks from the file or
+Status: 4A, 4B, 4C, 4D and 4E complete. `docs/EXPERT-CACHE.md` audits the
+v0.3.0 mechanism and records the 4B implementation. A STREAMED source reads
+the header and router at bind and fetches whole expert blocks from the file or
 partition into a bounded PSRAM hot set, with per-block CRC-32 from sidecar
 version 3, arena sidecar identity, and DISABLED, LRU, ORDER_AWARE and
 STATIC policies. The expert cap rises from 4 to 8 in a separate commit; the
@@ -222,8 +222,10 @@ default, so the published throughput and frozen artifacts are unchanged. 4C
 adds the streamed mapping and hot-set terms to the planner and reports the KV,
 sidecar, arena, staging and slot breakdown. 4D compares the policies on the
 board: four slots hold the whole 4-expert set and reach 121.81 tok/s against
-122.18 resident, while two slots thrash at 2.65 to 2.76 tok/s. 4E covers
-failure and lifecycle cases.
+122.18 resident, while two slots thrash at 2.65 to 2.76 tok/s. 4E closes the
+failure and lifecycle matrix on the host: every storage fault refuses or
+recovers, a failed fetch does not advance KV or emit a token, and the golden
+sequences are unchanged.
 
 The sub-stages:
 
@@ -233,7 +235,7 @@ The sub-stages:
 | 4B | streamed source and configurable PSRAM hot set, LRU and order-aware first |
 | 4C | planner terms for KV, cache, staging and other runtime memory |
 | 4D | board comparison of resident, disabled, LRU, order-aware and static (prefetch deferred) |
-| 4E | full, short-of-memory, corrupt, missing, switch and rebind cases |
+| 4E | full, short-of-memory, corrupt, missing, switch and rebind cases (host matrix complete) |
 
 Make the expert cache configurable and compare policies against traces:
 
