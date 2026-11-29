@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-11-29
 
 ### Added
 
@@ -527,6 +527,7 @@ load before assuming it.
 - No model cache or multi-model switching yet.
 - Affinity is measured on an idle loop, not under an application load.
 
+[0.5.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.2.0

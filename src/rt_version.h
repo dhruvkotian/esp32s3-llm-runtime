@@ -12,9 +12,9 @@
 #pragma once
 
 #define RT_VERSION_MAJOR 0
-#define RT_VERSION_MINOR 4
+#define RT_VERSION_MINOR 5
 #define RT_VERSION_PATCH 0
-#define RT_VERSION_STRING "0.4.0"
+#define RT_VERSION_STRING "0.5.0"
 
 // 0 when the running runtime satisfies a `runtime_min` of maj.min.patch.
 static inline int rt_version_check(int maj, int min, int patch)

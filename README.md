@@ -6,21 +6,16 @@ A model-driven int8 transformer runtime for the ESP32-S3, packaged as an
 Arduino library. It loads `.m8` models and `MOE1` sidecars from SD, generates
 greedy tokens, and reports memory and timing.
 
-Status: **v0.4.0: memory engineering.** The runtime now answers what a model
-needs before it allocates, gives KV and expert memory a defined owner and
-lifetime, and chooses a storage backend from measurements. A streamed expert
-source keeps a bounded PSRAM hot set, a `PSRAM=disabled` build can run a small
-model entirely from internal SRAM, and the storage comparison keeps SD as the
-default while documenting the card-less alternatives. The v0.1.0 reference ids
-and the published throughput are unchanged. See [`CHANGELOG.md`](CHANGELOG.md),
-[`docs/RELEASE_NOTES_v0.4.0.md`](docs/RELEASE_NOTES_v0.4.0.md) and
-[`docs/MEMORY-PLANNER.md`](docs/MEMORY-PLANNER.md).
+Status: **v0.5.0: developer experience and deployment.** A developer who has
+not seen the research repositories can install the library, inspect or convert
+a compatible model on a PC, deploy it to SD or a flash partition, load it from a
+sketch, generate text and turn a raw capture into a validated JSON report. The
+public API is frozen for the 0.x line. The engine, the v0.1.0 reference ids and
+the published throughput are unchanged. See [`CHANGELOG.md`](CHANGELOG.md),
+[`docs/RELEASE_NOTES_v0.5.0.md`](docs/RELEASE_NOTES_v0.5.0.md) and
+[`docs/API.md`](docs/API.md).
 
-v0.5.0 development is in progress on the `v0.5` branch. Stage 1, the public API
-review and freeze, is documented in [`docs/API.md`](docs/API.md). Stages 2 to 6
-add the model tool, the PC-side inspector, machine-readable benchmarks, the
-CI and packaging work, and the developer guides. Start at
-[`docs/INSTALL.md`](docs/INSTALL.md) and
+Start at [`docs/INSTALL.md`](docs/INSTALL.md) and
 [`docs/TUTORIAL.md`](docs/TUTORIAL.md).
 
 Every measured configuration is recorded in
