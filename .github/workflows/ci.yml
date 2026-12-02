@@ -146,7 +146,7 @@ jobs:
       - uses: arduino/arduino-lint-action@v1
         with:
           version: 1.3.0
-          library-manager: submit
+          library-manager: update
           compliance: specification
           path: ${{ github.workspace }}
 

@@ -44,7 +44,7 @@ URL, so a later release needs no second submission.
 | `library.json` for PlatformIO | present, version checked against `library.properties` |
 | Header whose name matches the library name | `src/ESP32-S3_LLM_Runtime.h`, which includes `LlmRuntime.h` |
 | Examples that compile | 14 examples, compiled in CI |
-| `arduino-lint --library-manager submit --compliance specification` | 0 errors, 1 warning |
+| `arduino-lint --library-manager update --compliance specification` | 0 errors, 1 warning |
 | Reproducible archive and checksums | `tools/release_archive.py` |
 
 The remaining warning is that `library.properties` name `ESP32-S3 LLM Runtime`
@@ -52,10 +52,15 @@ contains spaces (LP015). Spaces are supported and the registry accepted the
 name; the linter recommends against them. The name is kept because it is the
 product name, and changing it would need a rename request and a new release.
 
+Because the name is already in the index, lint runs in `update` mode. `submit`
+mode returns LP017, "Library name ... is in use by a library in the Library
+Manager index", even when the tree is valid.
+
 For a later release, the maintainer:
 
 1. Cuts the tag and publishes the archive and checksums.
-2. Confirms `arduino-lint` still reports 0 errors on the tagged tree.
+2. Confirms `arduino-lint --library-manager update --compliance specification`
+   still reports 0 errors on the tagged tree.
 3. Waits for the hourly indexer to list the new version. No registry pull
    request is needed while the repository URL is unchanged.
 
