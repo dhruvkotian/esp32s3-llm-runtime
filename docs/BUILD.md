@@ -1,0 +1,62 @@
+# Build and host port
+
+Compile and upload commands, the x86-64 host port, and the dot-product backend selection. Board settings and the pinned toolchain are in [INSTALL.md](INSTALL.md).
+
+## Build
+
+```bash
+FQBN="esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240,UploadSpeed=921600"
+
+arduino-cli compile --fqbn "$FQBN" \
+  --library . examples/companion_probe --output-dir build
+
+arduino-cli upload -p /dev/ttyACM0 --fqbn "$FQBN" \
+  --input-dir build examples/companion_probe
+```
+
+Capture:
+
+```bash
+python3 ../esp32s3-inference/tools/capture_until.py \
+  /dev/ttyACM0 180 logs/runtime_probe.log RUNTIME_DONE
+```
+
+### Host build
+
+`host/` compiles the same `src/core` files for x86-64 with
+`rt_platform_posix.c`. It is the portability proof: no ESP-IDF header is
+reachable from the core, and the same two arms pass.
+
+```bash
+cd host
+make run     # regenerate models, build, run the two arms
+```
+
+See `host/README.md` for the model hashes, the result and why the loader's
+bit-exact logit CRC is skipped on the host.
+
+## Dot-product backend
+
+The int8 MAC loop is chosen by target architecture, and every build states its
+choice at compile time and at runtime:
+
+```
+DOT_S8_BACKEND=XTENSA_PIE_ASM     # ESP32-S3, dot_s8.S plus the inlined copy
+DOT_S8_BACKEND=HOST_PORTABLE      # x86-64 host, host/dot_s8_host.c
+DOT_S8_BACKEND=SCALAR_FALLBACK    # portable C on a target, opt-in only
+```
+
+A target build that is not Xtensa **fails to compile** unless
+`RT_ALLOW_SCALAR_DOT` is defined. `host/dot_s8_host.c` refuses to compile for
+Xtensa. This exists because the inline guard was once `#if defined(__riscv)`:
+the S3 is Xtensa, the scalar loop compiled, and top-2 throughput fell from 117
+to 64 tok/s with identical ids and no diagnostic.
+
+`make check-backend` asserts all six cases: host, missing backend, opt-in
+scalar, host kernels on a target, the linked runtime string, and the real
+Xtensa toolchain (skipped if it is not installed). `make check-affinity`
+asserts that `auto`, `0`, `1` and `same` produce identical ids.
+
+Measured numbers and their exact configurations live in
+[`docs/COMPATIBILITY.md`](COMPATIBILITY.md). Do not quote a tok/s figure
+without its row.

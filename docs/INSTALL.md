@@ -45,17 +45,24 @@ arduino-cli core install esp32:esp32@3.3.12
 
 ## Install the library
 
-The library was accepted into the Arduino Library Manager registry; it appears
-in the index after the next indexer run. In **Tools > Manage Libraries**, search
-for **ESP32-S3 LLM Runtime** and install it. If it is not listed yet, or you are
-pinned to an older version, use one of these routes.
+The library is published in the Arduino Library Manager registry as
+**ESP32-S3 LLM Runtime**. In **Tools > Manage Libraries**, search for that name
+and install version 0.6.2. From the command line:
+
+```sh
+arduino-cli lib install "ESP32-S3 LLM Runtime@0.6.2"
+```
+
+The installed folder is `~/Arduino/libraries/ESP32-S3_LLM_Runtime`. If you are
+pinned to a different version, or want to work from a checkout, use one of the
+routes below.
 
 From a release archive:
 
 ```sh
 mkdir -p ~/Arduino/libraries
-tar xzf esp32s3-llm-runtime-0.6.1.tar.gz -C /tmp
-cp -r /tmp/esp32s3-llm-runtime-0.6.1 ~/Arduino/libraries/
+tar xzf esp32s3-llm-runtime-0.6.2.tar.gz -C /tmp
+cp -r /tmp/esp32s3-llm-runtime-0.6.2 ~/Arduino/libraries/
 ```
 
 From a checkout:
@@ -108,12 +115,23 @@ Put the container at one of those paths, or pass an explicit path to
 The default SDMMC pins are CMD 38, CLK 39 and D0 40 at 40 MHz in 1-bit mode.
 Override them in `LlmRuntime::Config` if your board wires the card elsewhere.
 
-Copy a model to the card with a card reader, or with the serial installer:
+Copy a model to the card with a card reader, or with the serial installer.
+`loadModel()` with no argument only searches the three paths above, so put the
+committed smoke model at `default.m8` unless you pass an explicit path.
+
+The serial route needs the receiver firmware on the board. Build and flash
+`examples/sd_install` first, then send the file:
 
 ```sh
+arduino-cli compile --fqbn "$FQBN" --library . examples/sd_install
+arduino-cli upload -p /dev/ttyACM0 --fqbn "$FQBN" examples/sd_install
+
 tools/sd_install.py --port /dev/ttyACM0 \
-    models/synthetic48-q8.m8 /sdcard/models/synthetic48-q8.m8
+    models/synthetic48-q8.m8 /sdcard/models/default.m8
 ```
+
+After the transfer, flash your own sketch again; `sd_install` only receives
+files.
 
 ## Verify the install
 
@@ -125,7 +143,15 @@ MINIMAL generated=32 ttft_us=... gen_us=... tok_s=...
 MINIMAL_DONE
 ```
 
-`arduino-cli` equivalent:
+With the Library Manager install, compile the sketch folder on its own:
+
+```sh
+arduino-cli compile \
+  --fqbn "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240" \
+  examples/minimal_generate
+```
+
+From a checkout, add `--library .` so the local source is used:
 
 ```sh
 arduino-cli compile \

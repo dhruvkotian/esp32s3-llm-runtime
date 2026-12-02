@@ -1,6 +1,6 @@
 # Serving layer
 
-Status: **v0.6.1.** This document describes the backend contract, the
+Status: **v0.6.2.** The serving backend is unchanged since v0.6.1. This document describes the backend contract, the
 single-worker queue and the ownership rules. It is the reference for an
 application that submits work instead of calling `generate()` directly. Board
 results are in `docs/SERVING-HARDWARE-VALIDATION.md`.

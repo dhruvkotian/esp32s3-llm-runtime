@@ -182,7 +182,7 @@ Keep the raw serial capture. Convert it to a validated JSON report:
 tools/model_tool.py benchmark \
     --capture logs/hw/my_run.log \
     --model /path/to/the/same/model.m8 \
-    --firmware 0.6.1 \
+    --firmware 0.6.2 \
     --json my_run.json
 ```
 

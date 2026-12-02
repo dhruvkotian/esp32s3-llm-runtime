@@ -4,6 +4,46 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-12-03
+
+Documentation and installation release. No inference, container, manifest or
+public API change from 0.6.1.
+
+### Added
+
+- Consumer install verification for 0.6.1 from the public Arduino Library
+  Manager index, in an isolated `arduino-cli` environment. Both the installed
+  library root and a copied consumer sketch compiled, flashed and generated 32
+  tokens. Raw captures are
+  `logs/hw/minimal_generate_2026-12-02_cold.log` and
+  `logs/hw/minimal_generate_2026-12-02_reboot.log`, with the details in
+  `docs/REGRESSIONS.md`.
+- `docs/ARCHITECTURE.md`, `docs/BUILD.md` and `examples/README.md` as the
+  documentation index, with the hardware regression record moved to
+  `docs/REGRESSIONS.md`.
+- A real reference board photograph at `docs/assets/reference-board.jpg`.
+
+### Changed
+
+- `README.md` is now a product page: what the library does, board and hardware
+  requirements, installation, a minimal working example, actual serial output,
+  model conversion, benchmark results, limitations and documentation.
+- Installation and example builds document the Library Manager consumer path.
+  `--library .` is now described only as the checkout path.
+- The committed `synthetic48-q8` smoke model is installed as
+  `/sdcard/models/default.m8`, which is a path the default `loadModel()` search
+  actually checks.
+
+### Fixed
+
+- The README build command passed `--library .`, which cannot work for a
+  Library Manager consumer. Consumers now omit the flag and copy the sketch out
+  of the installed library.
+- The getting-started model copy used `/sdcard/models/synthetic48-q8.m8`, which
+  `loadModel()` never searches. The destination is now the default path.
+- The serial model installer instructions omitted that `examples/sd_install`
+  must be flashed before `tools/sd_install.py` can transfer a file.
+
 ## [0.6.1] - 2026-11-29
 
 ### Fixed

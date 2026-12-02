@@ -12,8 +12,8 @@ regenerate bit for bit from `v0.4.0`. The working tree is never archived, so an
 uncommitted edit cannot leak into a release.
 
 ```sh
-tools/release_archive.py --ref v0.6.1 --out dist
-tools/release_archive.py --ref v0.6.1 --out dist --check
+tools/release_archive.py --ref v0.6.2 --out dist
+tools/release_archive.py --ref v0.6.2 --out dist --check
 ```
 
 The tool writes:
@@ -65,7 +65,7 @@ The indexer log for this library is at
 ## PlatformIO
 
 Status: **decided: supported as a source dependency, not submitted to the
-PlatformIO Registry for v0.6.1.**
+PlatformIO Registry for v0.6.2.**
 
 `library.json` is present so a PlatformIO project can depend on the library
 directly:
@@ -76,7 +76,7 @@ platform = espressif32
 board = esp32-s3-devkitc-1
 framework = arduino
 board_build.arduino.memory_type = qio_opi
-lib_deps = https://github.com/dhruvkotian/esp32s3-llm-runtime.git#v0.6.1
+lib_deps = https://github.com/dhruvkotian/esp32s3-llm-runtime.git#v0.6.2
 ```
 
 The reasons not to submit to the PlatformIO Registry yet:
@@ -91,7 +91,7 @@ The reasons not to submit to the PlatformIO Registry yet:
 - A source dependency from the tag is reproducible and needs no registry
   account.
 
-The decision is revisited after v0.6.1 has been used from the source route. If
+The decision is revisited after v0.6.2 has been used from the source route. If
 the registry is added, it is a new, documented step, not an assumption.
 
 ## Version numbers
