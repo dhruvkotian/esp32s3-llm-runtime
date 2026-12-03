@@ -23,6 +23,7 @@
 #include "rt_serve.h"
 
 #include "core/bench_cfg.h"
+#include "core/tokenizer.h"
 
 // The public status enum mirrors rt_plan_status_t. Keep the cast in
 // buildPlan() honest.
@@ -70,6 +71,10 @@ struct LlmRuntimeImpl {
   // Sidecar size on storage for the bound sidecar, so setMoeCache() can
   // re-plan even when the manifest did not declare the sidecar.
   uint32_t activeMoeBytes = 0;
+  // Reused encoding workspace. A generation must not allocate per call; the
+  // buffer is grown only when a later model has a larger context.
+  int *encIds = nullptr;
+  int encCap = 0;
 };
 
 static const char *kModelCandidates[] = {
@@ -103,7 +108,10 @@ static const char *rtErrorString(int rc) {
   }
 }
 
-static void setError(LlmRuntimeImpl *impl, int rc, const char *stage) {
+// The runtime, model and MoE error spaces overlap below -100, so the domain
+// is chosen by the caller, not by inspecting the code or the stage string.
+static void setErrorDomain(LlmRuntimeImpl *impl, int rc, const char *stage,
+                           bool moeDomain) {
   if (!impl) {
     return;
   }
@@ -115,7 +123,7 @@ static void setError(LlmRuntimeImpl *impl, int rc, const char *stage) {
   const char *msg;
   if (rc <= -100) {
     msg = rtErrorString(rc);
-  } else if (stage && strcmp(stage, "moe") == 0) {
+  } else if (moeDomain) {
     msg = moe_strerror(rc);
   } else {
     msg = model_strerror(rc);
@@ -125,6 +133,16 @@ static void setError(LlmRuntimeImpl *impl, int rc, const char *stage) {
   if (impl->cfg.verbose) {
     Serial.printf("[LlmRuntime] %s\n", impl->errBuf);
   }
+}
+
+static void setError(LlmRuntimeImpl *impl, int rc, const char *stage) {
+  setErrorDomain(impl, rc, stage, false);
+}
+
+// Binding returns the engine's own MoE codes, which do not share the model
+// code space. Only those paths select the MoE table.
+static void setMoeError(LlmRuntimeImpl *impl, int rc, const char *stage) {
+  setErrorDomain(impl, rc, stage, true);
 }
 
 static void clearError(LlmRuntimeImpl *impl) {
@@ -264,16 +282,30 @@ static int buildPlan(const LlmRuntimeImpl *impl, const LlmRuntime::ModelInfo &mi
 // is the sidecar size on storage; the planner uses the manifest geometry for
 // the streamed mapping and hot set. A failure leaves the previous plan in
 // place, which is conservative because the previous plan already fit.
-static void replanMoe(LlmRuntimeImpl *impl, uint32_t moeBytes) {
+static void setPlanError(LlmRuntimeImpl *impl,
+                         const LlmRuntime::MemoryRequirements &r);
+
+// Recompute the active plan with a sidecar included. Returns false and leaves
+// the previous plan untouched when the combination does not fit, so callers
+// can refuse the bind instead of publishing a plan that was never checked.
+static bool replanMoe(LlmRuntimeImpl *impl, uint32_t moeBytes) {
   if (!impl || !impl->haveActivePlan || moeBytes == 0) {
-    return;
+    return true;
   }
   rt_plan_t withMoe;
   LlmRuntime::MemoryRequirements r;
+  memset(&r, 0, sizeof(r));
   if (buildPlan(impl, impl->activeInfo, impl->cfg, moeBytes, false, &withMoe,
-                &r) == 0) {
-    impl->activePlan = withMoe;
+                &r) != 0) {
+    setError(impl, RT_ERR_ARG, "moe plan: invalid geometry");
+    return false;
   }
+  if (!r.ok()) {
+    setPlanError(impl, r);
+    return false;
+  }
+  impl->activePlan = withMoe;
+  return true;
 }
 
 static void setPlanError(LlmRuntimeImpl *impl,
@@ -351,23 +383,30 @@ static bool mountSd(LlmRuntimeImpl *impl) {
   return true;
 }
 
+// Copy a path into the fixed-size field. Truncating would silently open a
+// different file, so an overlong path is refused instead.
+static const char *setModelPath(LlmRuntimeImpl *impl, const char *path) {
+  size_t n = strlen(path);
+  if (n >= sizeof(impl->modelPath)) {
+    setError(impl, RT_ERR_ARG, "model path too long");
+    return nullptr;
+  }
+  memcpy(impl->modelPath, path, n + 1);
+  return impl->modelPath;
+}
+
 static const char *resolveModel(LlmRuntimeImpl *impl, const char *path) {
   if (path && *path) {
-    snprintf(impl->modelPath, sizeof(impl->modelPath), "%s", path);
-    return impl->modelPath;
+    return setModelPath(impl, path);
   }
   if (impl->cfg.modelPath && *impl->cfg.modelPath) {
-    snprintf(impl->modelPath, sizeof(impl->modelPath), "%s",
-             impl->cfg.modelPath);
-    return impl->modelPath;
+    return setModelPath(impl, impl->cfg.modelPath);
   }
   for (size_t i = 0; i < sizeof(kModelCandidates) / sizeof(kModelCandidates[0]);
        i++) {
     struct stat st;
     if (stat(kModelCandidates[i], &st) == 0 && st.st_size > 0) {
-      snprintf(impl->modelPath, sizeof(impl->modelPath), "%s",
-               kModelCandidates[i]);
-      return impl->modelPath;
+      return setModelPath(impl, kModelCandidates[i]);
     }
   }
   return nullptr;
@@ -492,9 +531,14 @@ bool LlmRuntime::loadModel(const char *path) {
     setError(impl_, RT_ERR_NOT_READY, "loadModel");
     return false;
   }
+  clearError(impl_);
   const char *p = resolveModel(impl_, path);
   if (!p) {
-    setError(impl_, RT_ERR_ARG, "loadModel: no model path");
+    // resolveModel() sets a specific error for an overlong path. Only report
+    // the generic "no path" when it found nothing at all.
+    if (impl_->lastError == RT_OK) {
+      setError(impl_, RT_ERR_ARG, "loadModel: no model path");
+    }
     return false;
   }
 
@@ -693,6 +737,36 @@ bool LlmRuntime::bindMoe(const char *path) {
     return false;
   }
 
+  struct stat sb;
+  uint32_t moeBytes = 0;
+  if (stat(p, &sb) == 0 && (uint64_t)sb.st_size > 0) {
+    if ((uint64_t)sb.st_size > UINT32_MAX) {
+      setError(impl_, RT_ERR_ARG, "bindMoe: sidecar too large");
+      return false;
+    }
+    moeBytes = (uint32_t)sb.st_size;
+  }
+  if (moeBytes == 0) {
+    setError(impl_, RT_ERR_ARG, "bindMoe: sidecar not readable");
+    return false;
+  }
+  // Validate the complete resident set before the live sidecar is touched, so
+  // an impossible bind cannot leave the runtime in a half-changed state.
+  rt_plan_t withMoe;
+  if (impl_->haveActivePlan) {
+    LlmRuntime::MemoryRequirements r;
+    memset(&r, 0, sizeof(r));
+    if (buildPlan(impl_, impl_->activeInfo, impl_->cfg, moeBytes, false,
+                  &withMoe, &r) != 0) {
+      setError(impl_, RT_ERR_ARG, "bindMoe: invalid sidecar geometry");
+      return false;
+    }
+    if (!r.ok()) {
+      setPlanError(impl_, r);
+      return false;
+    }
+  }
+
   rt_moe_config_t mc;
   mc.source = impl_->cfg.moeSource;
   mc.policy = impl_->cfg.moePolicy;
@@ -706,7 +780,7 @@ bool LlmRuntime::bindMoe(const char *path) {
     if (!impl_->core.moe_bound) {
       impl_->activeMoeBytes = 0;
     }
-    setError(impl_, rc, "moe");
+    setMoeError(impl_, rc, "moe");
     return false;
   }
 
@@ -715,24 +789,44 @@ bool LlmRuntime::bindMoe(const char *path) {
     rc = rt_core_set_access(&impl_->core, impl_->cfg.accessMode);
   }
   if (rc != RT_OK) {
-    // The sidecar is bound but the requested policy is invalid. Report it and
-    // keep the engine's current policy rather than silently ignoring it.
-    setError(impl_, rc, "moe");
-    impl_->state = MOE;
+    // The sidecar is bound but the requested policy is invalid. Make the call
+    // all-or-nothing rather than publish a model whose configured policy was
+    // silently replaced.
+    setMoeError(impl_, rc, "moe");
+    rt_core_unbind_moe(&impl_->core);
+    impl_->activeMoeBytes = 0;
+    impl_->state = MODEL;
     return false;
   }
   rt_core_reset_cache(&impl_->core);
 
-  // The sidecar is now part of the resident set. Recompute the active plan
-  // without treating the model itself as a switch, so a later candidate sees
-  // the sidecar's bytes in the peak.
-  struct stat sb;
-  uint32_t moeBytes = 0;
-  if (stat(p, &sb) == 0 && sb.st_size > 0) {
-    moeBytes = (uint32_t)sb.st_size;
-  }
+  // The sidecar is now part of the resident set. Publish the plan that was
+  // checked before the bind; if the live plan disagrees, roll the sidecar back
+  // rather than report success against a plan that was never validated.
   impl_->activeMoeBytes = moeBytes;
-  replanMoe(impl_, moeBytes);
+  if (impl_->haveActivePlan) {
+    rt_plan_t plan;
+    LlmRuntime::MemoryRequirements r;
+    memset(&r, 0, sizeof(r));
+    if (buildPlan(impl_, impl_->activeInfo, impl_->cfg, moeBytes, false,
+                  &plan, &r) != 0 || !r.ok()) {
+      rt_core_unbind_moe(&impl_->core);
+      impl_->activeMoeBytes = 0;
+      impl_->state = MODEL;
+      if (r.error != RT_OK) {
+        setPlanError(impl_, r);
+      } else {
+        setError(impl_, RT_ERR_ARG, "bindMoe: invalid sidecar geometry");
+      }
+      return false;
+    }
+    impl_->activePlan = plan;
+  } else if (!replanMoe(impl_, moeBytes)) {
+    rt_core_unbind_moe(&impl_->core);
+    impl_->activeMoeBytes = 0;
+    impl_->state = MODEL;
+    return false;
+  }
 
   impl_->state = MOE;
   clearError(impl_);
@@ -771,7 +865,7 @@ bool LlmRuntime::bindMoePartition(const char *label, bool mapped) {
     if (!impl_->core.moe_bound) {
       impl_->activeMoeBytes = 0;
     }
-    setError(impl_, rc, "moe");
+    setMoeError(impl_, rc, "moe");
     return false;
   }
 
@@ -781,16 +875,26 @@ bool LlmRuntime::bindMoePartition(const char *label, bool mapped) {
   }
   if (rc != RT_OK) {
     // The sidecar is bound but the requested access mode is not usable for
-    // this mapping. Report it and keep the engine's current mode.
-    setError(impl_, rc, "moe");
-    impl_->state = MOE;
+    // this mapping. Drop it so a false return leaves the dense model, not a
+    // half-configured sidecar.
+    setMoeError(impl_, rc, "moe");
+    rt_core_unbind_moe(&impl_->core);
+    impl_->activeMoeBytes = 0;
+    impl_->state = MODEL;
     return false;
   }
   rt_core_reset_cache(&impl_->core);
 
   uint32_t moeBytes = (uint32_t)moe_sidecar_bytes(&impl_->core.llm);
   impl_->activeMoeBytes = moeBytes;
-  replanMoe(impl_, moeBytes);
+  if (!replanMoe(impl_, moeBytes)) {
+    // The changed resident set is not viable. Drop the new sidecar and keep
+    // the dense model, which the previous plan described.
+    rt_core_unbind_moe(&impl_->core);
+    impl_->activeMoeBytes = 0;
+    impl_->state = MODEL;
+    return false;
+  }
 
   impl_->state = MOE;
   clearError(impl_);
@@ -843,10 +947,23 @@ bool LlmRuntime::setMoeCache(int policy, uint32_t capacityBytes,
     setError(impl_, rc, "setMoeCache");
     return false;
   }
+  const int oldPolicy = impl_->cfg.moePolicy;
+  const uint32_t oldBytes = impl_->cfg.moeCacheBytes;
+  const uint32_t oldMask = impl_->cfg.moeStaticMask;
   impl_->cfg.moePolicy = policy;
   impl_->cfg.moeCacheBytes = capacityBytes;
   impl_->cfg.moeStaticMask = staticMask;
-  replanMoe(impl_, impl_->activeMoeBytes);
+  if (!replanMoe(impl_, impl_->activeMoeBytes)) {
+    // Restore the previous cache policy so the engine matches the plan that is
+    // still published. A failed restore is reported by the caller's error.
+    if (rt_core_set_moe_cache(&impl_->core, oldPolicy, oldBytes, oldMask) ==
+        RT_OK) {
+      impl_->cfg.moePolicy = oldPolicy;
+      impl_->cfg.moeCacheBytes = oldBytes;
+      impl_->cfg.moeStaticMask = oldMask;
+    }
+    return false;
+  }
   clearError(impl_);
   return true;
 }
@@ -976,20 +1093,35 @@ int LlmRuntime::generate(const char *prompt, const GenerateOptions &opt,
   }
 
   const int cap = impl_->core.llm.ctx;
-  int *ids = (int *)malloc(sizeof(int) * (size_t)cap);
-  if (!ids) {
-    setError(impl_, RT_ERR_ARG, "generate: no memory for prompt ids");
-    return RT_ERR_ARG;
+  if (cap <= 0) {
+    setError(impl_, RT_ERR_NOT_READY, "generate: no context");
+    return RT_ERR_NOT_READY;
   }
-  int n = rt_core_encode(&impl_->core, prompt, 1, ids, cap);
+  if (impl_->encCap < cap) {
+    int *grown = (int *)realloc(impl_->encIds, sizeof(int) * (size_t)cap);
+    if (!grown) {
+      setError(impl_, RT_ERR_NO_MEMORY, "generate: no memory for prompt ids");
+      return RT_ERR_NO_MEMORY;
+    }
+    impl_->encIds = grown;
+    impl_->encCap = cap;
+  }
+  int *ids = impl_->encIds;
+  int n = rt_core_encode_ex(&impl_->core, prompt, 1, ids, cap,
+                            opt.cancelFlag);
+  if (n == TOK_ERR_CANCELLED) {
+    setError(impl_, RT_ERR_CANCELLED, "generate: cancelled in tokenizer");
+    return RT_ERR_CANCELLED;
+  }
+  if (n == TOK_ERR_CAPACITY) {
+    setError(impl_, RT_ERR_CTX, "generate: prompt fills the context");
+    return RT_ERR_CTX;
+  }
   if (n <= 0) {
-    free(ids);
     setError(impl_, RT_ERR_ARG, "generate: tokenizer produced no tokens");
     return RT_ERR_ARG;
   }
-  int r = generateTokens(ids, n, opt, cb, user);
-  free(ids);
-  return r;
+  return generateTokens(ids, n, opt, cb, user);
 }
 
 int LlmRuntime::generateTokens(const int *ids, int count,
@@ -1045,6 +1177,10 @@ int LlmRuntime::generateTokens(const int *ids, int count,
     }
     int frc = rt_core_forward(&impl_->core, ids[i], i, lg);
     if (frc != 0) {
+      // A failed prefill leaves a partially written position. Nothing about
+      // this cache can be reused, so invalidate the whole sequence before
+      // reporting the failure.
+      rt_core_reset_cache(&impl_->core);
       setError(impl_, RT_ERR_NOT_READY, "generateTokens: prompt forward");
       return RT_ERR_NOT_READY;
     }
@@ -1078,10 +1214,24 @@ int LlmRuntime::generateTokens(const int *ids, int count,
     if (cb && !cb(user, tok, piece)) {
       break;
     }
-    if (pos < ctx) {
-      rt_core_forward(&impl_->core, tok, pos, lg);
-      pos++;
+    // Do not advance the cache for the final token. The extra forward used to
+    // run even when generation stopped here, costing a full pass and leaving
+    // the cache one position ahead of the emitted sequence.
+    if (produced >= maxTok) {
+      break;
     }
+    if (pos >= ctx) {
+      break;
+    }
+    int frc = rt_core_forward(&impl_->core, tok, pos, lg);
+    if (frc != 0) {
+      // Stale logits must never be sampled. Invalidate the sequence and stop
+      // with an explicit error.
+      rt_core_reset_cache(&impl_->core);
+      setError(impl_, RT_ERR_NOT_READY, "generateTokens: decode forward");
+      return RT_ERR_NOT_READY;
+    }
+    pos++;
     prev = tok;
   }
 
@@ -1198,6 +1348,9 @@ void LlmRuntime::end() {
   }
   impl_->state = UNINIT;
   impl_->stats = Stats();
+  free(impl_->encIds);
+  impl_->encIds = nullptr;
+  impl_->encCap = 0;
   impl_->modelPath[0] = '\0';
   impl_->haveActivePlan = false;
   impl_->activeMoeBytes = 0;

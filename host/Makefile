@@ -167,9 +167,10 @@ $(BUILD)/host_probe: $(HOST) $(CORE) $(wildcard ../src/core/*.h) \
 # make_test_model.py, so they need neither the research weights nor a board.
 MANIFEST_CORE := $(CORE) dot_s8_host.c rt_platform_posix.c
 
-$(BUILD)/tok_encode: tok_encode.c ../src/core/tokenizer.c
+$(BUILD)/tok_encode: tok_encode.c ../src/core/tokenizer.c rt_platform_posix.c
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tok_encode.c ../src/core/tokenizer.c $(LDLIBS)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tok_encode.c ../src/core/tokenizer.c \
+	  rt_platform_posix.c $(LDLIBS)
 
 $(BUILD)/manifest_probe: manifest_probe.c $(MANIFEST_CORE) \
                          $(wildcard ../src/*.h) $(wildcard ../src/core/*.h)

@@ -446,6 +446,39 @@ void rt_task_wait(void) {
   pthread_cleanup_pop(1);
 }
 
+int rt_task_wait_ms(uint32_t timeout_ms) {
+  notify_t *n = current_notify();
+  if (!n) {
+    return -1;
+  }
+  if (timeout_ms == UINT32_MAX) {
+    rt_task_wait();
+    return 0;
+  }
+  struct timespec deadline;
+  clock_gettime(CLOCK_REALTIME, &deadline);
+  deadline.tv_sec += (time_t)(timeout_ms / 1000u);
+  deadline.tv_nsec += (long)(timeout_ms % 1000u) * 1000000L;
+  if (deadline.tv_nsec >= 1000000000L) {
+    deadline.tv_sec++;
+    deadline.tv_nsec -= 1000000000L;
+  }
+  int signalled = 0;
+  pthread_mutex_lock(&n->mu);
+  pthread_cleanup_push(unlock_cleanup, &n->mu);
+  while (n->count == 0) {
+    if (pthread_cond_timedwait(&n->cv, &n->mu, &deadline) != 0) {
+      break;
+    }
+  }
+  if (n->count > 0) {
+    n->count--;
+    signalled = 1;
+  }
+  pthread_cleanup_pop(1);
+  return signalled ? 0 : -1;
+}
+
 void rt_task_stop(void *handle) {
   if (!handle) {
     return;

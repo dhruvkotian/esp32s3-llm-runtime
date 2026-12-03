@@ -82,13 +82,15 @@ worker computes the remaining budget before it starts the job:
 | State | What happens |
 |---|---|
 | Queued | The slot is marked. When it reaches the head the worker skips it and calls `onDone(kCancelled, 0)`. |
-| Running | A shared flag is set. The runtime polls it before each prompt forward and each generated token. |
+| Running | A shared flag is set. The runtime polls it inside tokenization, before each prompt forward and before each generated token. |
 
 After a cancel or timeout the runtime clears the KV cache and the retained
 prefix, keeps the model loaded and records the partial statistics. The next
 request starts a clean sequence. The worst-case delay after `cancel()` is one
 forward pass, because prefill is not interruptible inside a single forward.
-That is the granularity the serving layer exposes.
+Tokenization checks the flag between characters and during each merge round,
+so a long prompt does not hold the cancel until encoding finishes. A single
+forward pass remains the granularity the serving layer exposes.
 
 A sink that returns false from `onToken()` is a cancel for its own request and
 is mapped to `kCancelled`. The runtime's direct API keeps its v0.5.0 behaviour

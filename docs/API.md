@@ -236,16 +236,19 @@ UNINIT --begin()--> READY --loadModel()--> MODEL --bindMoe()--> MOE
    it frees the running model. A failure leaves the previous model usable.
 4. The only load failure that loses the running model is `RT_ERR_ROLLBACK`. The
    context is then empty and the caller must reload.
-5. A `bindMoe()` failure leaves the model usable. A sidecar that cannot be
-   bound leaves the model dense. A rejected `topK` or access mode leaves the
-   current router policy in place.
+5. A `bindMoe()` failure leaves the dense model usable. Binding is
+   all-or-nothing: if the sidecar cannot be staged, the requested `topK` or
+   access mode is rejected, or the combined resident set fails the memory plan,
+   the new sidecar is dropped rather than left half configured. A previously
+   bound sidecar is not restored; the model is dense after a failed rebind.
 6. `inspectModel()`, `findModel()` and `requiredMemory()` do not change the
    loaded model or the lifecycle state.
 7. A failed `generate()` or `generateTokens()` leaves the model loaded. After
    `RT_ERR_CANCELLED` or `RT_ERR_TIMEOUT` the runtime has already cleared the
-   KV cache and the retained prefix. For any other negative return the context
-   is not guaranteed to be reusable, so call `resetContext()` before the next
-   sequence.
+   KV cache and the retained prefix. A failed prefill or decode forward also
+   clears them, because a partially written position is never published. For
+   an argument error before the first forward, the context is unchanged. When
+   in doubt, call `resetContext()` before the next sequence.
 8. `resetContext()` clears the KV cache, the expert hot set and the retained
    prefix. It does not unload the model.
 9. `end()` is idempotent. It frees the model and unmounts the card only if this
@@ -306,11 +309,13 @@ generation and the token that triggered the stop is counted.
 | `const volatile bool *cancelFlag` | Non-null and true stops the call with `RT_ERR_CANCELLED` |
 | `uint32_t timeoutMs` | Whole-call budget, prefill included; 0 means none |
 
-Both are polled at two points only: before each prompt forward and before each
-generated token. The worst-case latency after the flag is set or the budget
-expires is therefore one forward pass, not one token. A long prompt is not
-interruptible inside a single forward. That is the prefill granularity the
-serving layer documents to its callers.
+Both are polled at three points: inside tokenization (between characters and
+during each merge round), before each prompt forward, and before each generated
+token. The worst-case latency after the flag is set or the budget expires is
+therefore one forward pass, not one token, and a long prompt no longer delays
+cancellation until encoding finishes. A single forward is still not
+interruptible. That is the prefill granularity the serving layer documents to
+its callers.
 
 When either stops a call, the runtime clears the KV cache and the retained
 prefix, leaves the model loaded, records the partial statistics, and returns

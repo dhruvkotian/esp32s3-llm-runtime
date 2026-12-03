@@ -278,6 +278,21 @@ int rt_core_bind_moe(rt_core_t *c, const char *moe_path)
     return rt_core_bind_moe_ex(c, moe_path, NULL);
 }
 
+int rt_core_unbind_moe(rt_core_t *c)
+{
+    if (!c || !c->model_loaded) {
+        return RT_ERR_NO_MODEL;
+    }
+    if (c->moe_bound) {
+        moe_unbind(&c->llm);
+        c->moe_bound = false;
+    }
+    c->prefix_len = 0;
+    c->moe_partition[0] = '\0';
+    c->moe_partition_mapped = false;
+    return RT_OK;
+}
+
 // Drop the live sidecar before staging a new one, so the new mapping and arena
 // are planned against the memory the old sidecar is about to release.
 static void unbind_before_bind(rt_core_t *c)
@@ -589,10 +604,16 @@ void rt_core_end_prompt(rt_core_t *c, const int *ids, int count)
 
 int rt_core_encode(rt_core_t *c, const char *text, int bos, int *ids, int cap)
 {
+    return rt_core_encode_ex(c, text, bos, ids, cap, NULL);
+}
+
+int rt_core_encode_ex(rt_core_t *c, const char *text, int bos, int *ids,
+                      int cap, const volatile bool *cancel)
+{
     if (!c || !c->model_loaded) {
         return RT_ERR_NO_MODEL;
     }
-    return tok_encode(&c->tok, text, bos, ids, cap);
+    return tok_encode_ex(&c->tok, text, bos, ids, cap, cancel);
 }
 
 int rt_core_decode(rt_core_t *c, int prev, int token, char *buf, int cap)

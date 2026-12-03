@@ -213,6 +213,12 @@ void rt_task_notify(void *handle) {
 
 void rt_task_wait(void) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); }
 
+int rt_task_wait_ms(uint32_t timeout_ms) {
+  TickType_t ticks = timeout_ms == UINT32_MAX ? portMAX_DELAY
+                                              : pdMS_TO_TICKS(timeout_ms);
+  return ulTaskNotifyTake(pdTRUE, ticks) > 0 ? 0 : -1;
+}
+
 void rt_task_stop(void *handle) {
   if (handle) {
     vTaskDelete((TaskHandle_t)handle);

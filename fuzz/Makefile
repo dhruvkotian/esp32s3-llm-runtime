@@ -39,7 +39,7 @@ fuzz_manifest: fuzz_manifest.c $(CORE) $(PLAT)
 fuzz_m8: fuzz_m8.c $(CORE) $(PLAT)
 	$(CLANG) $(SAN) $(CPPFLAGS) -o $@ $^ $(LDLIBS)
 
-fuzz_tokenizer: fuzz_tokenizer.c ../src/core/tokenizer.c
+fuzz_tokenizer: fuzz_tokenizer.c ../src/core/tokenizer.c ../host/rt_platform_posix.c
 	$(CLANG) $(SAN) $(CPPFLAGS) -o $@ $^ $(LDLIBS)
 
 run: all $(CORPUS)

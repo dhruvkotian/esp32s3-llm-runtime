@@ -59,6 +59,12 @@ typedef struct llm_t {
     int attn_pos;
     bool attn_q8;
     bool dc_ready;
+    // Worker protocol. The worker owns halves of attention output only while
+    // dc_state is DC_REQ; the caller never recomputes those rows until it has
+    // seen DC_DONE or cancelled and joined the task.
+    volatile int dc_state;
+    volatile bool dc_quit;
+    bool dc_disabled;        // a worker timeout retired the split for this model
     // DMA V prefetch (DMA_PREFETCH in bench_cfg.h).
     void *dma;               // async memcpy handle
     int8_t *vbuf0;

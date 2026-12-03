@@ -12,6 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "platform/rt_platform.h"
+
 void tok_free(tokenizer_t *t)
 {
     if (!t) {
@@ -20,6 +22,7 @@ void tok_free(tokenizer_t *t)
     free(t->vocab);
     free(t->scores);
     free(t->pool);
+    rt_free(t->sorted);
     memset(t, 0, sizeof(*t));
 }
 
@@ -73,44 +76,128 @@ int tok_parse(tokenizer_t *t, const uint8_t *blob, size_t size, int vocab_size)
         poff += (size_t)len + 1;
         off += (size_t)len;
     }
+
+    // Build the lookup index once. A stable bottom-up merge sort keeps equal
+    // strings in ascending id order, matching the old linear first-match scan.
+    // The index lives in PSRAM: on a large vocabulary it is 4 bytes per entry
+    // and must not compete with the model's internal-SRAM working set.
+    uint32_t psram = RT_MEM_SPIRAM | RT_MEM_8BIT;
+    t->sorted = rt_alloc((size_t)vocab_size * sizeof(int), psram);
+    int *tmp = rt_alloc((size_t)vocab_size * sizeof(int), psram);
+    if (!t->sorted || !tmp) {
+        rt_free(tmp);
+        tok_free(t);
+        return -2;
+    }
+    for (int i = 0; i < vocab_size; i++) {
+        t->sorted[i] = i;
+    }
+    for (size_t width = 1; width < (size_t)vocab_size; width *= 2) {
+        for (size_t lo = 0; lo < (size_t)vocab_size; lo += 2 * width) {
+            size_t mid = lo + width < (size_t)vocab_size
+                             ? lo + width : (size_t)vocab_size;
+            size_t hi = lo + 2 * width < (size_t)vocab_size
+                            ? lo + 2 * width : (size_t)vocab_size;
+            size_t i = lo, j = mid, k = lo;
+            while (i < mid && j < hi) {
+                if (strcmp(t->vocab[t->sorted[i]],
+                           t->vocab[t->sorted[j]]) <= 0) {
+                    tmp[k++] = t->sorted[i++];
+                } else {
+                    tmp[k++] = t->sorted[j++];
+                }
+            }
+            while (i < mid) {
+                tmp[k++] = t->sorted[i++];
+            }
+            while (j < hi) {
+                tmp[k++] = t->sorted[j++];
+            }
+        }
+        memcpy(t->sorted, tmp, (size_t)vocab_size * sizeof(int));
+    }
+    rt_free(tmp);
     return 0;
 }
 
 static int str_lookup(const tokenizer_t *t, const char *s)
 {
-    for (int i = 0; i < t->vocab_size; i++) {
-        if (strcmp(t->vocab[i], s) == 0) {
-            return i;
+    int lo = 0, hi = t->vocab_size;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        int c = strcmp(t->vocab[t->sorted[mid]], s);
+        if (c < 0) {
+            lo = mid + 1;
+        } else if (c > 0) {
+            hi = mid;
+        } else {
+            // Duplicate strings are possible. Walk back to the lowest id so a
+            // repeated lookup resolves the same way every time.
+            while (mid > 0 &&
+                   strcmp(t->vocab[t->sorted[mid - 1]], s) == 0) {
+                mid--;
+            }
+            return t->sorted[mid];
         }
     }
     return -1;
 }
 
-int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out, int cap)
+int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out,
+               int cap)
 {
-    if (!t || !text || !out || t->vocab_size < 3 + 256 ||
-        t->max_token_length <= 0 || t->max_token_length > 1024) {
+    return tok_encode_ex(t, text, bos, out, cap, NULL);
+}
+
+int tok_encode_ex(const tokenizer_t *t, const char *text, int bos, int *out,
+                  int cap, const volatile bool *cancel)
+{
+    if (!t || !text || !out || !t->sorted || cap < 0 ||
+        t->vocab_size < 3 + 256 || t->max_token_length <= 0 ||
+        t->max_token_length > 1024) {
         return -1;
     }
+    int rc = 0;
     int n = 0;
-    if (bos && n < cap) {
-        out[n++] = 1;
+    char *buf = NULL;
+    char *cand = NULL;
+#define EMIT(v)                                                              \
+    do {                                                                     \
+        if (n >= cap) {                                                      \
+            rc = TOK_ERR_CAPACITY;                                           \
+            goto done;                                                       \
+        }                                                                    \
+        out[n++] = (v);                                                      \
+    } while (0)
+
+    if (cancel && *cancel) {
+        return TOK_ERR_CANCELLED;
     }
-    if (text[0] != '\0' && n < cap) {
+    if (bos) {
+        EMIT(1);
+    }
+    if (text[0] != '\0') {
         int dummy = str_lookup(t, " ");
         if (dummy >= 0) {
-            out[n++] = dummy;
+            EMIT(dummy);
         }
     }
 
     size_t buf_cap = (size_t)t->max_token_length * 2 + 4;
-    char *buf = malloc(buf_cap);
-    if (!buf) {
+    buf = malloc(buf_cap);
+    cand = malloc(buf_cap);
+    if (!buf || !cand) {
+        free(buf);
+        free(cand);
         return -1;
     }
     size_t buf_len = 0;
 
     for (const char *c = text; *c != '\0'; c++) {
+        if (cancel && *cancel) {
+            rc = TOK_ERR_CANCELLED;
+            goto done;
+        }
         if (((unsigned char)*c & 0xC0) != 0x80) {
             buf_len = 0;
         }
@@ -126,30 +213,27 @@ int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out, int ca
 
         int id = str_lookup(t, buf);
         if (id >= 0) {
-            if (n < cap) {
-                out[n++] = id;
-            }
+            EMIT(id);
         } else {
             for (size_t i = 0; i < buf_len; i++) {
-                if (n < cap) {
-                    out[n++] = (unsigned char)buf[i] + 3;
-                }
+                EMIT((unsigned char)buf[i] + 3);
             }
         }
         buf_len = 0;
     }
-    free(buf);
 
-    // Merge the best consecutive pair each round, highest score first.
-    char *cand = malloc(buf_cap);
-    if (!cand) {
-        return n;
-    }
+    // Merge the best consecutive pair each round, highest score first. The
+    // search is bounded per round, so a cancellation request is noticed
+    // without waiting for the whole prompt to settle.
     while (1) {
         float best_score = -1e10f;
         int best_id = -1;
         int best_idx = -1;
         for (int i = 0; i < n - 1; i++) {
+            if ((i & 31) == 0 && cancel && *cancel) {
+                rc = TOK_ERR_CANCELLED;
+                goto done;
+            }
             snprintf(cand, buf_cap, "%s%s", t->vocab[out[i]], t->vocab[out[i + 1]]);
             int id = str_lookup(t, cand);
             if (id >= 0 && t->scores[id] > best_score) {
@@ -167,8 +251,13 @@ int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out, int ca
         }
         n--;
     }
+    rc = n;
+
+done:
+    free(buf);
     free(cand);
-    return n;
+#undef EMIT
+    return rc;
 }
 
 int tok_decode(const tokenizer_t *t, int prev, int token, char *buf, int cap)

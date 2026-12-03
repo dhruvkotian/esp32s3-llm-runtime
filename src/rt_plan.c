@@ -434,6 +434,10 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
         false, true);
     add(&p, "tokenizer pool", RESIDENT, RT_TIER_INTERNAL,
         (uint64_t)model->tok_bytes + V + 1, 0, false, true);
+    // The sorted lookup index lives in PSRAM so a large vocabulary does not
+    // take internal SRAM away from the weights and attention scratch.
+    add(&p, "tokenizer sorted", RESIDENT, RT_TIER_PSRAM, (uint64_t)V * 4, 0,
+        false, true);
 
     // The blob is retained as the rollback source, but it is not part of the
     // working set: a switch keeps the old blob and stages a second one.

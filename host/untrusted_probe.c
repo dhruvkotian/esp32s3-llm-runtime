@@ -59,6 +59,57 @@ static void wr32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)(v >> 24);
 }
 
+// Build a small valid tokenizer image: three specials, the 256 byte fallbacks
+// and deterministic multi-byte entries for the rest of the vocabulary.
+static uint8_t *build_tokenizer(int vocab, size_t *out_n)
+{
+    size_t cap = 4 + (size_t)vocab * 24;
+    uint8_t *b = malloc(cap);
+    if (!b) {
+        return NULL;
+    }
+    int maxlen = 8;
+    memcpy(b, &maxlen, 4);
+    size_t off = 4;
+    const char *special[3] = { "<unk>", "<s>", "</s>" };
+    for (int i = 0; i < vocab; i++) {
+        char tmp[16];
+        const char *s;
+        float score;
+        if (i < 3) {
+            s = special[i];
+            score = 10.0f - (float)i;
+        } else if (i < 259) {
+            tmp[0] = (char)(unsigned char)(i - 3);
+            tmp[1] = '\0';
+            s = tmp;
+            score = 100.0f;
+        } else {
+            unsigned x = (unsigned)i * 2654435761u;
+            snprintf(tmp, sizeof(tmp), "%c%c%c%c",
+                     'a' + (x & 15), 'a' + ((x >> 4) & 15),
+                     'a' + ((x >> 8) & 15), 'a' + ((x >> 12) & 15));
+            s = tmp;
+            score = -(float)i * 0.001f;
+        }
+        int len = (int)strlen(s);
+        if (off + 8 + (size_t)len > cap) {
+            free(b);
+            return NULL;
+        }
+        uint32_t bits;
+        memcpy(&bits, &score, 4);
+        wr32(b + off, bits);
+        off += 4;
+        wr32(b + off, (uint32_t)len);
+        off += 4;
+        memcpy(b + off, s, (size_t)len);
+        off += (size_t)len;
+    }
+    *out_n = off;
+    return b;
+}
+
 // Recompute the header CRC and payload SHA so the parser reaches the field
 // validation instead of stopping at the checksum.
 static void repair(uint8_t *b, size_t n)
@@ -250,6 +301,29 @@ static void tokenizer_checks(void)
     fake.max_token_length = 0;
     check("tok_encode rejects max_token_length 0",
           tok_encode(&fake, "abc", 1, out, 8) == -1);
+
+    // A valid image exercises the sorted lookup, cancellation and the
+    // explicit capacity result. The sorted index is built by tok_parse().
+    size_t img_n = 0;
+    uint8_t *img = build_tokenizer(512, &img_n);
+    tokenizer_t real;
+    memset(&real, 0, sizeof(real));
+    check("built tokenizer parses", img &&
+          tok_parse(&real, img, img_n, 512) == 0);
+    if (img && real.vocab) {
+        int big[64];
+        check("encode succeeds",
+              tok_encode(&real, "hello world", 1, big, 64) > 0);
+        const volatile bool cancel = true;
+        check("cancellation stops the tokenizer",
+              tok_encode_ex(&real, "hello world", 1, big, 64, &cancel) ==
+                  TOK_ERR_CANCELLED);
+        check("capacity is reported, not truncated",
+              tok_encode_ex(&real, "hello world", 1, out, 1, NULL) ==
+                  TOK_ERR_CAPACITY);
+        tok_free(&real);
+    }
+    free(img);
 }
 
 static void manifest_checks(void)

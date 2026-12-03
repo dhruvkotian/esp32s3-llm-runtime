@@ -24,6 +24,12 @@
 
 static const char *TAG = "llm";
 
+#if DUAL_CORE
+// Defined with the attention worker. The model teardown paths use it to stop
+// the task only after the worker acknowledges that it is idle.
+static void dc_release_worker(llm_t *m);
+#endif
+
 static void *al(size_t n, bool internal, bool align16)
 {
     uint32_t caps = (internal ? RT_MEM_INTERNAL : RT_MEM_SPIRAM) | RT_MEM_8BIT;
@@ -180,13 +186,10 @@ int llm_set_worker_core(llm_t *m, int core)
     }
 #if DUAL_CORE
     // Safe between forward passes: stop the worker and let the next pass
-    // recreate it on the new core. The worker only ever blocks in
-    // rt_task_wait(), so nothing is in flight here.
-    if (m->dc_ready) {
-        rt_task_stop(m->attn_task);
-        m->attn_task = NULL;
-        m->dc_ready = false;
-    }
+    // recreate it on the new core. A policy change is also the point at which
+    // a previously timed-out worker may be retried.
+    dc_release_worker(m);
+    m->dc_disabled = false;
 #endif
     m->worker_core = core;
     return 0;
@@ -440,12 +443,9 @@ static int llm_alloc_state(llm_t *m)
 void llm_free_state(llm_t *m)
 {
 #if DUAL_CORE
-    // The worker blocks on a notification between layers, so deleting it here
-    // is safe as long as no forward pass is in flight.
-    if (m->attn_task) {
-        rt_task_stop(m->attn_task);
-        m->attn_task = NULL;
-    }
+    // No forward pass is in flight here. The helper asks the worker to leave
+    // its loop and waits for the acknowledgement before deleting the task.
+    dc_release_worker(m);
 #endif
 #if DMA_PREFETCH
     if (m->dma) {
@@ -1129,17 +1129,84 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
 }
 
 #if DUAL_CORE
+// Worker protocol states. The caller only recomputes the worker's output rows
+// after it has seen DC_DONE, or after it has cancelled and joined the task.
+enum { DC_IDLE = 0, DC_REQ, DC_DONE, DC_GONE };
+
+// A half layer is small even at the largest supported context. Two seconds is
+// far beyond it, so expiry means the worker is not making progress and the
+// split must be retired rather than trusted.
+#define DC_TIMEOUT_MS 2000
+
 // Worker core: wait for a layer, run the upper half of the heads, signal back.
 static void attn_worker(void *arg)
 {
     llm_t *m = (llm_t *)arg;
     const int half = m->n_heads / 2;
     for (;;) {
-        rt_task_wait();
+        // Bound the idle wait so a quit request is noticed even if the
+        // notification is lost. A spurious wake with no request is ignored.
+        if (rt_task_wait_ms(1000) != 0) {
+            if (m->dc_quit) {
+                break;
+            }
+            continue;
+        }
+        if (m->dc_quit) {
+            break;
+        }
+        if (m->dc_state != DC_REQ) {
+            continue;
+        }
         attn_heads(m, m->attn_l, m->attn_pos, m->attn_q8,
                    half, m->n_heads, m->kv.att2, m->kv.a8_2, m->aprof2);
+        m->dc_state = DC_DONE;
         rt_task_notify(m->attn_main);
     }
+    m->dc_state = DC_GONE;
+    rt_task_notify(m->attn_main);
+    // The owner deletes this task after seeing DC_GONE. Returning from a
+    // FreeRTOS task entry point is not allowed, so park here in the meantime.
+    for (;;) {
+        rt_task_wait_ms(UINT32_MAX);
+    }
+}
+
+// Cancel and join the worker, then clear the handle. Callers must not have a
+// forward pass in flight. The quit flag is acknowledged before the task is
+// deleted, so the worker never disappears in the middle of a layer.
+static void dc_release_worker(llm_t *m)
+{
+    if (!m->dc_ready || !m->attn_task) {
+        m->attn_task = NULL;
+        m->dc_ready = false;
+        m->dc_state = DC_IDLE;
+        m->dc_quit = false;
+        return;
+    }
+    m->dc_quit = true;
+    rt_task_notify(m->attn_task);
+    int64_t deadline = rt_now_us() + (int64_t)DC_TIMEOUT_MS * 1000;
+    while (m->dc_state != DC_GONE) {
+        int64_t left = deadline - rt_now_us();
+        if (left <= 0) {
+            break;
+        }
+        uint32_t slice = left > 50000 ? 50u : (uint32_t)(left / 1000);
+        rt_task_wait_ms(slice ? slice : 1u);
+    }
+    if (m->dc_state != DC_GONE) {
+        // The worker did not reach its idle wait. Deleting it now is still a
+        // cancel-and-join: rt_task_stop() cannot return while it runs. The
+        // caller must treat any partially written rows as invalid.
+        RT_LOGW(TAG, "attn worker did not acknowledge quit in %d ms",
+                DC_TIMEOUT_MS);
+    }
+    rt_task_stop(m->attn_task);
+    m->attn_task = NULL;
+    m->dc_ready = false;
+    m->dc_state = DC_IDLE;
+    m->dc_quit = false;
 }
 
 // Match the attention worker to the calling task and core. Called from
@@ -1148,6 +1215,9 @@ static void attn_worker(void *arg)
 // moves the worker.
 static int dc_start(llm_t *m)
 {
+    if (m->dc_disabled) {
+        return -1;
+    }
     const int caller_core = rt_task_core();
     // The loader's sanity forward runs on the task that called loadModel(),
     // which is not necessarily the task that later serves requests. Refresh
@@ -1170,12 +1240,12 @@ static int dc_start(llm_t *m)
         return 0;
     }
     if (m->dc_ready) {
-        // The caller moved to another core. Between passes the worker only
-        // blocks in rt_task_wait(), so replacing it here is safe.
-        rt_task_stop(m->attn_task);
-        m->attn_task = NULL;
-        m->dc_ready = false;
+        // The caller moved to another core. Stop and join the old worker
+        // before starting the replacement on the new core.
+        dc_release_worker(m);
     }
+    m->dc_state = DC_IDLE;
+    m->dc_quit = false;
     if (rt_task_start(attn_worker, m, "attn1", core, 4096, 1,
                       &m->attn_task) != 0) {
         RT_LOGE(TAG, "attn worker create failed");
@@ -1188,6 +1258,49 @@ static int dc_start(llm_t *m)
             m->worker_core == LLM_WORKER_AUTO ? "auto"
             : m->worker_core == LLM_WORKER_SAME ? "same"
                                                 : "pinned");
+    return 0;
+}
+
+// Run one layer's attention: request the upper half from the worker, compute
+// the lower half here, then wait with a bound. Returns 0 when the layer is
+// complete, including the single-core fallback after a timeout. A negative
+// return means no split was possible and the caller should compute all heads.
+static int dc_run(llm_t *m, int l, int pos, bool q8)
+{
+    if (dc_start(m) != 0) {
+        return -1;
+    }
+    m->attn_l = l;
+    m->attn_pos = pos;
+    m->attn_q8 = q8;
+    m->dc_state = DC_REQ;
+    rt_task_notify(m->attn_task);
+    attn_heads(m, l, pos, q8, 0, m->n_heads / 2, m->kv.att, m->kv.a8,
+               m->aprof);
+    // Poll the completion state between notifications. A stale notification
+    // only wakes the loop early; the state is authoritative, so a completion
+    // that lands exactly on the deadline is not mistaken for a timeout.
+    int64_t deadline = rt_now_us() + (int64_t)DC_TIMEOUT_MS * 1000;
+    while (m->dc_state != DC_DONE) {
+        int64_t left = deadline - rt_now_us();
+        if (left <= 0) {
+            break;
+        }
+        uint32_t slice = left > 50000 ? 50u : (uint32_t)(left / 1000);
+        rt_task_wait_ms(slice ? slice : 1u);
+    }
+    if (m->dc_state == DC_DONE) {
+        m->dc_state = DC_IDLE;
+        return 0;
+    }
+    // The worker may still be writing the upper rows. Cancel and join it
+    // before touching those rows, then compute every head here. The split is
+    // retired for the rest of this model so a slow core cannot stall requests.
+    RT_LOGW(TAG, "attn worker timeout at layer %d pos %d; single core", l,
+            pos);
+    dc_release_worker(m);
+    m->dc_disabled = true;
+    attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8, m->aprof);
     return 0;
 }
 #endif
@@ -1376,17 +1489,11 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
 #endif
 
 #if DUAL_CORE
-        // Upper half of the heads on the worker core, lower half here. One
-        // notification pair per layer; the worker reads the K/V written above.
-        if (dc_start(m) == 0) {
-            m->attn_l = l;
-            m->attn_pos = pos;
-            m->attn_q8 = q8;
-            rt_task_notify(m->attn_task);
-            attn_heads(m, l, pos, q8, 0, m->n_heads / 2, m->kv.att, m->kv.a8, m->aprof);
-            rt_task_wait();
-        } else {
-            attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8, m->aprof);
+        // Upper half of the heads on the worker core, lower half here. The
+        // helper owns the request/acknowledge protocol and the timeout fallback.
+        if (dc_run(m, l, pos, q8) != 0) {
+            attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8,
+                       m->aprof);
         }
 #else
         attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8, m->aprof);

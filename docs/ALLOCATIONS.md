@@ -120,6 +120,7 @@ The fallback is why the published `stories260k` split is 227,840 B internal and
 | 33 | tokenizer `vocab` | `V * sizeof(char *)` | internal | default | load | model |
 | 34 | tokenizer `scores` | `V * 4` | internal | default | load | model |
 | 35 | tokenizer `pool` | `tok_bytes + V + 1` | internal | default | load | model |
+| 36 | tokenizer `sorted` | `V * 4` | PSRAM | default | load | model |
 
 The blob is the rollback source and is not freed on a switch. `rms_store` is
 deliberately PSRAM: moving it internal was measured to push the int8 matrices
@@ -129,21 +130,26 @@ The tokenizer arrays use plain `malloc`/`calloc`, so on the device they come
 from the default internal heap. `sizeof(char *)` is 4 on the target and 8 on a
 64-bit host; a host plan therefore overstates this row by `V * 4` bytes.
 
+Row 36 is the binary-search index. It is allocated through the platform
+boundary from PSRAM, so a large vocabulary does not compete with the model's
+internal working set. It is built once by `tok_parse()` and freed with the
+tokenizer.
+
 ## MOE1 sidecar (`src/core/moe.c`, `moe_bind`)
 
 | # | Item | Requested | Tier | Align | Phase | Lifetime |
 |---|---|---:|---|---|---|---|
-| 36 | sidecar blob | `moe_bytes` | PSRAM | 16 | bind | sidecar |
-| 37 | `moe_ctx_t` | `sizeof(moe_ctx_t)` | internal | default | bind | sidecar |
-| 38 | `buf0` | `D * 4` | internal | 16 | bind | sidecar |
-| 39 | `buf1` | `D * 4` | internal | 16 | bind | sidecar |
-| 40 | trace | `4096 * sizeof(moe_trace_rec_t)` | PSRAM | default | bind | sidecar |
-| 41 | `dense_blob` | `2*L*H*S(D) + L*D*S(H) + 2*L*H*4 + L*D*4` | PSRAM | 16 | bind | sidecar |
+| 37 | sidecar blob | `moe_bytes` | PSRAM | 16 | bind | sidecar |
+| 38 | `moe_ctx_t` | `sizeof(moe_ctx_t)` | internal | default | bind | sidecar |
+| 39 | `buf0` | `D * 4` | internal | 16 | bind | sidecar |
+| 40 | `buf1` | `D * 4` | internal | 16 | bind | sidecar |
+| 41 | trace | `4096 * sizeof(moe_trace_rec_t)` | PSRAM | default | bind | sidecar |
+| 42 | `dense_blob` | `2*L*H*S(D) + L*D*S(H) + 2*L*H*4 + L*D*4` | PSRAM | 16 | bind | sidecar |
 
 The trace is optional: a failed allocation disables tracing, not the MoE path.
 The planner still counts it because the published benchmark build uses it.
 
-With `MOE_MAX_EXPERTS` at 8, `sizeof(moe_trace_rec_t)` is 116 bytes, so row 40
+With `MOE_MAX_EXPERTS` at 8, `sizeof(moe_trace_rec_t)` is 116 bytes, so row 41
 is 475,136 bytes; at the old cap of 4 it was 80 bytes and 327,680 bytes. Row 37
 grows by 544 bytes at the same time because the per-expert counters and the
 resolved router widen. The 4-expert sidecar still has the same payload, so the
@@ -153,7 +159,7 @@ cap is a limit rather than a new default.
 expert into the backbone arena and a layer disabled after a transfer needs its
 rows back. The arena itself is the existing int8 slab, not a second allocation.
 
-In STREAMED mode (sidecar version 3) row 36 is replaced by two allocations:
+In STREAMED mode (sidecar version 3) row 37 is replaced by two allocations:
 the header and router (`4096 + router_bytes`, PSRAM, 16-byte aligned) and a
 hot-set arena of `slots * expert_bytes`, PSRAM and 16-byte aligned. `DISABLED`
 uses one slot, the other policies default to two, and `slots` is clamped to
@@ -168,12 +174,12 @@ term, which is the conservative form.
 
 | # | Item | Requested | Tier | Phase | Lifetime |
 |---|---|---:|---|---|---|
-| 42 | probe header | `4096` | PSRAM | inspect | one probe |
-| 43 | manifest text | `min(file_bytes + 1, 8193)` | PSRAM | inspect | one parse |
-| 44 | hash buffer | `file_bytes` | PSRAM | full hash | one hash |
-| 45 | tokenizer scratch `buf` | `max_token_length * 2 + 4` | internal | decode | one encode |
-| 46 | tokenizer scratch `cand` | `max_token_length * 2 + 4` | internal | decode | one encode |
-| 47 | prompt ids | `C * 4` | internal | decode | one generate |
+| 43 | probe header | `4096` | PSRAM | inspect | one probe |
+| 44 | manifest text | `min(file_bytes + 1, 8193)` | PSRAM | inspect | one parse |
+| 45 | hash buffer | `file_bytes` | PSRAM | full hash | one hash |
+| 46 | tokenizer scratch `buf` | `max_token_length * 2 + 4` | internal | decode | one encode |
+| 47 | tokenizer scratch `cand` | `max_token_length * 2 + 4` | internal | decode | one encode |
+| 48 | prompt ids | `C * 4` | internal | decode | reused until `end()` |
 
 Inspection is deliberately bounded: it reads the 4 KiB header, the embedded
 tokenizer and the manifest, and it never allocates the inference working set.

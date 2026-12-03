@@ -114,12 +114,18 @@ void rt_host_partition_clear(void);
 // Attention-worker primitives. rt_task_wait() waits on the calling task's own
 // notification; rt_task_notify() targets another task. rt_task_core() reports
 // the calling task's core so the engine can put the worker on the other one.
+//
+// rt_task_wait_ms() is the bounded form used for worker lifecycle management:
+// it returns 0 when a notification was consumed and -1 on timeout. A timeout
+// of UINT32_MAX waits forever. The engine never relies on a worker finishing:
+// it either sees the completion state or cancels and joins the task.
 int rt_task_start(void (*fn)(void *), void *arg, const char *name, int core,
                   uint32_t stack, int prio, void **handle);
 void *rt_task_current(void);
 int rt_task_core(void);
 void rt_task_notify(void *handle);
 void rt_task_wait(void);
+int rt_task_wait_ms(uint32_t timeout_ms);
 void rt_task_stop(void *handle);
 
 #ifdef __cplusplus

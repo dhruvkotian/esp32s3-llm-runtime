@@ -106,6 +106,10 @@ int rt_core_load_id_ctx(rt_core_t *c, const char *dir, const char *id, int ctx);
 // the stage, so this function never frees it twice.
 int rt_core_bind_moe(rt_core_t *c, const char *moe_path);
 
+// Drop a bound sidecar and leave the dense model loaded. The retained prefix is
+// invalidated because it was computed with the sidecar active.
+int rt_core_unbind_moe(rt_core_t *c);
+
 // As rt_core_bind_moe(), with an explicit source and hot-set policy. A null
 // config is the default: resident, disabled. Streamed reads require sidecar
 // version 3. A resident source with a policy other than disabled is refused
@@ -172,6 +176,12 @@ void rt_core_end_prompt(rt_core_t *c, const int *ids, int count);
 
 // Tokenizer wrappers.
 int rt_core_encode(rt_core_t *c, const char *text, int bos, int *ids, int cap);
+
+// As rt_core_encode(), with a cancellation flag. Returns TOK_ERR_CANCELLED
+// (-2) when *cancel becomes non-zero and TOK_ERR_CAPACITY (-3) when the
+// encoded prompt does not fit in `cap`. Both are defined in core/tokenizer.h.
+int rt_core_encode_ex(rt_core_t *c, const char *text, int bos, int *ids,
+                      int cap, const volatile bool *cancel);
 int rt_core_decode(rt_core_t *c, int prev, int token, char *buf, int cap);
 
 // One forward pass. logits may be NULL, in which case c->llm.logits is used.
