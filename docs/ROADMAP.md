@@ -472,9 +472,9 @@ consider the PlatformIO Registry.
 - [x] Every example in the guides is compile-tested.
 - [x] The compatibility table is generated from the same data as
       `docs/COMPATIBILITY.md`.
-- [ ] The library is submitted to Arduino Library Manager. Prepared and linted;
-      the pull request against `arduino/library-registry` needs the
-      maintainer's account.
+- [x] The library is submitted to Arduino Library Manager. Published through
+      0.6.2 at the time of writing; later tags propagate from the tag push.
+      The pull request against `arduino/library-registry` is merged.
 - [x] PlatformIO distribution is decided, not assumed.
 
 **Dependencies.** v0.4.0 memory API.
@@ -535,6 +535,186 @@ init/shutdown cycles. Results are in
 **Out of scope.** Throughput claims, energy per token, and MoE expert-cache
 retention, which needs a MoE model and current-sense instrumentation.
 
+### v0.6.2: Verified consumer installation
+
+**Objective.** Make the documented installation path work for a developer who
+installed the library from the Arduino Library Manager, not from a checkout.
+
+**Result.** The README build command passed `--library .`, which only resolves
+inside a checkout. The consumer command now copies the example out of the
+installed library and builds without `--library`, and the model path matches
+what the sketch actually opens. The engine, container, manifest and public API
+are unchanged from v0.6.1. The version string moves so the corrected
+installation path ships as a distinct release.
+
+**Acceptance criteria.**
+
+- [x] The consumer build and upload commands work from an installed library.
+- [x] The documented model path matches the example's default search path.
+- [x] Fresh captures from the consumer installation are committed.
+- [x] `check-version`, `arduino-lint` and the reproducible archive pass.
+- [x] No inference, container or API change is claimed.
+
+**Out of scope.** Engine fixes, new features and performance claims. This
+release is an installation correction only.
+
+### v0.6.3: Attention geometry and native integration
+
+**Objective.** Widen the validated attention geometry, make the INT8 K/V
+cache match the geometries the attention path can run, close the lifetime
+defects found after v0.6.1, and prove the same Layer 1 engine builds and runs
+under native ESP-IDF.
+
+**Contract.** A supported configuration is one that has an evidence record in
+this repository. Kernel geometry support is not the same thing as a general
+model-support claim, and the release notes distinguish newly supported
+configurations from fixes.
+
+**Result.** The INT8 K/V cache covers head sizes 8, 16 and 32, including the
+narrow 8-wide single-KV case. Nine deterministic fixtures cover head sizes 8,
+16 and 32 crossed with 8, 2 and 1 KV heads. The host gate compares every cell
+with an independent fp32 numpy reference at 67 positions, and the board repeats
+the matrix for 297 checks with 0 failures. The dual-core attention worker,
+tokenizer cancellation and transactional MoE binding are fixed. The repository
+root is an ESP-IDF component, and `examples/idf_minimal` generates the same
+32-token continuation as the Arduino example.
+
+**Acceptance criteria.**
+
+- [x] INT8 K/V cache supports head sizes 8, 16 and 32 under the documented
+      layout rules, and refuses unsupported layouts before allocation.
+- [x] The attention matrix passes top-1 and top-3 at every host position and on
+      the board, using the existing quantisation criteria.
+- [x] A negative control shows the query-to-KV mapping test detects a wrong
+      mapping.
+- [x] Worker teardown has a bounded wait, cancel and join, and a retired split
+      is retried only by re-applying the worker policy.
+- [x] Tokenizer cancellation and capacity are reported, not silently truncated.
+- [x] MoE binding is transactional and a failed bind restores the previous
+      sidecar state.
+- [x] The native ESP-IDF build uses no Arduino header and runs on the board.
+- [x] Provenance records match the core changes and replay from the base tree.
+- [x] The release notes separate fixes from newly supported configurations and
+      state the scope limits of the geometry evidence.
+
+**Out of scope.** New inference features, another quantisation format, a
+general model-support claim from the geometry matrix alone, and Layer 2
+serving in the native build.
+
+### P4: Hardware qualification and regression
+
+**Objective.** Turn the performance, reliability and hardware evidence into a
+repeatable qualification process, so a release is compared with its
+predecessors instead of with unrelated experiments.
+
+**Contract.** P4 adds no inference feature. Its deliverables are measurement,
+reliability evidence and qualification automation. Numbers are comparable only
+when the model, configuration, measurement boundary, board and build are
+recorded together.
+
+#### P4.1 Performance regression suite
+
+The repository holds many performance measurements, but they come from
+different models, configurations and measurement boundaries. Establish one
+repeatable suite with a committed configuration manifest.
+
+| Configuration | Purpose |
+|---|---|
+| stories260K dense INT8 | Canonical dense baseline |
+| Trained 3.87M MoE | Real trained expert execution |
+| Head dimensions 8, 16, 32 | Geometry regression |
+| Arduino backend | Existing public runtime |
+| ESP-IDF backend | Native integration |
+
+For each supported configuration record:
+
+- Cold and warm time to first token.
+- Prefill throughput.
+- Decode throughput at several sequence positions.
+- Decode throughput over a sustained generation.
+- Peak PSRAM and peak internal SRAM.
+- Model load time.
+- Context length.
+- Hardware, compiler and firmware versions.
+
+Run repeated measurements and report median, range and variability. Early
+position and sustained decode are separate fields; a short early-position
+measurement is never substituted for a sustained rate.
+
+**Acceptance criteria.**
+
+- [ ] A committed manifest lists the configurations, the model artifacts and
+      the measurement boundaries.
+- [ ] Every release publishes a record for each configuration it claims to
+      support.
+- [ ] Each record reports median, range and variability from repeated runs.
+- [ ] A regression outside the recorded variability is investigated before
+      publication, or the change is explained in the release notes.
+- [ ] Reports identify hardware, compiler, firmware, backend and context.
+
+#### P4.2 Long-running reliability
+
+The runtime has already exposed worker timeout, allocation and transactional
+MoE replacement defects. Qualify it under repeated use rather than stopping
+after a handful of successful requests.
+
+| Test | Workload |
+|---|---|
+| Repeated inference | 1,000 mixed requests |
+| Model lifecycle | 100 load, bind and end cycles |
+| Cancellation | During encoding, prefill and decode |
+| Worker recovery | Repeated forced timeout and re-arm |
+| MoE replacement | Valid and invalid sidecars |
+| Memory pressure | Allocation failures at multiple stages |
+| Storage failures | Corrupt, truncated and unreadable model files |
+| Restart recovery | Reboot after failed operations |
+
+Measure heap and PSRAM throughout the run, not only at the start and end.
+
+**Acceptance criteria.**
+
+- [ ] A passing run shows no deadlock, invalid model state, unbounded memory
+      growth or unexplained inference corruption.
+- [ ] Heap and PSRAM traces are recorded for the whole run.
+- [ ] Cancellation during each stage leaves the context in its documented
+      reusable state.
+- [ ] Failed loads, binds and storage operations leave the previous model
+      usable or the runtime in a defined failed state.
+- [ ] Restart after a failed operation recovers to a working model.
+- [ ] Raw captures and a summary are committed.
+
+#### P4.3 Hardware CI qualification
+
+Host CI is green, but several hardware tests still depend on a self-hosted
+runner. Automate them gradually:
+
+- `check-affinity`
+- `make run`
+- Serving demo acceptance
+- Lifecycle and placement tests
+- Device acceptance tests
+
+These are not ordinary host CI tests. They need real hardware and model
+artifacts, and they must be reported separately. A scheduled hardware
+qualification run before a release is the starting point; not every lengthy
+hardware benchmark belongs on every pull request.
+
+**Acceptance criteria.**
+
+- [ ] The hardware job is separate from host CI and says what it needs.
+- [ ] A scheduled run executes before a release, and its capture is archived.
+- [ ] Each automated test names the board, firmware, model artifact and
+      expected result.
+- [ ] A skipped hardware job is reported as skipped, never as a pass.
+- [ ] Host CI keeps its current gates and does not gain board dependencies.
+
+**Dependencies.** v0.6.3 engine and its committed captures, the reference
+board, a trained 3.87M MoE model, and a self-hosted runner.
+
+**Out of scope.** New inference features, new sampling modes, new model
+architectures, kernel changes made only to improve a benchmark number, and
+running every hardware benchmark on every pull request.
+
 ## CI gates
 
 CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
@@ -560,13 +740,16 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | `check-bench-reports` | every push | wired; schema and evidence checks on the committed reports |
 | `arduino-lint` | every push | wired; Library Manager compliance, 0 errors |
 | Reproducible release archive | every push | wired; builds twice, compares, verifies `SHA256SUMS` |
-| `check-affinity` and `make run` | self-hosted runner | need the stories260K research weights |
-| `serve_demo` acceptance | self-hosted runner | needs the board and a model on SD |
-| Lifecycle, placement and device acceptance | self-hosted runner | need the board |
+| `check-affinity` and `make run` | self-hosted runner | need the stories260K research weights; P4.3 automation target |
+| `serve_demo` acceptance | self-hosted runner | needs the board and a model on SD; P4.3 automation target |
+| Lifecycle, placement and device acceptance | self-hosted runner | need the board; P4.3 automation target |
+| Scheduled hardware qualification | before each release | P4.3; separate from host CI, needs the board and model artifacts |
 
 The committed second model removed the fixture blocker for inspection,
 generation and atomic switching. Gates that need the reference weights or the
-board still print an explicit notice rather than reporting a false pass.
+board still print an explicit notice rather than reporting a false pass. P4.3
+moves them to a scheduled hardware qualification run without folding them into
+host CI.
 
 ## Security, integrity and determinism
 
@@ -608,6 +791,15 @@ v0.6.0 serving and integration
    |
    v
 v0.6.1 serving board acceptance
+   |
+   v
+v0.6.2 verified consumer installation
+   |
+   v
+v0.6.3 attention geometry and native integration
+   |
+   v
+P4 hardware qualification and regression
 ```
 
 CI and provenance verification are continuous from v0.1.x and are not tied to a
@@ -622,6 +814,11 @@ Hard dependencies:
 - v0.5.0 needs the v0.4.0 memory API.
 - v0.6.0 needs the v0.5.0 frozen public API and a streaming backend.
 - v0.6.1 needs the v0.6.0 serving layer and board access.
+- v0.6.2 needs the published library and a working consumer installation.
+- v0.6.3 needs the v0.6.1 serving layer, the v0.5.0 public API, an ESP-IDF
+  toolchain and the reference board.
+- P4 needs the v0.6.3 engine and captures, the reference board, a trained
+  3.87M MoE model, and a self-hosted hardware runner.
 
 ## Explicitly out of scope
 
@@ -632,6 +829,7 @@ Hard dependencies:
 - Distributed inference, and batching multiple requests on one MCU.
 - Training or fine-tuning.
 - Publishing manuscript, paper or submission assets.
+- New inference features during P4; P4 is qualification and regression only.
 - Rewriting the frozen `v1.2.0`, `v1.3.0` or `v1.3.1` tags in
   `esp32s3-inference`.
 
