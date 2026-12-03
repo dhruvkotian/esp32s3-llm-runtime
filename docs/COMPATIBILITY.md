@@ -133,9 +133,18 @@ head, which the narrow eight-byte dot fixes. The ASan/UBSan regression in
 `host/check_untrusted.sh` still generates 32 tokens with `synthetic48-q8`.
 
 `host/check_geometry.sh` runs the nine-cell matrix: head size 8, 16 and 32
-crossed with 8, 2 and 1 KV heads. Each cell compares the int8 cache against
-the fp32 cache on the same weights, checks the hot window bit for bit, and
-checks top-1 agreement across the four-at-a-time tail positions.
+crossed with 8, 2 and 1 KV heads. Each cell builds a nonzero structured
+fixture, checks the loaded geometry and projection shapes, the rotary table,
+the query-to-KV mapping and the last query head's attention, then compares the
+runtime logits with the independent fp32 numpy reference. The same weights are
+also run with the int8 K/V cache and the fp32 K/V cache across the hot window
+and every four-at-a-time tail.
+
+All nine cells pass top-1 and top-3 at all 67 prompt positions. The board run
+repeats the checks with the Xtensa SIMD backend: 297 checks, 0 failures. See
+`docs/GEOMETRY-VALIDATION.md` for the fixtures, results and scope. This
+demonstrates the attention path for these geometries; it does not by itself
+make every model that uses one of these head sizes a supported model.
 
 This is a kernel constraint, not a model-format constraint. v0.3.0 documents
 and enforces the full supported envelope.
@@ -181,6 +190,8 @@ every ESP32-S3 application, and should be re-benchmarked under a real load.
 - Context lengths other than 64, 128, 256 and 512 on stories260K (D10), and
   256 on synthetic48-q8 (D7). The runtime accepts 16..`seq`; the untested part
   is the latency and memory curve outside the measured points.
-- Head sizes other than 8: these run, but on the fp32 KV fallback. There is no
-  INT8 KV throughput row for them.
+- Head sizes other than 8, 16 and 32: these run, but on the fp32 KV fallback.
+  There is no INT8 KV throughput row for those sizes. Head sizes 8, 16 and 32
+  now have complete attention-path evidence, but no throughput row for 16 or
+  32.
 - Boards other than the ESP32-S3.

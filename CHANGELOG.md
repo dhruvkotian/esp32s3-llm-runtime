@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Complete attention-path evidence for head sizes 8, 16 and 32 crossed with
+  8, 2 and 1 KV heads. Nine deterministic fixtures are compared with the
+  independent fp32 numpy reference on the host, then run on the board for 297
+  checks. This covers the attention geometry matrix; it does not make every
+  model that uses one of these head sizes a supported model. See
+  `docs/GEOMETRY-VALIDATION.md`.
+
+### Changed
+
+- `make check-geometry` now builds nonzero structured fixtures, checks the
+  loaded projection shapes, rotary indexing, attention selection and
+  query-to-KV ratio, and compares logits with the independent reference. It
+  still checks int8 K/V against fp32 K/V across the hot window and every
+  four-at-a-time tail.
+
 ## [0.6.2] - 2026-12-03
 
 Documentation and installation release. No inference, container, manifest or

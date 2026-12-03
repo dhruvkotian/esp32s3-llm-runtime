@@ -1,0 +1,327 @@
+GEOMETRY_CELL hs=8 kv=8
+PASS  load the deterministic checkpoint
+PASS  head size matches the matrix cell
+PASS  KV-head count matches the matrix cell
+PASS  query-head count is eight
+PASS  dimension is query heads times head size
+PASS  KV dimension follows the head ratio
+PASS  each KV head serves kv_mul query heads
+PASS  Q projection is [layers*dim, dim]
+PASS  K projection is [layers*kv_dim, dim]
+PASS  V projection is [layers*kv_dim, dim]
+PASS  output projection is [layers*dim, dim]
+PASS  FFN gate is [layers*hidden, dim]
+PASS  FFN down is [layers*dim, hidden]
+PASS  FFN up is [layers*hidden, dim]
+PASS  tied token embedding is [vocab, dim]
+PASS  K/V capacity matches the context
+PASS  cache geometry matches the model
+PASS  int8 K/V is active for this head size
+PASS  packed query stride matches the head size
+PASS  kernel selector reports int8
+PASS  rotary stride is the full dimension over two
+PASS  rotary table matches the adjacent-pair formula
+PASS  sequence covers the int8 window and every tail
+PASS  sequence fits the configured context
+PASS  prompt contains the fixture key token
+PASS  prompt does not contain the fixture target
+PASS  allocate the comparison buffers
+PASS  reference run with the fp32 K/V cache
+PASS  last query head attends to the key position
+PASS  last query head puts most weight on the key
+      attention peak=0 weight=0.999929
+PASS  candidate run with the int8 K/V cache
+PASS  int8 K/V top-1 agrees with the fp32 K/V cache
+PASS  runtime predicts the fixture target at every position
+geometry hs=8 kv=8 checks=33 fails=0
+GEOMETRY_CELL hs=8 kv=2
+PASS  load the deterministic checkpoint
+PASS  head size matches the matrix cell
+PASS  KV-head count matches the matrix cell
+PASS  query-head count is eight
+PASS  dimension is query heads times head size
+PASS  KV dimension follows the head ratio
+PASS  each KV head serves kv_mul query heads
+PASS  Q projection is [layers*dim, dim]
+PASS  K projection is [layers*kv_dim, dim]
+PASS  V projection is [layers*kv_dim, dim]
+PASS  output projection is [layers*dim, dim]
+PASS  FFN gate is [layers*hidden, dim]
+PASS  FFN down is [layers*dim, hidden]
+PASS  FFN up is [layers*hidden, dim]
+PASS  tied token embedding is [vocab, dim]
+PASS  K/V capacity matches the context
+PASS  cache geometry matches the model
+PASS  int8 K/V is active for this head size
+PASS  packed query stride matches the head size
+PASS  kernel selector reports int8
+PASS  rotary stride is the full dimension over two
+PASS  rotary table matches the adjacent-pair formula
+PASS  sequence covers the int8 window and every tail
+PASS  sequence fits the configured context
+PASS  prompt contains the fixture key token
+PASS  prompt does not contain the fixture target
+PASS  allocate the comparison buffers
+PASS  reference run with the fp32 K/V cache
+PASS  last query head attends to the key position
+PASS  last query head puts most weight on the key
+      attention peak=0 weight=1.000000
+PASS  candidate run with the int8 K/V cache
+PASS  int8 K/V top-1 agrees with the fp32 K/V cache
+PASS  runtime predicts the fixture target at every position
+geometry hs=8 kv=2 checks=66 fails=0
+GEOMETRY_CELL hs=8 kv=1
+PASS  load the deterministic checkpoint
+PASS  head size matches the matrix cell
+PASS  KV-head count matches the matrix cell
+PASS  query-head count is eight
+PASS  dimension is query heads times head size
+PASS  KV dimension follows the head ratio
+PASS  each KV head serves kv_mul query heads
+PASS  Q projection is [layers*dim, dim]
+PASS  K projection is [layers*kv_dim, dim]
+PASS  V projection is [layers*kv_dim, dim]
+PASS  output projection is [layers*dim, dim]
+PASS  FFN gate is [layers*hidden, dim]
+PASS  FFN down is [layers*dim, hidden]
+PASS  FFN up is [layers*hidden, dim]
+PASS  tied token embedding is [vocab, dim]
+PASS  K/V capacity matches the context
+PASS  cache geometry matches the model
+PASS  int8 K/V is active for this head size
+PASS  packed query stride matches the head size
+PASS  kernel selector reports int8
+PASS  rotary stride is the full dimension over two
+PASS  rotary table matches the adjacent-pair formula
+PASS  sequence covers the int8 window and every tail
+PASS  sequence fits the configured context
+PASS  prompt contains the fixture key token
+PASS  prompt does not contain the fixture target
+PASS  allocate the comparison buffers
+PASS  reference run with the fp32 K/V cache
+PASS  last query head attends to the key position
+PASS  last query head puts most weight on the key
+      attention peak=0 weight=1.000000
+PASS  candidate run with the int8 K/V cache
+PASS  int8 K/V top-1 agrees with the fp32 K/V cache
+PASS  runtime predicts the fixture target at every position
+geometry hs=8 kv=1 checks=99 fails=0
+GEOMETRY_CELL hs=16 kv=8
+PASS  load the deterministic checkpoint
+PASS  head size matches the matrix cell
+PASS  KV-head count matches the matrix cell
+PASS  query-head count is eight
+PASS  dimension is query heads times head size
+PASS  KV dimension follows the head ratio
+PASS  each KV head serves kv_mul query heads
+PASS  Q projection is [layers*dim, dim]
+PASS  K projection is [layers*kv_dim, dim]
+PASS  V projection is [layers*kv_dim, dim]
+PASS  output projection is [layers*dim, dim]
+PASS  FFN gate is [layers*hidden, dim]
+PASS  FFN down is [layers*dim, hidden]
+PASS  FFN up is [layers*hidden, dim]
+PASS  tied token embedding is [vocab, dim]
+PASS  K/V capacity matches the context
+PASS  cache geometry matches the model
+PASS  int8 K/V is active for this head size
+PASS  packed query stride matches the head size
+PASS  kernel selector reports int8
+PASS  rotary stride is the full dimension over two
+PASS  rotary table matches the adjacent-pair formula
+PASS  sequence covers the int8 window and every tail
+PASS  sequence fits the configured context
+PASS  prompt contains the fixture key token
+PASS  prompt does not contain the fixture target
+PASS  allocate the comparison buffers
+PASS  reference run with the fp32 K/V cache
+PASS  last query head attends to the key position
+PASS  last query head puts most weight on the key
+      attention peak=0 weight=0.995715
+PASS  candidate run with the int8 K/V cache
+PASS  int8 K/V top-1 agrees with the fp32 K/V cache
+PASS  runtime predicts the fixture target at every position
+geometry hs=16 kv=8 checks=132 fails=0
+GEOMETRY_CELL hs=16 kv=2
+PASS  load the deterministic checkpoint
+PASS  head size matches the matrix cell
+PASS  KV-head count matches the matrix cell
+PASS  query-head count is eight
+PASS  dimension is query heads times head size
+PASS  KV dimension follows the head ratio
+PASS  each KV head serves kv_mul query heads
+PASS  Q projection is [layers*dim, dim]
+PASS  K projection is [layers*kv_dim, dim]
+PASS  V projection is [layers*kv_dim, dim]
+PASS  output projection is [layers*dim, dim]
+PASS  FFN gate is [layers*hidden, dim]
+PASS  FFN down is [layers*dim, hidden]
+PASS  FFN up is [layers*hidden, dim]
+PASS  tied token embedding is [vocab, dim]
+PASS  K/V capacity matches the context
+PASS  cache geometry matches the model
+PASS  int8 K/V is active for this head size
+PASS  packed query stride matches the head size
+PASS  kernel selector reports int8
+PASS  rotary stride is the full dimension over two
+PASS  rotary table matches the adjacent-pair formula
+PASS  sequence covers the int8 window and every tail
+PASS  sequence fits the configured context
+PASS  prompt contains the fixture key token
+PASS  prompt does not contain the fixture target
+PASS  allocate the comparison buffers
+PASS  reference run with the fp32 K/V cache
+PASS  last query head attends to the key position
+PASS  last query head puts most weight on the key
+      attention peak=0 weight=0.999984
+PASS  candidate run with the int8 K/V cache
+PASS  int8 K/V top-1 agrees with the fp32 K/V cache
+PASS  runtime predicts the fixture target at every position
+geometry hs=16 kv=2 checks=165 fails=0
+GEOMETRY_CELL hs=16 kv=1
+PASS  load the deterministic checkpoint
+PASS  head size matches the matrix cell
+PASS  KV-head count matches the matrix cell
+PASS  query-head count is eight
+PASS  dimension is query heads times head size
+PASS  KV dimension follows the head ratio
+PASS  each KV head serves kv_mul query heads
+PASS  Q projection is [layers*dim, dim]
+PASS  K projection is [layers*kv_dim, dim]
+PASS  V projection is [layers*kv_dim, dim]
+PASS  output projection is [layers*dim, dim]
+PASS  FFN gate is [layers*hidden, dim]
+PASS  FFN down is [layers*dim, hidden]
+PASS  FFN up is [layers*hidden, dim]
+PASS  tied token embedding is [vocab, dim]
+PASS  K/V capacity matches the context
+PASS  cache geometry matches the model
+PASS  int8 K/V is active for this head size
+PASS  packed query stride matches the head size
+PASS  kernel selector reports int8
+PASS  rotary stride is the full dimension over two
+PASS  rotary table matches the adjacent-pair formula
+PASS  sequence covers the int8 window and every tail
+PASS  sequence fits the configured context
+PASS  prompt contains the fixture key token
+PASS  prompt does not contain the fixture target
+PASS  allocate the comparison buffers
+PASS  reference run with the fp32 K/V cache
+PASS  last query head attends to the key position
+PASS  last query head puts most weight on the key
+      attention peak=0 weight=1.000000
+PASS  candidate run with the int8 K/V cache
+PASS  int8 K/V top-1 agrees with the fp32 K/V cache
+PASS  runtime predicts the fixture target at every position
+geometry hs=16 kv=1 checks=198 fails=0
+GEOMETRY_CELL hs=32 kv=8
+PASS  load the deterministic checkpoint
+PASS  head size matches the matrix cell
+PASS  KV-head count matches the matrix cell
+PASS  query-head count is eight
+PASS  dimension is query heads times head size
+PASS  KV dimension follows the head ratio
+PASS  each KV head serves kv_mul query heads
+PASS  Q projection is [layers*dim, dim]
+PASS  K projection is [layers*kv_dim, dim]
+PASS  V projection is [layers*kv_dim, dim]
+PASS  output projection is [layers*dim, dim]
+PASS  FFN gate is [layers*hidden, dim]
+PASS  FFN down is [layers*dim, hidden]
+PASS  FFN up is [layers*hidden, dim]
+PASS  tied token embedding is [vocab, dim]
+PASS  K/V capacity matches the context
+PASS  cache geometry matches the model
+PASS  int8 K/V is active for this head size
+PASS  packed query stride matches the head size
+PASS  kernel selector reports int8
+PASS  rotary stride is the full dimension over two
+PASS  rotary table matches the adjacent-pair formula
+PASS  sequence covers the int8 window and every tail
+PASS  sequence fits the configured context
+PASS  prompt contains the fixture key token
+PASS  prompt does not contain the fixture target
+PASS  allocate the comparison buffers
+PASS  reference run with the fp32 K/V cache
+PASS  last query head attends to the key position
+PASS  last query head puts most weight on the key
+      attention peak=0 weight=1.000000
+PASS  candidate run with the int8 K/V cache
+PASS  int8 K/V top-1 agrees with the fp32 K/V cache
+PASS  runtime predicts the fixture target at every position
+geometry hs=32 kv=8 checks=231 fails=0
+GEOMETRY_CELL hs=32 kv=2
+PASS  load the deterministic checkpoint
+PASS  head size matches the matrix cell
+PASS  KV-head count matches the matrix cell
+PASS  query-head count is eight
+PASS  dimension is query heads times head size
+PASS  KV dimension follows the head ratio
+PASS  each KV head serves kv_mul query heads
+PASS  Q projection is [layers*dim, dim]
+PASS  K projection is [layers*kv_dim, dim]
+PASS  V projection is [layers*kv_dim, dim]
+PASS  output projection is [layers*dim, dim]
+PASS  FFN gate is [layers*hidden, dim]
+PASS  FFN down is [layers*dim, hidden]
+PASS  FFN up is [layers*hidden, dim]
+PASS  tied token embedding is [vocab, dim]
+PASS  K/V capacity matches the context
+PASS  cache geometry matches the model
+PASS  int8 K/V is active for this head size
+PASS  packed query stride matches the head size
+PASS  kernel selector reports int8
+PASS  rotary stride is the full dimension over two
+PASS  rotary table matches the adjacent-pair formula
+PASS  sequence covers the int8 window and every tail
+PASS  sequence fits the configured context
+PASS  prompt contains the fixture key token
+PASS  prompt does not contain the fixture target
+PASS  allocate the comparison buffers
+PASS  reference run with the fp32 K/V cache
+PASS  last query head attends to the key position
+PASS  last query head puts most weight on the key
+      attention peak=0 weight=1.000000
+PASS  candidate run with the int8 K/V cache
+PASS  int8 K/V top-1 agrees with the fp32 K/V cache
+PASS  runtime predicts the fixture target at every position
+geometry hs=32 kv=2 checks=264 fails=0
+GEOMETRY_CELL hs=32 kv=1
+PASS  load the deterministic checkpoint
+PASS  head size matches the matrix cell
+PASS  KV-head count matches the matrix cell
+PASS  query-head count is eight
+PASS  dimension is query heads times head size
+PASS  KV dimension follows the head ratio
+PASS  each KV head serves kv_mul query heads
+PASS  Q projection is [layers*dim, dim]
+PASS  K projection is [layers*kv_dim, dim]
+PASS  V projection is [layers*kv_dim, dim]
+PASS  output projection is [layers*dim, dim]
+PASS  FFN gate is [layers*hidden, dim]
+PASS  FFN down is [layers*dim, hidden]
+PASS  FFN up is [layers*hidden, dim]
+PASS  tied token embedding is [vocab, dim]
+PASS  K/V capacity matches the context
+PASS  cache geometry matches the model
+PASS  int8 K/V is active for this head size
+PASS  packed query stride matches the head size
+PASS  kernel selector reports int8
+PASS  rotary stride is the full dimension over two
+PASS  rotary table matches the adjacent-pair formula
+PASS  sequence covers the int8 window and every tail
+PASS  sequence fits the configured context
+PASS  prompt contains the fixture key token
+PASS  prompt does not contain the fixture target
+PASS  allocate the comparison buffers
+PASS  reference run with the fp32 K/V cache
+PASS  last query head attends to the key position
+PASS  last query head puts most weight on the key
+      attention peak=0 weight=1.000000
+PASS  candidate run with the int8 K/V cache
+PASS  int8 K/V top-1 agrees with the fp32 K/V cache
+PASS  runtime predicts the fixture target at every position
+geometry hs=32 kv=1 checks=297 fails=0
+GEOMETRY_TOTAL checks=297 fails=0
+GEOMETRY pass=1
+GEOMETRY_DONE

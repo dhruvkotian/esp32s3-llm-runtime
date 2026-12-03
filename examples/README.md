@@ -22,6 +22,7 @@ benchmark harnesses that produced the captures in
 | [`serve_demo`](serve_demo/) | Single-worker serving with `LlmService` | `SERVE_DONE` |
 | [`serve_validation`](serve_validation/) | Board acceptance for queue, cancel, timeout, streaming and resources | `SERVE_VALIDATION_DONE` |
 | [`hardening_validation`](hardening_validation/) | Worker timeout, recovery cycles, failed MoE replacement, cancellation and leak checks | `HARDENING_DONE` |
+| [`geometry_validation`](geometry_validation/) | Attention geometry matrix on nine deterministic fixtures | `GEOMETRY_DONE` |
 | [`sd_install`](sd_install/) | Receive a file over USB serial and write it to the card | none |
 
 ## Build and run
@@ -51,6 +52,13 @@ arduino-cli compile --fqbn "$FQBN" --library . \
 ```
 
 The production build does not define `RT_TEST_ATTN`; the hooks compile out.
+
+`geometry_validation` needs the nine fixtures under `/sdcard/models`. The host
+runner builds, installs and flashes them, then checks the `GEOMETRY_DONE` log:
+
+```sh
+python3 tools/run_geometry_board.py --port /dev/ttyACM0
+```
 
 `--library .` is only for a checkout. With the Library Manager install, copy
 the sketch out of the installed library and drop the flag:
