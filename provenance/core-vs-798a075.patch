@@ -35,7 +35,7 @@
  // Minimal llama2.c (legacy v0) inference for the ESP32-S3.
  //
  // Two paths run from the same model buffer:
-@@ -10,17 +11,13 @@
+@@ -10,30 +11,40 @@
  
  #include "llm.h"
  #include "bench_cfg.h"
@@ -56,8 +56,23 @@
  #if DMA_PREFETCH
  #include "esp_async_memcpy.h"
  #endif
-@@ -29,11 +26,11 @@
  
+ static const char *TAG = "llm";
+ 
++#ifdef RT_TEST_ATTN
++// Host-only knobs used by the worker protocol stress test. They are not
++// compiled into a shipped build. A delay is busy-waited so it is deterministic
++// on the single-core host and does not depend on scheduler tick resolution.
++int llm_test_dc_start_delay_us = 0;
++int llm_test_dc_head_delay_us = 0;
++#endif
++
++#if DUAL_CORE
++// Defined with the attention worker. The model teardown paths use it to stop
++// the task only after the worker acknowledges that it is idle.
++static int dc_release_worker(llm_t *m);
++#endif
++
  static void *al(size_t n, bool internal, bool align16)
  {
 -    uint32_t caps = (internal ? MALLOC_CAP_INTERNAL : MALLOC_CAP_SPIRAM) | MALLOC_CAP_8BIT;
@@ -72,7 +87,7 @@
      }
      return p;
  }
-@@ -50,8 +47,11 @@
+@@ -50,8 +61,11 @@
  #define SILU_STEP 32.0f      // 1024 entries over [-16, 16]
  #define EXP_STEP  64.0f      // 1024 entries over [-16, 0]
  
@@ -86,7 +101,7 @@
  
  static void build_luts(void)
  {
-@@ -123,9 +123,13 @@
+@@ -123,9 +137,13 @@
  // Same 16-lane MAC loop as dot_s8.S, but inlined so the compiler keeps the
  // ACCX clear outside the row loop. Calling the out-of-line kernel once per row
  // cost ~25 cycles per row, which is more than the dot itself at dim 64.
@@ -101,7 +116,7 @@
      int32_t acc;
      int32_t cnt = n >> 4;
      __asm__ volatile(
-@@ -143,6 +147,54 @@
+@@ -143,6 +161,54 @@
          :
          : "a14", "memory");
      return acc;
@@ -130,21 +145,21 @@
 +        RT_LOGE(TAG, "worker core %d: expected 0, 1, AUTO or SAME", core);
 +        return -1;
 +    }
-+    // Setting the policy it already has must not churn the worker: the model
-+    // loader re-applies the config, and restarting there would move a worker
-+    // that is already on the right core.
-+    if (m->worker_core == core) {
++    // Setting the policy it already has must not churn a healthy worker: the
++    // model loader re-applies the config, and restarting there would move a
++    // worker that is already on the right core. A retired split is different:
++    // re-applying the same policy is the documented way to retry it.
++    if (m->worker_core == core && !m->dc_disabled && !m->dc_stuck) {
 +        return 0;
 +    }
 +#if DUAL_CORE
 +    // Safe between forward passes: stop the worker and let the next pass
-+    // recreate it on the new core. The worker only ever blocks in
-+    // rt_task_wait(), so nothing is in flight here.
-+    if (m->dc_ready) {
-+        rt_task_stop(m->attn_task);
-+        m->attn_task = NULL;
-+        m->dc_ready = false;
++    // recreate it on the new core. A policy change is also the point at which
++    // a previously timed-out worker may be retried.
++    if (dc_release_worker(m) != 0) {
++        return -1;
 +    }
++    m->dc_disabled = false;
 +#endif
 +    m->worker_core = core;
 +    return 0;
@@ -156,7 +171,7 @@
  }
  
  static bool take(size_t *off, size_t n, size_t size, size_t *out)
-@@ -312,13 +364,29 @@
+@@ -312,13 +378,29 @@
  {
      static bool luts_ready;
      if (!luts_ready) {
@@ -188,7 +203,7 @@
  // Allocate the per-token scratch, the K/V caches and the rotary table. Split
  // out of llm_parse so the .m8 loader can reuse it: the loader knows the
  // dimensions from the blob header and does not have a legacy fp32 buffer.
-@@ -333,111 +401,39 @@
+@@ -333,122 +415,52 @@
      m->qbuf = al(dim * sizeof(float), true, false);
      m->hb = al(hid * sizeof(float), true, false);
      m->hb2 = al(hid * sizeof(float), true, false);
@@ -315,16 +330,25 @@
      return 0;
  }
  
-@@ -447,7 +443,7 @@
-     // The worker blocks on a notification between layers, so deleting it here
-     // is safe as long as no forward pass is in flight.
-     if (m->attn_task) {
+ void llm_free_state(llm_t *m)
+ {
+ #if DUAL_CORE
+-    // The worker blocks on a notification between layers, so deleting it here
+-    // is safe as long as no forward pass is in flight.
+-    if (m->attn_task) {
 -        vTaskDelete((TaskHandle_t)m->attn_task);
-+        rt_task_stop(m->attn_task);
-         m->attn_task = NULL;
+-        m->attn_task = NULL;
++    // No forward pass is in flight here. The helper asks the worker to leave
++    // its loop and waits for the acknowledgement before deleting the task.
++    // If the join bound expires the worker may still read this model, so the
++    // storage is deliberately retained instead of being freed underneath it.
++    if (dc_release_worker(m) != 0) {
++        RT_LOGE(TAG, "model retained because the attn worker did not join");
++        return;
      }
  #endif
-@@ -476,53 +472,82 @@
+ #if DMA_PREFETCH
+@@ -476,53 +488,94 @@
      free(m->qbuf);
      free(m->hb);
      free(m->hb2);
@@ -390,6 +414,14 @@
 +    } else if (s->dim / s->heads < LLM_ENV_HEAD_SIZE_MIN ||
 +               s->dim / s->heads > LLM_ENV_HEAD_SIZE_MAX) {
 +        r = "head_size outside 1..256";
++    } else if ((s->dim / s->heads & 1) != 0) {
++        r = "head_size must be even for the rotary pairs";
++    } else if (s->dim / s->heads == 8 && s->kv_heads > 1 &&
++               (s->kv_heads & 1) != 0) {
++        // The packed 8-wide int8 K record holds two KV heads. An odd count
++        // above one would leave the last record without its second half, so
++        // the K row stride cannot address it safely.
++        r = "head_size 8 needs one or an even number of kv_heads";
 +    } else if (s->vocab < LLM_ENV_VOCAB_MIN ||
 +               s->vocab > LLM_ENV_VOCAB_MAX) {
 +        r = "vocab outside 259..65535 (the tokenizer needs 259 byte tokens)";
@@ -416,6 +448,10 @@
                      int n_heads, int n_kv_heads, int vocab_size,
                      int seq_len, int ctx)
  {
++    if (m->dc_stuck) {
++        RT_LOGE(TAG, "refusing to reuse a model with an unjoined worker");
++        return -4;
++    }
      luts_init_once();
      memset(m, 0, sizeof(*m));
 -    if (dim <= 0 || hidden_dim <= 0 || n_layers <= 0 || n_heads <= 0 ||
@@ -436,7 +472,7 @@
          return -2;
      }
      m->dim = dim;
-@@ -590,7 +615,7 @@
+@@ -590,7 +643,7 @@
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (off != size) {
@@ -445,7 +481,7 @@
      }
      return 0;
  }
-@@ -654,6 +679,7 @@
+@@ -654,6 +707,7 @@
  
  int llm_int8_alloc(llm_t *m, bool prefer_internal)
  {
@@ -453,7 +489,7 @@
      qspec_t specs[8];
      build_qspecs(m, specs);
  
-@@ -670,7 +696,7 @@
+@@ -670,7 +724,7 @@
      }
  
      uint8_t *slab = prefer_internal ? al(total, true, true) : NULL;
@@ -462,7 +498,7 @@
          free(slab);
          slab = NULL;
      }
-@@ -680,10 +706,10 @@
+@@ -680,10 +734,10 @@
          // heap spans several regions). Allocate biggest-first so the small
          // matrices can use the smaller regions instead of one 55 KB matrix
          // being pushed into PSRAM.
@@ -475,7 +511,7 @@
      }
      m->int8_slab = slab;
  
-@@ -717,7 +743,7 @@
+@@ -717,7 +771,7 @@
                               // the worker alive; otherwise the whole 260,608 B
                               // fits internal and the worker cannot start.
                               prefer_internal && i != 0)) {
@@ -484,7 +520,7 @@
              return -1;
          }
      }
-@@ -729,7 +755,7 @@
+@@ -729,7 +783,7 @@
          } else if (!specs[i].q->scale) {
              specs[i].q->scale = al(n, prefer_internal, false);
              if (!specs[i].q->scale) {
@@ -493,7 +529,7 @@
                  return -1;
              }
          }
-@@ -744,13 +770,13 @@
+@@ -744,13 +798,13 @@
                              &m->wo, &m->w1, &m->w2, &m->w3 };
      for (int i = 0; i < 8; i++) {
          size_t n = (size_t)all[i]->rows * all[i]->stride;
@@ -509,7 +545,7 @@
               (unsigned)in_sram, (unsigned)in_psram, m->int8_slab ? "yes" : "no");
  }
  
-@@ -760,7 +786,7 @@
+@@ -760,7 +814,7 @@
      build_qspecs(m, specs);
      for (int i = 0; i < 8; i++) {
          if (!specs[i].q->q || !specs[i].q->scale) {
@@ -518,7 +554,7 @@
              return -1;
          }
          qmat_fill(specs[i].q, specs[i].src);
-@@ -794,12 +820,12 @@
+@@ -794,12 +848,12 @@
  {
      size_t w = llm_int8_bytes(m);
      size_t kv = 2 * (size_t)m->n_layers * m->ctx * m->kv_dim * sizeof(float);
@@ -533,7 +569,34 @@
               (unsigned)kv8, (unsigned)kvs, (unsigned)(kv8 + kvs));
  #endif
  }
-@@ -885,7 +911,7 @@
+@@ -831,9 +885,10 @@
+ // a 16-byte vector that lines up with its KV head inside the 32-byte K record.
+ // The other half stays zero, so one 16-lane VMULAS yields that head's score.
+ static void quant_query(const float *q, int8_t *qpad, float *scale,
+-                        int n_heads, int kv_mul, int hs)
++                        int n_heads, int kv_mul, int hs, int q_stride,
++                        bool packed8)
+ {
+-    memset(qpad, 0, (size_t)n_heads * 16);
++    memset(qpad, 0, (size_t)n_heads * (size_t)q_stride);
+     for (int h = 0; h < n_heads; h++) {
+         const float *src = q + h * hs;
+         float mx = 0.0f;
+@@ -847,7 +902,12 @@
+         scale[h] = s;
+         float inv = 1.0f / s;
+         int g = h / kv_mul;
+-        int8_t *dst = qpad + (size_t)h * 16 + (g & 1) * 8;
++        // With 8-wide heads and more than one KV head, two heads share a
++        // 16-byte record, so the query goes in the half matching g. A
++        // single-head model uses the full lane at offset 0. Head sizes 16
++        // and 32 fill one and two full vectors respectively.
++        int8_t *dst = qpad + (size_t)h * (size_t)q_stride +
++                      (packed8 ? (size_t)(g & 1) * 8 : 0);
+         for (int i = 0; i < hs; i++) {
+             int v = round_to_int(src[i] * inv);
+             if (v > 127) v = 127;
+@@ -885,7 +945,7 @@
      async_memcpy_config_t cfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
      cfg.backlog = 4;
      if (esp_async_memcpy_install(&cfg, (async_memcpy_handle_t *)&m->dma) != ESP_OK) {
@@ -542,7 +605,7 @@
          m->dma = NULL;
          return -1;
      }
-@@ -909,7 +935,7 @@
+@@ -909,7 +969,7 @@
  
      if (use_dma) {
          *done[0] = 0;
@@ -551,7 +614,7 @@
              (((size_t)(l * m->n_kv_heads + g) * nt + ti0) * hs) * V_TILE;
          if (esp_async_memcpy((async_memcpy_handle_t)m->dma, buf[0], (void *)src,
                               tile_bytes, v_dma_cb, (void *)done[0]) != ESP_OK) {
-@@ -922,7 +948,7 @@
+@@ -922,7 +982,7 @@
          int nxt = cur ^ 1;
          if (use_dma && ti + 1 <= ti1) {
              *done[nxt] = 0;
@@ -560,7 +623,7 @@
                  (((size_t)(l * m->n_kv_heads + g) * nt + (ti + 1)) * hs) * V_TILE;
              esp_async_memcpy((async_memcpy_handle_t)m->dma, buf[nxt], (void *)s2,
                               tile_bytes, v_dma_cb, (void *)done[nxt]);
-@@ -943,7 +969,7 @@
+@@ -943,7 +1003,7 @@
          for (int i = 0; i < hs; i++) {
              const int8_t *src = use_dma
                  ? buf[cur] + (size_t)i * V_TILE + boff
@@ -569,15 +632,19 @@
                    (((size_t)(l * m->n_kv_heads + g) * nt + ti) * hs + i) * V_TILE + boff;
              int32_t acc = llm_dot_s8(a8 + aoff, src, len);
              xbh[i] += (float)acc * sa;
-@@ -961,36 +987,41 @@
-                        uint64_t *aprof)
+@@ -958,56 +1018,102 @@
+ // halves without touching each other's memory. The K/V cache is read-only here.
+ static void attn_heads(llm_t *m, int l, int pos, bool q8,
+                        int h0, int h1, float *att, int8_t *a8,
+-                       uint64_t *aprof)
++                       uint64_t *aprof, const volatile bool *stop)
  {
      const int kv = m->kv_dim, hs = m->head_size;
-+    // The int8 K cache packs two heads of exactly 8 values into each 16-byte
-+    // record. A larger head cannot be addressed that way, so those models keep
-+    // the fp32 K/V cache even when the weights are int8. Without this guard
-+    // quant_query() writes past qpad and corrupts the heap.
-+    const bool kv8 = q8 && hs == 8;
++    // kv_cache_alloc() only enables the int8 cache for head sizes 8, 16 and
++    // 32, which are the sizes the packed K path can address without reading
++    // past a record. Everything else stays on the fp32 K/V cache even when
++    // the weights are int8.
++    const bool kv8 = q8 && m->kv.int8_cache;
      const float att_scale = 1.0f / sqrtf((float)hs);
 -    const int tsplit = (pos + 1 < m->hot) ? pos + 1 : m->hot;
 +    const int tsplit = (pos + 1 < m->kv.hot) ? pos + 1 : m->kv.hot;
@@ -591,6 +658,19 @@
  
      for (int h = h0; h < h1; h++) {
 -        uint32_t pcyc = esp_cpu_get_cycle_count();
++        // The worker checks this between heads. A cancel request therefore
++        // waits for at most one head, and the caller can join before it
++        // recomputes every head from scratch.
++        if (stop && __atomic_load_n(stop, __ATOMIC_ACQUIRE)) {
++            return;
++        }
++#ifdef RT_TEST_ATTN
++        if (stop && llm_test_dc_head_delay_us > 0 && h == h0) {
++            int64_t until = rt_now_us() + llm_test_dc_head_delay_us;
++            while (rt_now_us() < until) {
++            }
++        }
++#endif
 +        uint32_t pcyc = rt_cycle_count();
          float *qh = m->qbuf + h * hs;
          const int g = h / m->kv_mul;
@@ -605,17 +685,23 @@
 +        const float *kb = m->kv.k
 +            ? m->kv.k + loff + (size_t)g * hs : NULL;
  #if KV_INT8
-         // Two KV heads share each 16-byte chunk, so g/2 selects the chunk
-         // and g&1 selects the half that quant_query() filled.
+-        // Two KV heads share each 16-byte chunk, so g/2 selects the chunk
+-        // and g&1 selects the half that quant_query() filled.
 -        const int8_t *kqb = m->key_q + loff + (size_t)(g / 2) * 16;
-+        const int8_t *kqb = m->kv.kq + loff + (size_t)(g / 2) * 16;
++        // With 8-wide heads and more than one KV head, two heads share each
++        // 16-byte chunk: g/2 selects the chunk. With one KV head there is no
++        // pair, so the narrow dot reads exactly eight bytes. Heads 16 and 32
++        // are laid out contiguously per KV head and read one or two vectors.
++        const bool narrow8 = kv8 && hs == 8 && m->n_kv_heads == 1;
++        const int8_t *kqb = m->kv.kq + loff +
++            (hs == 8 ? (size_t)(g / 2) * 16 : (size_t)g * hs);
          // Scales are [layer][kv_head][pos], so one head walks contiguous
          // floats over positions instead of every fourth float.
 -        const float *ksb = m->key_scale + ((size_t)l * m->n_kv_heads + g) * m->ctx;
 -        const int8_t *qp = m->qpad + (size_t)h * 16;
 -        const float qs = m->qscale[h];
 +        const float *ksb = m->kv.ks + ((size_t)l * m->n_kv_heads + g) * m->ctx;
-+        const int8_t *qp = m->kv.qpad + (size_t)h * 16;
++        const int8_t *qp = m->kv.qpad + (size_t)h * m->kv.q_stride;
 +        const float qs = m->kv.qscale[h];
  #endif
  #if KV_INT8
@@ -624,7 +710,59 @@
              // Hot window in fp32.
              for (int t = 0; t < tsplit; t++) {
                  att[t] = dot_f32_head(qh, khotb + (size_t)t * hs, hs) * att_scale;
-@@ -1020,28 +1051,28 @@
+             }
+-            // Int8 positions, four at a time. The zero half of qp cancels
+-            // the neighbouring KV head in the same 16-byte chunk.
+             int t = tsplit;
+-            for (; t + 3 <= pos; t += 4) {
+-                int32_t acc[4];
+-                llm_dot16x4_s8(qp, kqb + (size_t)t * kv, kv, acc);
+-                for (int j = 0; j < 4; j++) {
+-                    att[t + j] = (float)acc[j] * qs * ksb[t + j] * att_scale;
++            if (narrow8) {
++                // The scalar dot's eight-byte tail is exact and does not
++                // require the 16-byte alignment of the vector record.
++                const int8_t *q8p = qp + (size_t)(g & 1) * 8;
++                for (; t <= pos; t++) {
++                    int32_t acc = llm_dot_s8(q8p, kqb + (size_t)t * kv, hs);
++                    att[t] = (float)acc * qs * ksb[t] * att_scale;
++                }
++            } else {
++                // Int8 positions, four at a time. For an 8-wide head the
++                // zero half of qp cancels the neighbouring KV head in the
++                // same 16-byte chunk. A 32-wide head needs two vectors.
++                for (; t + 3 <= pos; t += 4) {
++                    int32_t acc[4];
++                    llm_dot16x4_s8(qp, kqb + (size_t)t * kv, kv, acc);
++                    if (hs == 32) {
++                        int32_t hi[4];
++                        llm_dot16x4_s8(qp + 16, kqb + (size_t)t * kv + 16,
++                                       kv, hi);
++                        for (int j = 0; j < 4; j++) {
++                            acc[j] += hi[j];
++                        }
++                    }
++                    for (int j = 0; j < 4; j++) {
++                        att[t + j] = (float)acc[j] * qs * ksb[t + j] *
++                                     att_scale;
++                    }
++                }
++                for (; t <= pos; t++) {
++                    int32_t acc = llm_dot16_s8(qp, kqb + (size_t)t * kv);
++                    if (hs == 32) {
++                        acc += llm_dot16_s8(qp + 16,
++                                            kqb + (size_t)t * kv + 16);
++                    }
++                    att[t] = (float)acc * qs * ksb[t] * att_scale;
+                 }
+-            }
+-            for (; t <= pos; t++) {
+-                int32_t acc = llm_dot16_s8(qp, kqb + (size_t)t * kv);
+-                att[t] = (float)acc * qs * ksb[t] * att_scale;
+             }
+         } else
+ #endif
+@@ -1020,28 +1126,28 @@
          }
          ACYC(0);
  #if KV_INT8
@@ -658,7 +796,7 @@
          // Hot window first, fp32.
          for (int t = 0; t < tsplit; t++) {
              float a = att[t];
-@@ -1052,7 +1083,7 @@
+@@ -1052,7 +1158,7 @@
          }
          ACYC(1);
  #if KV_INT8
@@ -667,7 +805,7 @@
              // Fold the V scale into the softmax weight, quantise the weights
              // per head, then accumulate each output element with one SIMD dot
              // over positions. The V rows are contiguous in t because the
-@@ -1074,7 +1105,7 @@
+@@ -1074,7 +1180,7 @@
              v_accum_tiled(m, l, g, tsplit, pos, a8, sa, xbh);
  #else
              for (int i = 0; i < hs; i++) {
@@ -676,31 +814,153 @@
                      (((size_t)(l * m->n_kv_heads + g) * hs + i) * m->ctx);
                  int32_t acc = llm_dot_s8(a8, row + tsplit, n);
                  xbh[i] += (float)acc * sa;
-@@ -1098,74 +1129,124 @@
+@@ -1098,74 +1204,309 @@
  }
  
  #if DUAL_CORE
 -#include "freertos/FreeRTOS.h"
 -#include "freertos/task.h"
--
++// Worker protocol states. The caller only recomputes the worker's output rows
++// after it has seen DC_DONE, or after it has cancelled and joined the task.
++enum { DC_IDLE = 0, DC_REQ, DC_DONE, DC_GONE };
++
++// The state and quit flag cross cores. A volatile qualifier alone does not
++// order the non-volatile attention writes before the publish, so both sides
++// use release/acquire atomics. This is what makes "state is authoritative"
++// true on the Xtensa cores, not only on the strongly ordered host.
++#define DC_GET() __atomic_load_n(&m->dc_state, __ATOMIC_ACQUIRE)
++#define DC_SET(v) __atomic_store_n(&m->dc_state, (v), __ATOMIC_RELEASE)
++#define DC_QUIT_SET() __atomic_store_n(&m->dc_quit, true, __ATOMIC_RELEASE)
++#define DC_QUIT_CLEAR() __atomic_store_n(&m->dc_quit, false, __ATOMIC_RELEASE)
++#define DC_QUIT_GET() __atomic_load_n(&m->dc_quit, __ATOMIC_ACQUIRE)
++
++// A half layer is small even at the largest supported context. Two seconds is
++// far beyond it, so expiry means the worker is not making progress and the
++// split must be retired rather than trusted. The same bound covers the final
++// join, so a stuck task cannot turn a bounded wait into an unbounded one.
++#ifndef DC_TIMEOUT_MS
++#define DC_TIMEOUT_MS 2000
++#endif
+ 
  // Worker core: wait for a layer, run the upper half of the heads, signal back.
  static void attn_worker(void *arg)
  {
      llm_t *m = (llm_t *)arg;
      const int half = m->n_heads / 2;
++#ifdef RT_TEST_ATTN
++    if (llm_test_dc_start_delay_us > 0) {
++        int64_t until = rt_now_us() + llm_test_dc_start_delay_us;
++        while (rt_now_us() < until) {
++        }
++    }
++#endif
      for (;;) {
 -        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-+        rt_task_wait();
++        // Bound the idle wait so a quit request is noticed even if the
++        // notification is lost. A spurious wake with no request is ignored.
++        if (rt_task_wait_ms(1000) != 0) {
++            if (DC_QUIT_GET()) {
++                break;
++            }
++            continue;
++        }
++        if (DC_QUIT_GET()) {
++            break;
++        }
++        if (DC_GET() != DC_REQ) {
++            continue;
++        }
          attn_heads(m, m->attn_l, m->attn_pos, m->attn_q8,
 -                   half, m->n_heads, m->att2, m->a8_2, m->aprof2);
 -        xTaskNotifyGive((TaskHandle_t)m->attn_main);
-+                   half, m->n_heads, m->kv.att2, m->kv.a8_2, m->aprof2);
++                   half, m->n_heads, m->kv.att2, m->kv.a8_2, m->aprof2,
++                   &m->dc_quit);
++        DC_SET(DC_DONE);
 +        rt_task_notify(m->attn_main);
++    }
++    DC_SET(DC_GONE);
++    rt_task_notify(m->attn_main);
++    // The owner deletes this task after seeing DC_GONE. Returning from a
++    // FreeRTOS task entry point is not allowed, so park here in the meantime.
++    for (;;) {
++        rt_task_wait_ms(UINT32_MAX);
      }
  }
  
 -// Start the worker and pin the calling task to core 0 so the two halves truly
 -// run in parallel. Called once from llm_forward_int8 on the first int8 token.
++// Cancel and join the worker, then clear the handle. Callers must not have a
++// forward pass in flight. The worker checks the quit flag between heads, so
++// the acknowledgement normally lands after at most one head. rt_task_stop()
++// is bounded by its own deadline; it returns non-zero rather than blocking
++// forever. On that failure the model is marked stuck: the caller must not
++// touch the worker's scratch rows and no further forward may run.
++static int dc_release_worker(llm_t *m)
++{
++    if (m->dc_stuck) {
++        return -1;
++    }
++    if (!m->dc_ready || !m->attn_task) {
++        m->attn_task = NULL;
++        m->dc_ready = false;
++        DC_SET(DC_IDLE);
++        DC_QUIT_CLEAR();
++        return 0;
++    }
++    DC_QUIT_SET();
++    rt_task_notify(m->attn_task);
++    int64_t deadline = rt_now_us() + (int64_t)DC_TIMEOUT_MS * 1000;
++    while (DC_GET() != DC_GONE) {
++        int64_t left = deadline - rt_now_us();
++        if (left <= 0) {
++            break;
++        }
++        uint32_t slice = left > 50000 ? 50u : (uint32_t)(left / 1000);
++        rt_task_wait_ms(slice ? slice : 1u);
++    }
++    if (DC_GET() != DC_GONE) {
++        RT_LOGW(TAG, "attn worker did not acknowledge quit in %d ms",
++                DC_TIMEOUT_MS);
++#if !RT_TASK_STOP_IS_JOIN
++        // vTaskDelete is not a join. Deleting the task here could leave its
++        // body running on the other core while this caller frees or reuses
++        // the rows it writes. Refuse instead: the model is unusable and its
++        // storage stays allocated for the lifetime of the process.
++        RT_LOGE(TAG, "attn worker is not joinable; model unusable");
++        m->attn_task = NULL;
++        m->dc_ready = false;
++        m->dc_stuck = true;
++        return -1;
++#endif
++    }
++    if (rt_task_stop(m->attn_task) != 0) {
++        RT_LOGE(TAG, "attn worker did not join within %d ms; model unusable",
++                DC_TIMEOUT_MS);
++        m->attn_task = NULL;
++        m->dc_ready = false;
++        m->dc_stuck = true;
++        return -1;
++    }
++    m->attn_task = NULL;
++    m->dc_ready = false;
++    DC_SET(DC_IDLE);
++    DC_QUIT_CLEAR();
++    return 0;
++}
++
++#ifdef RT_TEST_ATTN
++// Host-only: retire the split so a probe can capture the single-core result.
++// The normal path has no reason to turn the split off, so this is not part of
++// the public surface.
++void llm_test_dc_disable(llm_t *m)
++{
++    if (dc_release_worker(m) != 0) {
++        m->dc_stuck = true;
++    }
++    m->dc_disabled = true;
++}
++#endif
++
 +// Match the attention worker to the calling task and core. Called from
 +// llm_forward_int8 for each layer: the first call creates the worker, a later
 +// call from a different task or core refreshes the notification target and
@@ -708,6 +968,12 @@
  static int dc_start(llm_t *m)
  {
 -    if (m->dc_ready) {
++    if (m->dc_stuck) {
++        return -2;
++    }
++    if (m->dc_disabled) {
++        return -1;
++    }
 +    const int caller_core = rt_task_core();
 +    // The loader's sanity forward runs on the task that called loadModel(),
 +    // which is not necessarily the task that later serves requests. Refresh
@@ -738,12 +1004,14 @@
 -    if (ok != pdPASS) {
 -        ESP_LOGE(TAG, "attn worker create failed");
 +    if (m->dc_ready) {
-+        // The caller moved to another core. Between passes the worker only
-+        // blocks in rt_task_wait(), so replacing it here is safe.
-+        rt_task_stop(m->attn_task);
-+        m->attn_task = NULL;
-+        m->dc_ready = false;
++        // The caller moved to another core. Stop and join the old worker
++        // before starting the replacement on the new core.
++        if (dc_release_worker(m) != 0) {
++            return -2;
++        }
 +    }
++    DC_SET(DC_IDLE);
++    DC_QUIT_CLEAR();
 +    if (rt_task_start(attn_worker, m, "attn1", core, 4096, 1,
 +                      &m->attn_task) != 0) {
 +        RT_LOGE(TAG, "attn worker create failed");
@@ -757,6 +1025,54 @@
 +            m->worker_core == LLM_WORKER_AUTO ? "auto"
 +            : m->worker_core == LLM_WORKER_SAME ? "same"
 +                                                : "pinned");
++    return 0;
++}
++
++// Run one layer's attention: request the upper half from the worker, compute
++// the lower half here, then wait with a bound. Returns 0 when the layer is
++// complete, including the single-core fallback after a timeout. A negative
++// return means no split was possible and the caller should compute all heads.
++static int dc_run(llm_t *m, int l, int pos, bool q8)
++{
++    int started = dc_start(m);
++    if (started != 0) {
++        return started == -2 ? -2 : -1;
++    }
++    m->attn_l = l;
++    m->attn_pos = pos;
++    m->attn_q8 = q8;
++    DC_SET(DC_REQ);
++    rt_task_notify(m->attn_task);
++    attn_heads(m, l, pos, q8, 0, m->n_heads / 2, m->kv.att, m->kv.a8,
++               m->aprof, NULL);
++    // Poll the completion state between notifications. A stale notification
++    // only wakes the loop early; the state is authoritative, so a completion
++    // that lands exactly on the deadline is not mistaken for a timeout.
++    int64_t deadline = rt_now_us() + (int64_t)DC_TIMEOUT_MS * 1000;
++    while (DC_GET() != DC_DONE) {
++        int64_t left = deadline - rt_now_us();
++        if (left <= 0) {
++            break;
++        }
++        uint32_t slice = left > 50000 ? 50u : (uint32_t)(left / 1000);
++        rt_task_wait_ms(slice ? slice : 1u);
++    }
++    if (DC_GET() == DC_DONE) {
++        DC_SET(DC_IDLE);
++        return 0;
++    }
++    // The worker may still be writing the upper rows. Cancel and join it
++    // before touching those rows, then compute every head here. The split is
++    // retired for the rest of this model so a slow core cannot stall requests.
++    RT_LOGW(TAG, "attn worker timeout at layer %d pos %d; single core", l,
++            pos);
++    if (dc_release_worker(m) != 0) {
++        return -2;
++    }
++    m->dc_disabled = true;
++    m->dc_timeouts++;
++    attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8, m->aprof,
++               NULL);
      return 0;
  }
  #endif
@@ -800,9 +1116,16 @@
  static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
  {
      const int dim = m->dim, kv = m->kv_dim, hid = m->hidden_dim, hs = m->head_size;
-+    // See attn_heads(): the int8 K/V cache is only valid for 8-wide heads.
-+    const bool kv8 = q8 && hs == 8;
- 
+-
++    // kv_cache_alloc() enables the int8 cache only for the head sizes the
++    // packed K path can address: 8, 16 and 32.
++    const bool kv8 = q8 && m->kv.int8_cache;
++
++    if (m->dc_stuck) {
++        // A worker that could not be joined may still read the model. No
++        // forward is safe until the model is discarded and reloaded.
++        return -4;
++    }
      if (token < 0 || token >= m->vocab_size) {
          return -1;
      }
@@ -829,7 +1152,7 @@
  
      if (q8) {
          const int8_t *row = m->tok_emb.q + (size_t)token * m->tok_emb.stride;
-@@ -1178,9 +1259,9 @@
+@@ -1178,9 +1519,9 @@
      }
  
      // Section timing: only accumulated on the int8 path.
@@ -841,7 +1164,7 @@
                    m->prof[idx] += (uint64_t)(now_ - pt); pt = now_; } \
      } while (0)
  
-@@ -1191,16 +1272,16 @@
+@@ -1191,16 +1532,16 @@
          float *k;
          float *v;
  #if KV_INT8
@@ -865,7 +1188,7 @@
  #endif
  
          if (q8) {
-@@ -1219,10 +1300,10 @@
+@@ -1219,10 +1560,10 @@
  
          for (int i = 0; i < dim; i += 2) {
              float fcr, fci;
@@ -880,7 +1203,7 @@
              } else {
                  int head_dim = i % hs;
                  float freq = 1.0f / powf(10000.0f, (float)head_dim / (float)hs);
-@@ -1241,13 +1322,13 @@
+@@ -1241,13 +1582,13 @@
          }
          // Mirror the recent positions into internal SRAM. Written once per
          // position and never modified, so this is just a 32-byte copy per head.
@@ -898,7 +1221,7 @@
                  for (int i = 0; i < hs; i++) {
                      kd[i] = ks[i];
                      vd[i] = vs[i];
-@@ -1255,15 +1336,15 @@
+@@ -1255,15 +1596,15 @@
              }
          }
  #if KV_INT8
@@ -918,7 +1241,7 @@
              for (int g = 0; g < m->n_kv_heads; g++) {
                  quant_head(k + g * hs, kq + g * hs, ksc + (size_t)g * m->ctx, hs);
                  // V is stored transposed, [layer][kv_head][dim][pos], so the
-@@ -1273,11 +1354,11 @@
+@@ -1273,11 +1614,11 @@
                  quant_head(v + g * hs, vtmp8, vsc + (size_t)g * m->ctx, hs);
                  for (int i = 0; i < hs; i++) {
  #if DMA_PREFETCH
@@ -932,7 +1255,7 @@
  #endif
                  }
              }
-@@ -1286,11 +1367,11 @@
+@@ -1286,29 +1627,30 @@
          PROF(1);
  
  #if KV_INT8
@@ -942,31 +1265,42 @@
              // below consumes this instead of dequantising K to fp32. Below
              // `hot` every position is served from the fp32 mirror, so skip it.
 -            quant_query(m->qbuf, m->qpad, m->qscale, m->n_heads, m->kv_mul, hs);
-+            quant_query(m->qbuf, m->kv.qpad, m->kv.qscale, m->n_heads, m->kv_mul, hs);
++            quant_query(m->qbuf, m->kv.qpad, m->kv.qscale, m->n_heads,
++                        m->kv_mul, hs, m->kv.q_stride,
++                        hs == 8 && m->n_kv_heads > 1);
          }
  #endif
  
-@@ -1301,14 +1382,14 @@
-             m->attn_l = l;
-             m->attn_pos = pos;
-             m->attn_q8 = q8;
+ #if DUAL_CORE
+-        // Upper half of the heads on the worker core, lower half here. One
+-        // notification pair per layer; the worker reads the K/V written above.
+-        if (dc_start(m) == 0) {
+-            m->attn_l = l;
+-            m->attn_pos = pos;
+-            m->attn_q8 = q8;
 -            xTaskNotifyGive((TaskHandle_t)m->attn_task);
 -            attn_heads(m, l, pos, q8, 0, m->n_heads / 2, m->att, m->a8, m->aprof);
 -            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-+            rt_task_notify(m->attn_task);
-+            attn_heads(m, l, pos, q8, 0, m->n_heads / 2, m->kv.att, m->kv.a8, m->aprof);
-+            rt_task_wait();
-         } else {
+-        } else {
 -            attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
-+            attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8, m->aprof);
++        // Upper half of the heads on the worker core, lower half here. The
++        // helper owns the request/acknowledge protocol and the timeout fallback.
++        int drc = dc_run(m, l, pos, q8);
++        if (drc == -2) {
++            return -4;
++        }
++        if (drc != 0) {
++            attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8,
++                       m->aprof, NULL);
          }
  #else
 -        attn_heads(m, l, pos, q8, 0, m->n_heads, m->att, m->a8, m->aprof);
-+        attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8, m->aprof);
++        attn_heads(m, l, pos, q8, 0, m->n_heads, m->kv.att, m->kv.a8, m->aprof,
++                   NULL);
  #endif
          PROF(2);
  
-@@ -1323,12 +1404,23 @@
+@@ -1323,12 +1665,23 @@
          PROF(3);
  
          rmsnorm(m->xb, m->x, m->f_rms_ffn + (size_t)l * dim, dim, q8);
@@ -992,7 +1326,7 @@
              } else {
                  llm_ffn_int8(m, l, m->xb, m->xb2);
              }
-@@ -1344,7 +1436,7 @@
+@@ -1344,7 +1697,7 @@
              PROF(5);
              mm_f(m->xb2, m->hb, m->f_w2 + (size_t)l * hid * dim, dim, hid);
          }
@@ -1001,7 +1335,7 @@
          for (int i = 0; i < dim; i++) {
              m->x[i] += m->xb2[i];
          }
-@@ -1353,9 +1445,9 @@
+@@ -1353,9 +1706,9 @@
              // The residual add used to sit inside that window, so charge it
              // here to keep prof[6]'s published "w2 + residual" meaning. Then
              // reset the section timer so PROF(7) is only norm + logits.
@@ -1014,7 +1348,7 @@
                  m->moe_ffn_done(m, l);
              }
          } else {
-@@ -1371,6 +1463,12 @@
+@@ -1371,6 +1724,12 @@
      }
      PROF(7);
  #undef PROF
@@ -1027,7 +1361,7 @@
      return 0;
  }
  
-@@ -1386,16 +1484,7 @@
+@@ -1386,16 +1745,7 @@
  
  void llm_drop_fp32_cache(llm_t *m)
  {
@@ -1061,7 +1395,7 @@
  // Per-row int8 quantized matrix. Rows are padded to a 16-byte stride so the
  // 128-bit loads in dot_s8.S are always aligned.
  typedef struct {
-@@ -40,23 +43,16 @@
+@@ -40,50 +43,39 @@
  
      // run state
      int ctx;
@@ -1093,7 +1427,20 @@
      void *attn_task;         // worker task handle (opaque here)
      void *attn_main;         // calling task handle, for the done notification
      int attn_l;
-@@ -69,21 +65,9 @@
+     int attn_pos;
+     bool attn_q8;
+     bool dc_ready;
++    // Worker protocol. The worker owns halves of attention output only while
++    // dc_state is DC_REQ; the caller never recomputes those rows until it has
++    // seen DC_DONE or cancelled and joined the task.
++    volatile int dc_state;
++    volatile bool dc_quit;
++    bool dc_disabled;        // a worker timeout retired the split for this model
++    bool dc_stuck;           // a worker did not stop within the join bound
++    uint32_t dc_timeouts;    // completed timeout fallbacks, for diagnostics
+     // DMA V prefetch (DMA_PREFETCH in bench_cfg.h).
+     void *dma;               // async memcpy handle
+     int8_t *vbuf0;
      int8_t *vbuf1;
      volatile int vdone0;
      volatile int vdone1;
@@ -1115,7 +1462,7 @@
  
      // Optional MoE FFN callback. Called after the FFN RMSNorm, in place of the
      // dense int8 FFN. It must compute the MoE contribution into `out` (dim
-@@ -96,6 +80,20 @@
+@@ -96,6 +88,20 @@
      // Instrumentation only; it never changes the weights or the arithmetic.
      void (*moe_ffn_done)(struct llm_t *m, int layer);
      void *moe;
@@ -1136,7 +1483,7 @@
  
      // Per-section timing, accumulated over int8 forward passes only.
      uint64_t prof[8];
-@@ -105,9 +103,64 @@
+@@ -105,9 +111,64 @@
      uint64_t aprof2[4];
  } llm_t;
  
@@ -4196,7 +4543,31 @@
  // llama2.c tokenizer (SentencePiece BPE with byte fallback), ported from run.c.
  //
  // File layout: int32 max_token_length, then vocab_size entries of
-@@ -25,10 +26,20 @@
+@@ -11,6 +12,16 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
++#include "platform/rt_platform.h"
++
++#ifdef RT_TEST_TOKENIZER
++size_t tok_test_index_req;
++size_t tok_test_index_actual;
++size_t tok_test_temp_req;
++size_t tok_test_temp_actual;
++size_t tok_test_pool_actual;
++#endif
++
+ void tok_free(tokenizer_t *t)
+ {
+     if (!t) {
+@@ -19,16 +30,27 @@
+     free(t->vocab);
+     free(t->scores);
+     free(t->pool);
++    rt_free(t->sorted);
+     memset(t, 0, sizeof(*t));
+ }
+ 
  int tok_parse(tokenizer_t *t, const uint8_t *blob, size_t size, int vocab_size)
  {
      memset(t, 0, sizeof(*t));
@@ -4218,23 +4589,260 @@
      t->vocab_size = vocab_size;
      t->vocab = calloc((size_t)vocab_size, sizeof(char *));
      t->scores = calloc((size_t)vocab_size, sizeof(float));
-@@ -77,7 +88,8 @@
+@@ -62,43 +84,135 @@
+         poff += (size_t)len + 1;
+         off += (size_t)len;
+     }
++
++    // Build the lookup index once. A stable bottom-up merge sort keeps equal
++    // strings in ascending id order, matching the old linear first-match scan.
++    // The index lives in PSRAM: on a large vocabulary it is 4 bytes per entry
++    // and must not compete with the model's internal-SRAM working set.
++    uint32_t psram = RT_MEM_SPIRAM | RT_MEM_8BIT;
++    t->sorted = rt_alloc((size_t)vocab_size * sizeof(int), psram);
++    int *tmp = rt_alloc((size_t)vocab_size * sizeof(int), psram);
++    if (!t->sorted || !tmp) {
++        rt_free(tmp);
++        tok_free(t);
++        return -2;
++    }
++#ifdef RT_TEST_TOKENIZER
++    tok_test_index_req = (size_t)vocab_size * sizeof(int);
++    tok_test_index_actual = rt_alloc_size(t->sorted);
++    tok_test_temp_req = (size_t)vocab_size * sizeof(int);
++    tok_test_temp_actual = rt_alloc_size(tmp);
++    tok_test_pool_actual = rt_alloc_size(t->pool);
++#endif
++    for (int i = 0; i < vocab_size; i++) {
++        t->sorted[i] = i;
++    }
++    for (size_t width = 1; width < (size_t)vocab_size; width *= 2) {
++        for (size_t lo = 0; lo < (size_t)vocab_size; lo += 2 * width) {
++            size_t mid = lo + width < (size_t)vocab_size
++                             ? lo + width : (size_t)vocab_size;
++            size_t hi = lo + 2 * width < (size_t)vocab_size
++                            ? lo + 2 * width : (size_t)vocab_size;
++            size_t i = lo, j = mid, k = lo;
++            while (i < mid && j < hi) {
++                if (strcmp(t->vocab[t->sorted[i]],
++                           t->vocab[t->sorted[j]]) <= 0) {
++                    tmp[k++] = t->sorted[i++];
++                } else {
++                    tmp[k++] = t->sorted[j++];
++                }
++            }
++            while (i < mid) {
++                tmp[k++] = t->sorted[i++];
++            }
++            while (j < hi) {
++                tmp[k++] = t->sorted[j++];
++            }
++        }
++        memcpy(t->sorted, tmp, (size_t)vocab_size * sizeof(int));
++    }
++    rt_free(tmp);
+     return 0;
+ }
  
- int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out, int cap)
+ static int str_lookup(const tokenizer_t *t, const char *s)
+ {
+-    for (int i = 0; i < t->vocab_size; i++) {
+-        if (strcmp(t->vocab[i], s) == 0) {
+-            return i;
++    int lo = 0, hi = t->vocab_size;
++    while (lo < hi) {
++        int mid = lo + (hi - lo) / 2;
++        int c = strcmp(t->vocab[t->sorted[mid]], s);
++        if (c < 0) {
++            lo = mid + 1;
++        } else if (c > 0) {
++            hi = mid;
++        } else {
++            // Duplicate strings are possible. Walk back to the lowest id so a
++            // repeated lookup resolves the same way every time.
++            while (mid > 0 &&
++                   strcmp(t->vocab[t->sorted[mid - 1]], s) == 0) {
++                mid--;
++            }
++            return t->sorted[mid];
+         }
+     }
+     return -1;
+ }
+ 
+-int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out, int cap)
++int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out,
++               int cap)
++{
++    return tok_encode_ex(t, text, bos, out, cap, NULL);
++}
++
++int tok_encode_ex(const tokenizer_t *t, const char *text, int bos, int *out,
++                  int cap, const volatile bool *cancel)
  {
 -    if (!t || !text || !out) {
-+    if (!t || !text || !out || t->vocab_size < 3 + 256 ||
-+        t->max_token_length <= 0 || t->max_token_length > 1024) {
++    if (!t || !text || !out || !t->sorted || cap < 0 ||
++        t->vocab_size < 3 + 256 || t->max_token_length <= 0 ||
++        t->max_token_length > 1024) {
          return -1;
      }
++    int rc = 0;
      int n = 0;
+-    if (bos && n < cap) {
+-        out[n++] = 1;
++    char *buf = NULL;
++    char *cand = NULL;
++#define EMIT(v)                                                              \
++    do {                                                                     \
++        if (n >= cap) {                                                      \
++            rc = TOK_ERR_CAPACITY;                                           \
++            goto done;                                                       \
++        }                                                                    \
++        out[n++] = (v);                                                      \
++    } while (0)
++
++    if (cancel && *cancel) {
++        return TOK_ERR_CANCELLED;
+     }
+-    if (text[0] != '\0' && n < cap) {
++    if (bos) {
++        EMIT(1);
++    }
++    if (text[0] != '\0') {
+         int dummy = str_lookup(t, " ");
+         if (dummy >= 0) {
+-            out[n++] = dummy;
++            EMIT(dummy);
+         }
+     }
+ 
+     size_t buf_cap = (size_t)t->max_token_length * 2 + 4;
+-    char *buf = malloc(buf_cap);
+-    if (!buf) {
++    buf = malloc(buf_cap);
++    cand = malloc(buf_cap);
++    if (!buf || !cand) {
++        free(buf);
++        free(cand);
+         return -1;
+     }
+     size_t buf_len = 0;
+ 
+     for (const char *c = text; *c != '\0'; c++) {
++        if (cancel && *cancel) {
++            rc = TOK_ERR_CANCELLED;
++            goto done;
++        }
+         if (((unsigned char)*c & 0xC0) != 0x80) {
+             buf_len = 0;
+         }
+@@ -114,30 +228,27 @@
+ 
+         int id = str_lookup(t, buf);
+         if (id >= 0) {
+-            if (n < cap) {
+-                out[n++] = id;
+-            }
++            EMIT(id);
+         } else {
+             for (size_t i = 0; i < buf_len; i++) {
+-                if (n < cap) {
+-                    out[n++] = (unsigned char)buf[i] + 3;
+-                }
++                EMIT((unsigned char)buf[i] + 3);
+             }
+         }
+         buf_len = 0;
+     }
+-    free(buf);
+ 
+-    // Merge the best consecutive pair each round, highest score first.
+-    char *cand = malloc(buf_cap);
+-    if (!cand) {
+-        return n;
+-    }
++    // Merge the best consecutive pair each round, highest score first. The
++    // search is bounded per round, so a cancellation request is noticed
++    // without waiting for the whole prompt to settle.
+     while (1) {
+         float best_score = -1e10f;
+         int best_id = -1;
+         int best_idx = -1;
+         for (int i = 0; i < n - 1; i++) {
++            if ((i & 31) == 0 && cancel && *cancel) {
++                rc = TOK_ERR_CANCELLED;
++                goto done;
++            }
+             snprintf(cand, buf_cap, "%s%s", t->vocab[out[i]], t->vocab[out[i + 1]]);
+             int id = str_lookup(t, cand);
+             if (id >= 0 && t->scores[id] > best_score) {
+@@ -155,8 +266,13 @@
+         }
+         n--;
+     }
++    rc = n;
++
++done:
++    free(buf);
+     free(cand);
+-    return n;
++#undef EMIT
++    return rc;
+ }
+ 
+ int tok_decode(const tokenizer_t *t, int prev, int token, char *buf, int cap)
 --- a/src/core/tokenizer.h
 +++ b/src/core/tokenizer.h
-@@ -1,3 +1,4 @@
+@@ -1,16 +1,36 @@
 +// SPDX-License-Identifier: GPL-3.0-only
  #pragma once
  
++#include <stdbool.h>
  #include <stddef.h>
+ #include <stdint.h>
+ 
++// tok_encode_ex() returns one of these instead of a token count.
++#define TOK_ERR_CANCELLED (-2)
++#define TOK_ERR_CAPACITY  (-3)
++
+ typedef struct {
+     int vocab_size;
+     int max_token_length;
+     char **vocab;
+     float *scores;
+     char *pool;
++    // Indices into vocab[] sorted by string, so a lookup is a binary search.
++    // Built once by tok_parse(); the vocabulary itself is not reordered.
++    int *sorted;
+ } tokenizer_t;
+ 
++#ifdef RT_TEST_TOKENIZER
++// Last-parse measurement hooks. They are compiled only into the tokenizer
++// memory probe: the index is V*4 bytes in PSRAM and the merge sort uses one
++// V*4 scratch buffer of the same size.
++extern size_t tok_test_index_req;
++extern size_t tok_test_index_actual;
++extern size_t tok_test_temp_req;
++extern size_t tok_test_temp_actual;
++extern size_t tok_test_pool_actual;
++#endif
++
+ // Parse a llama2.c tokenizer.bin image already resident in memory.
+ int tok_parse(tokenizer_t *t, const uint8_t *blob, size_t size, int vocab_size);
+ 
+@@ -20,5 +40,12 @@
+ // Encode text to token ids. Returns the number of tokens written.
+ int tok_encode(const tokenizer_t *t, const char *text, int bos, int *out, int cap);
+ 
++// As tok_encode(), with a cancellation flag and an explicit capacity result.
++// Returns TOK_ERR_CANCELLED when *cancel becomes non-zero, TOK_ERR_CAPACITY
++// when the text does not fit, and -1 for an invalid tokenizer or allocation
++// failure. On any negative result the caller must discard `out`.
++int tok_encode_ex(const tokenizer_t *t, const char *text, int bos, int *out,
++                  int cap, const volatile bool *cancel);
++
+ // Decode one token into buf (NUL terminated). Returns bytes written.
+ int tok_decode(const tokenizer_t *t, int prev, int token, char *buf, int cap);
 --- /dev/null
 +++ b/src/core/dot_s8_backend.h
 @@ -0,0 +1,48 @@
@@ -4288,7 +4896,7 @@
 +#endif
 --- /dev/null
 +++ b/src/core/kv_cache.h
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,94 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +// The context-sized half of the run state: KV caches, their int8 copies and
 +// scales, the hot window, the rotary table and the attention scratch.
@@ -4316,7 +4924,8 @@
 +    int head_size;
 +    int hot;          // fp32 hot-window positions, 0 when disabled
 +    int rope_stride;  // dim / 2, 0 when the table could not be allocated
-+    bool int8_cache;  // the build has the int8 K/V path
++    int q_stride;     // bytes per packed int8 query head, 0 when unused
++    bool int8_cache;  // this geometry uses the int8 K/V path
 +
 +    // fp32 K/V. Always allocated, even when the int8 path is active: the
 +    // short-context and wide-head paths read them, and the planner counts
@@ -4364,7 +4973,8 @@
 +// when `pos` is out of order.
 +int kv_cache_commit(kv_cache_t *kv, int pos);
 +
-+// True when the int8 K cache can be addressed: built in and 8-wide heads.
++// True when this model uses the int8 K/V cache with 8-wide heads, the packed
++// path that shares one 16-byte record between two KV heads.
 +bool kv_cache_fast8(const kv_cache_t *kv);
 +
 +// Bytes held by each group, for the planner and the benchmark. `int8_bytes`
@@ -4383,7 +4993,7 @@
 +void kv_cache_drop_fp32(kv_cache_t *kv);
 --- /dev/null
 +++ b/src/core/kv_cache.c
-@@ -0,0 +1,258 @@
+@@ -0,0 +1,277 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +#include "kv_cache.h"
 +
@@ -4490,7 +5100,20 @@
 +    kv->heads = heads;
 +    kv->kv_heads = kv_heads;
 +    kv->head_size = head_size;
-+    kv->int8_cache = KV_INT8 != 0;
++    // The int8 K record is addressed in 16-byte chunks. Head sizes 8, 16 and
++    // 32 are supported: 8 is either the packed two-heads-per-record form or a
++    // narrow single-head form, 16 is one full vector, and 32 is two vectors.
++    // Other head sizes keep int8 weights but use the fp32 K/V cache.
++#if KV_INT8
++    // With 8-wide heads and more than one KV head, two heads share a 16-byte
++    // record, so kv_heads must be even. A single KV head is the narrow form.
++    bool head8 = head_size == 8 &&
++                 (kv_heads == 1 || (kv_heads & 1) == 0);
++    kv->int8_cache = head8 || head_size == 16 || head_size == 32;
++#else
++    kv->int8_cache = false;
++#endif
++    kv->q_stride = kv->int8_cache ? ((head_size + 15) & ~15) : 0;
 +    kv->hot = hot < 0 ? 0 : (hot > capacity ? capacity : hot);
 +
 +    const size_t pos = (size_t)layers * capacity;
@@ -4498,17 +5121,21 @@
 +    kv->k = kva(pos * kv_dim * sizeof(float), false, false);
 +    kv->v = kva(pos * kv_dim * sizeof(float), false, false);
 +#if KV_INT8
-+    kv->kq = kva(pos * kv_dim, false, true);
-+    kv->vq = kva(pos * kv_dim, false, true);
-+    kv->ks = kva(pos * kv_heads * sizeof(float), false, false);
-+    kv->vs = kva(pos * kv_heads * sizeof(float), false, false);
-+    kv->ktmp = kva((size_t)kv_dim * sizeof(float), true, false);
-+    kv->vtmp = kva((size_t)kv_dim * sizeof(float), true, false);
-+    kv->kdeq = kva((size_t)head_size * sizeof(float), true, false);
-+    kv->vdeq = kva((size_t)head_size * sizeof(float), true, false);
-+    kv->qpad = kva((size_t)heads * 16, true, true);
-+    kv->qscale = kva((size_t)heads * sizeof(float), true, false);
-+    kv->a8 = kva((size_t)capacity, true, true);
++    {
++        size_t qpad_bytes = (size_t)heads *
++            (kv->int8_cache ? (size_t)kv->q_stride : (size_t)16);
++        kv->kq = kva(pos * kv_dim, false, true);
++        kv->vq = kva(pos * kv_dim, false, true);
++        kv->ks = kva(pos * kv_heads * sizeof(float), false, false);
++        kv->vs = kva(pos * kv_heads * sizeof(float), false, false);
++        kv->ktmp = kva((size_t)kv_dim * sizeof(float), true, false);
++        kv->vtmp = kva((size_t)kv_dim * sizeof(float), true, false);
++        kv->kdeq = kva((size_t)head_size * sizeof(float), true, false);
++        kv->vdeq = kva((size_t)head_size * sizeof(float), true, false);
++        kv->qpad = kva(qpad_bytes, true, true);
++        kv->qscale = kva((size_t)heads * sizeof(float), true, false);
++        kv->a8 = kva((size_t)capacity, true, true);
++    }
 +#endif
 +    kv->att = kva((size_t)capacity * sizeof(float), true, false);
 +#if DUAL_CORE
@@ -4524,8 +5151,9 @@
 +
 +    bool ok = kv->k && kv->v && kv->att;
 +#if KV_INT8
-+    ok = ok && kv->kq && kv->vq && kv->ks && kv->vs && kv->ktmp && kv->vtmp &&
-+         kv->kdeq && kv->vdeq && kv->qpad && kv->qscale && kv->a8;
++    ok = ok && kv->kq && kv->vq && kv->ks && kv->vs && kv->ktmp &&
++         kv->vtmp && kv->kdeq && kv->vdeq && kv->qpad && kv->qscale &&
++         kv->a8;
 +#endif
 +#if DUAL_CORE
 +    ok = ok && kv->att2 && kv->a8_2;
@@ -4585,7 +5213,7 @@
 +
 +size_t kv_cache_int8_bytes(const kv_cache_t *kv)
 +{
-+    if (!kv || !kv->int8_cache) {
++    if (!kv) {
 +        return 0;
 +    }
 +    size_t n = 2 * (size_t)kv->layers * kv->capacity * kv->kv_dim;
@@ -4623,7 +5251,8 @@
 +    n += 2 * (size_t)kv->kv_dim * sizeof(float);      // ktmp, vtmp
 +    n += 2 * (size_t)kv->head_size * sizeof(float);   // kdeq, vdeq
 +    n += (size_t)kv->capacity;                        // a8
-+    n += (size_t)kv->heads * 16;                      // qpad
++    n += (size_t)kv->heads *
++         (kv->int8_cache ? (size_t)kv->q_stride : (size_t)16);  // qpad
 +    n += (size_t)kv->heads * sizeof(float);           // qscale
 +#endif
 +    return n;

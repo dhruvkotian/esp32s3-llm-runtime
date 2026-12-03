@@ -19,11 +19,10 @@ unchanged.
 
 ## What changed
 
-Every file under `src/core/` now starts with an SPDX identifier, so the patch
-touches all of them. Apart from that one header line, only `bench_cfg.h`,
-`llm.c`, `llm.h`, `model_lib.c`, `moe.c` and `tokenizer.c` differ.
-`dot_s8_backend.h` is new and has no base counterpart. Most changes are
-mechanical:
+Every file under `src/core/` starts with an SPDX identifier, so the patch
+touches all of them. The sections below record the changes beyond that
+header. `dot_s8.S` and the arithmetic of the 8-wide INT8 path are otherwise
+unchanged. Most changes are mechanical:
 
 - `ESP_LOG{E,W,I}` → `RT_LOG{E,W,I}` (the macro still takes `TAG` and a format).
 - `esp_timer_get_time()` → `rt_now_us()`.
@@ -164,8 +163,41 @@ Lookup-table fix, `llm.c`:
   `f == 0`, so the returned value is unchanged. `host/check_moe.sh` pins both
   edges under ASan.
 
-Unchanged: `dot_s8.S`, `model_lib.h`, `tokenizer.h`, and every arithmetic
-expression on the 8-wide path.
+Runtime hardening and worker lifetime, `llm.c`, `llm.h`, `tokenizer.c` and
+`tokenizer.h`:
+
+- The dual-core attention worker has an explicit state machine. The caller
+  publishes a request and reads the completion state with release/acquire
+  atomics, waits with a bounded deadline, cancels and joins before it
+  recomputes the worker's head rows, and marks a model unusable when the
+  target's task stop cannot join. Re-applying the worker policy is the
+  documented way to retry a retired split. The `RT_TEST_ATTN` delay hooks are
+  compiled only when that define is present.
+- `tok_parse()` builds a sorted vocabulary index and `tok_encode()` uses a
+  binary search instead of scanning every token for every piece. The index and
+  the merge-sort scratch are one `V * 4` allocation each; the tokenizer memory
+  probe records both. `tok_encode_ex()` adds cancellation and a distinct
+  capacity result, and the runtime reports those errors instead of truncating
+  the prompt.
+
+INT8 K/V geometry for head sizes 8, 16 and 32, `llm.c`, `kv_cache.c` and
+`kv_cache.h`:
+
+- `kv_cache_alloc()` enables the int8 cache for head sizes 8, 16 and 32. A
+  16-byte K record holds two 8-wide heads, one 16-wide head, or two halves of
+  a 32-wide head. An 8-wide model with one KV head uses the scalar eight-byte
+  dot; with more than one KV head the count must be even. Other head sizes
+  keep int8 weights and the fp32 K/V cache.
+- `kv_cache_t` carries `q_stride`, the packed query stride through allocation,
+  attention and the planner. `quant_query()` zero-pads each query to that
+  stride, and `attn_heads()` selects the matching half, one full vector or two
+  vectors.
+- `llm_check_shape()` rejects odd head sizes and the 8-wide odd-KV layout
+  before allocation.
+
+Unchanged apart from the SPDX header: `dot_s8.S` and the 8-wide INT8
+arithmetic. The head-size 16 and 32 paths reuse the same 16-lane dot, and the
+single-KV 8-wide path uses the existing scalar eight-byte tail.
 
 ## Host portability
 
