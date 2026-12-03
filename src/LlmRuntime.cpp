@@ -1336,6 +1336,28 @@ const char *LlmRuntime::lastErrorString() const {
 
 const char *LlmRuntime::dotS8Backend() { return rt_core_dot_s8_backend(); }
 
+#ifdef RT_TEST_ATTN
+extern "C" int llm_test_dc_start_delay_us;
+extern "C" int llm_test_dc_head_delay_us;
+
+bool LlmRuntime::setWorkerDelaysForTest(int startUs, int headUs) {
+  if (!impl_) {
+    return false;
+  }
+  llm_test_dc_start_delay_us = startUs;
+  llm_test_dc_head_delay_us = headUs;
+  return true;
+}
+
+int LlmRuntime::workerTimeoutsForTest() const {
+  return impl_ ? (int)impl_->core.llm.dc_timeouts : -1;
+}
+
+bool LlmRuntime::workerReadyForTest() const {
+  return impl_ && impl_->core.llm.dc_ready;
+}
+#endif
+
 void LlmRuntime::end() {
   if (!impl_) {
     return;

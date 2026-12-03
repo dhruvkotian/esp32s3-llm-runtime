@@ -701,8 +701,12 @@ static void test_failed_bind(rt_core_t *core, const char *model,
     check(bind_stream(core, bad_header, MOE_POLICY_LRU, 2 * expert_bytes, 0) !=
               RT_OK,
           "bad sidecar is refused over a live one");
-    check(!core->moe_bound, "failed bind leaves the model dense");
-    check(fwd_at(core, 1, 0) == 0, "dense forward after a failed bind");
+    check(core->moe_bound, "failed bind keeps the previous sidecar");
+    moe_force_expert(&core->llm, 0);
+    rt_core_reset_cache(core);
+    check(fwd_at(core, 1, 0) == 0, "forward after a failed bind");
+    check(memcmp(ref, core->llm.logits, (size_t)vocab * sizeof(float)) == 0,
+          "failed bind leaves the reference logits intact");
     check(bind_stream(core, str, MOE_POLICY_LRU, 2 * expert_bytes, 0) == RT_OK,
           "rebind after a failed bind");
     moe_force_expert(&core->llm, 0);

@@ -126,7 +126,22 @@ int rt_task_core(void);
 void rt_task_notify(void *handle);
 void rt_task_wait(void);
 int rt_task_wait_ms(uint32_t timeout_ms);
-void rt_task_stop(void *handle);
+// Cancel and join the task. Returns 0 when the task is gone, -1 when the join
+// bound expired. It never blocks indefinitely: a -1 means the caller must not
+// free memory the task may still touch.
+//
+// RT_TASK_STOP_IS_JOIN says whether a successful return also proves the task
+// body stopped. The POSIX backend joins a thread, so it does. FreeRTOS
+// vTaskDelete only removes the task from the scheduler; on the dual-core S3
+// the body can still be executing when the call returns. The core therefore
+// requires an explicit acknowledgement from its worker before it treats a
+// delete as a join.
+#if defined(RT_HOST_BUILD)
+#define RT_TASK_STOP_IS_JOIN 1
+#else
+#define RT_TASK_STOP_IS_JOIN 0
+#endif
+int rt_task_stop(void *handle);
 
 #ifdef __cplusplus
 }

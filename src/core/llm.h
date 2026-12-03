@@ -65,6 +65,8 @@ typedef struct llm_t {
     volatile int dc_state;
     volatile bool dc_quit;
     bool dc_disabled;        // a worker timeout retired the split for this model
+    bool dc_stuck;           // a worker did not stop within the join bound
+    uint32_t dc_timeouts;    // completed timeout fallbacks, for diagnostics
     // DMA V prefetch (DMA_PREFETCH in bench_cfg.h).
     void *dma;               // async memcpy handle
     int8_t *vbuf0;

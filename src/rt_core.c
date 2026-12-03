@@ -293,6 +293,34 @@ int rt_core_unbind_moe(rt_core_t *c)
     return RT_OK;
 }
 
+// Everything needed to put the previous sidecar back after a failed rebind.
+// The path and partition are owned by rt_core_t, not by the MoE context, so
+// they survive the unbind that makes room for the candidate.
+typedef struct {
+    bool bound;
+    char path[64];
+    char partition[16];
+    bool mapped;
+    rt_moe_config_t cfg;
+    int top_k;
+    int access;
+} moe_restore_t;
+
+static void moe_state_save(rt_core_t *c, moe_restore_t *s)
+{
+    memset(s, 0, sizeof(*s));
+    if (!c->moe_bound) {
+        return;
+    }
+    s->bound = true;
+    snprintf(s->path, sizeof(s->path), "%s", c->moe_path);
+    snprintf(s->partition, sizeof(s->partition), "%s", c->moe_partition);
+    s->mapped = c->moe_partition_mapped;
+    s->cfg = c->moe_cfg;
+    s->top_k = rt_core_top_k(c);
+    s->access = rt_core_access(c);
+}
+
 // Drop the live sidecar before staging a new one, so the new mapping and arena
 // are planned against the memory the old sidecar is about to release.
 static void unbind_before_bind(rt_core_t *c)
@@ -340,6 +368,43 @@ static int finish_bind(rt_core_t *c, moe_stage_t *st,
     return RT_OK;
 }
 
+// Re-stage and bind the sidecar described by a saved state. A one-shot
+// allocation fault that broke the candidate has already fired, so restoring
+// the old shape uses the same allocations that succeeded before.
+static int moe_state_restore(rt_core_t *c, const moe_restore_t *s)
+{
+    if (!s->bound) {
+        return RT_OK;
+    }
+    if (c->moe_bound) {
+        moe_unbind(&c->llm);
+        c->moe_bound = false;
+    }
+    moe_stage_t st;
+    memset(&st, 0, sizeof(st));
+    int rc;
+    if (s->partition[0]) {
+        rc = s->mapped ? moe_stage_partition_map(s->partition, &st)
+                       : moe_stage_partition_ex(s->partition, &st, true);
+    } else {
+        rc = moe_stage_file_ex(s->path, &st, s->cfg.source == 1);
+    }
+    if (rc != MOE_OK) {
+        return rc;
+    }
+    rc = finish_bind(c, &st, &s->cfg,
+                     s->partition[0] ? NULL : s->path,
+                     s->partition[0] ? s->partition : NULL, s->mapped);
+    if (rc != RT_OK) {
+        return rc;
+    }
+    if (moe_set_top_k(&c->llm, s->top_k) != MOE_OK) {
+        return RT_ERR_ARG;
+    }
+    moe_set_access(&c->llm, s->access);
+    return RT_OK;
+}
+
 int rt_core_bind_moe_ex(rt_core_t *c, const char *moe_path,
                         const rt_moe_config_t *cfg_in)
 {
@@ -356,15 +421,27 @@ int rt_core_bind_moe_ex(rt_core_t *c, const char *moe_path,
     if (cfg.policy < 0 || cfg.policy > 3) {
         return RT_ERR_ARG;
     }
-    unbind_before_bind(c);
+    moe_restore_t old;
+    moe_state_save(c, &old);
 
+    // Stage the candidate while the old sidecar is still live. A malformed or
+    // unreadable file therefore leaves the previous configuration untouched.
     moe_stage_t st;
     memset(&st, 0, sizeof(st));
     int rc = moe_stage_file_ex(moe_path, &st, cfg.source == 1);
     if (rc != MOE_OK) {
         return rc;
     }
-    return finish_bind(c, &st, &cfg, moe_path, NULL, false);
+    unbind_before_bind(c);
+    rc = finish_bind(c, &st, &cfg, moe_path, NULL, false);
+    if (rc != RT_OK) {
+        int rr = moe_state_restore(c, &old);
+        if (rr != RT_OK) {
+            RT_LOGE("core", "previous MoE state not restored rc=%d", rr);
+        }
+        return rc;
+    }
+    return RT_OK;
 }
 
 int rt_core_bind_moe_partition_ex(rt_core_t *c, const char *label,
@@ -385,7 +462,8 @@ int rt_core_bind_moe_partition_ex(rt_core_t *c, const char *label,
     if (cfg.policy < 0 || cfg.policy > 3) {
         return RT_ERR_ARG;
     }
-    unbind_before_bind(c);
+    moe_restore_t old;
+    moe_state_save(c, &old);
 
     moe_stage_t st;
     memset(&st, 0, sizeof(st));
@@ -394,7 +472,16 @@ int rt_core_bind_moe_partition_ex(rt_core_t *c, const char *label,
     if (rc != MOE_OK) {
         return rc;
     }
-    return finish_bind(c, &st, &cfg, NULL, label, mapped);
+    unbind_before_bind(c);
+    rc = finish_bind(c, &st, &cfg, NULL, label, mapped);
+    if (rc != RT_OK) {
+        int rr = moe_state_restore(c, &old);
+        if (rr != RT_OK) {
+            RT_LOGE("core", "previous MoE state not restored rc=%d", rr);
+        }
+        return rc;
+    }
+    return RT_OK;
 }
 
 int rt_core_set_moe_cache(rt_core_t *c, int policy, uint32_t capacity_bytes,

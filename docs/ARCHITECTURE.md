@@ -73,6 +73,7 @@ provenance record (`provenance/`), not a dependency.
 | `docs/API.md` | v0.5.0 Stage 1: public API tiers, compatibility policy and lifecycle contract |
 | `docs/SERVING.md` | v0.6.0: backend contract, one-worker queue, cancellation and ownership |
 | `docs/SERVING-HARDWARE-VALIDATION.md` | v0.6.1: board acceptance for queue, cancel, timeout, streaming and resources |
+| `docs/HARDENING-VALIDATION.md` | board evidence for worker timeout, recovery, failed MoE replacement, cancellation and leaks |
 | `docs/INSTALL.md` | v0.5.0 Stage 6: install, board settings, SD layout and the error codes |
 | `docs/TUTORIAL.md` | v0.5.0 Stage 6: first generation, ids, planning, context, MoE and benchmarking |
 | `docs/CONVERSION.md` | v0.5.0 Stage 6: checkpoint and container conversion, verify, deploy |

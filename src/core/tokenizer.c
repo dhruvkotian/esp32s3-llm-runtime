@@ -14,6 +14,14 @@
 
 #include "platform/rt_platform.h"
 
+#ifdef RT_TEST_TOKENIZER
+size_t tok_test_index_req;
+size_t tok_test_index_actual;
+size_t tok_test_temp_req;
+size_t tok_test_temp_actual;
+size_t tok_test_pool_actual;
+#endif
+
 void tok_free(tokenizer_t *t)
 {
     if (!t) {
@@ -89,6 +97,13 @@ int tok_parse(tokenizer_t *t, const uint8_t *blob, size_t size, int vocab_size)
         tok_free(t);
         return -2;
     }
+#ifdef RT_TEST_TOKENIZER
+    tok_test_index_req = (size_t)vocab_size * sizeof(int);
+    tok_test_index_actual = rt_alloc_size(t->sorted);
+    tok_test_temp_req = (size_t)vocab_size * sizeof(int);
+    tok_test_temp_actual = rt_alloc_size(tmp);
+    tok_test_pool_actual = rt_alloc_size(t->pool);
+#endif
     for (int i = 0; i < vocab_size; i++) {
         t->sorted[i] = i;
     }

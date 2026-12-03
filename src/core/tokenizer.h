@@ -20,6 +20,17 @@ typedef struct {
     int *sorted;
 } tokenizer_t;
 
+#ifdef RT_TEST_TOKENIZER
+// Last-parse measurement hooks. They are compiled only into the tokenizer
+// memory probe: the index is V*4 bytes in PSRAM and the merge sort uses one
+// V*4 scratch buffer of the same size.
+extern size_t tok_test_index_req;
+extern size_t tok_test_index_actual;
+extern size_t tok_test_temp_req;
+extern size_t tok_test_temp_actual;
+extern size_t tok_test_pool_actual;
+#endif
+
 // Parse a llama2.c tokenizer.bin image already resident in memory.
 int tok_parse(tokenizer_t *t, const uint8_t *blob, size_t size, int vocab_size);
 

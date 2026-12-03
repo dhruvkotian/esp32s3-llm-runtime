@@ -1,0 +1,86 @@
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0xb (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0xfb0
+load:0x403c8700,len:0xaf4
+load:0x403cb700,len:0x2e24
+entry 0x403c8898
+
+HARDENING begin
+DOT_S8_BACKEND=XTENSA_PIE_ASM loop_core=1 cpu_mhz=240
+[LlmRuntime] SD mounted in 59953 us
+Name: SK32G
+Type: SDHC
+Speed: 40.00 MHz (limit: 40.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+[LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
+[LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=341668 largest=286708
+STEP begin                        ok
+[LlmRuntime] loaded /sdcard/models/default.m8 in 259149 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=6958628 largest=6946804, internal free=60372 largest=31732
+STEP load dense                   ok
+STEP dense generate               ok
+STEP dense frozen ids             ok
+STEP dense worker ready           ok
+STEP dense no timeout             ok
+PERF dense_tps=343.34
+[LlmRuntime] MoE bound: topK=1 access=1 source=0 policy=0 cache=0 B
+STEP bind moe                     ok
+STEP moe generate                 ok
+STEP moe frozen ids               ok
+STEP write bad sidecar            ok
+[LlmRuntime] moe: size (-2)
+STEP bad moe is refused           ok
+STEP live moe survives            ok
+STEP surviving moe generate       ok
+STEP surviving moe ids            ok
+STEP bad bind kept worker         ok
+STEP bad bind no timeout          ok
+[LlmRuntime] MoE bound: topK=1 access=1 source=0 policy=0 cache=0 B
+STEP rebind good moe              ok
+PERF moe_normal_tps=204.65
+STEP set head delay               ok
+STEP timeout generate             ok
+STEP timeout frozen ids           ok
+STEP timeout counted              ok
+STEP timeout released worker      ok
+STEP timeout bounded              ok
+TIMEOUT forced elapsed_us=2517694
+STEP clear head delay             ok
+STEP rearm worker                 ok
+STEP rearmed generate             ok
+STEP rearmed worker ready         ok
+STEP rearmed frozen ids           ok
+STEP cycle 0 timeout              ok
+STEP cycle 0 ids                  ok
+STEP cycle 0 counted              ok
+STEP rearm worker                 ok
+STEP cycle 0 rearmed              ok
+STEP cycle 1 timeout              ok
+STEP cycle 1 ids                  ok
+STEP cycle 1 counted              ok
+STEP rearm worker                 ok
+STEP cycle 1 rearmed              ok
+STEP cycle 2 timeout              ok
+STEP cycle 2 ids                  ok
+STEP cycle 2 counted              ok
+STEP rearm worker                 ok
+STEP cycle 2 rearmed              ok
+STEP fallback engaged             ok
+PERF fallback_tps=192.48 moe_normal_tps=204.65
+STEP fallback tokens              ok
+STEP rearm worker                 ok
+STEP cancel returns short         ok
+STEP cancel bounded               ok
+CANCEL tokens=8 elapsed_us=132098
+STEP generate does not leak       ok
+PSRAM start=5593248 after=5593248 delta=0
+STEP end clears state             ok
+PSRAM after end=8384788
+HARDENING fails=0
+HARDENING pass=1
+HARDENING_DONE

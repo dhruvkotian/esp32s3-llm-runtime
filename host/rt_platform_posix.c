@@ -479,14 +479,36 @@ int rt_task_wait_ms(uint32_t timeout_ms) {
   return signalled ? 0 : -1;
 }
 
-void rt_task_stop(void *handle) {
+int rt_task_stop(void *handle) {
   if (!handle) {
-    return;
+    return 0;
   }
   rt_task_t *t = (rt_task_t *)handle;
   pthread_cancel(t->th);
+#if defined(__linux__)
+  // A deferred cancel only takes effect at a cancellation point. Join with a
+  // deadline so a task that never reaches one cannot hang the caller. On a
+  // timeout the caller retains the task handle and the memory it may touch.
+#ifndef RT_TASK_JOIN_MS
+#define RT_TASK_JOIN_MS 5000
+#endif
+  struct timespec deadline;
+  clock_gettime(CLOCK_REALTIME, &deadline);
+  deadline.tv_sec += RT_TASK_JOIN_MS / 1000;
+  deadline.tv_nsec += (long)(RT_TASK_JOIN_MS % 1000) * 1000000L;
+  if (deadline.tv_nsec >= 1000000000L) {
+    deadline.tv_sec++;
+    deadline.tv_nsec -= 1000000000L;
+  }
+  int rc = pthread_timedjoin_np(t->th, NULL, &deadline);
+  if (rc != 0) {
+    return -1;
+  }
+#else
   pthread_join(t->th, NULL);
+#endif
   pthread_mutex_destroy(&t->n.mu);
   pthread_cond_destroy(&t->n.cv);
   free(t);
+  return 0;
 }

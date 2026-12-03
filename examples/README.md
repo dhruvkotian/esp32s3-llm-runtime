@@ -21,6 +21,7 @@ benchmark harnesses that produced the captures in
 | [`energy_bench`](energy_bench/) | Timestamped idle, prefill and decode windows | `ENERGY_DONE` |
 | [`serve_demo`](serve_demo/) | Single-worker serving with `LlmService` | `SERVE_DONE` |
 | [`serve_validation`](serve_validation/) | Board acceptance for queue, cancel, timeout, streaming and resources | `SERVE_VALIDATION_DONE` |
+| [`hardening_validation`](hardening_validation/) | Worker timeout, recovery cycles, failed MoE replacement, cancellation and leak checks | `HARDENING_DONE` |
 | [`sd_install`](sd_install/) | Receive a file over USB serial and write it to the card | none |
 
 ## Build and run
@@ -37,6 +38,19 @@ arduino-cli compile --fqbn "$FQBN" --library . \
 arduino-cli upload -p /dev/ttyACM0 --fqbn "$FQBN" \
   --input-dir build examples/minimal_generate
 ```
+
+`hardening_validation` needs the validation-only worker delay hooks, so add
+the define to both the C and C++ compiler flags. It also needs
+`/sdcard/models/default.m8` and `/sdcard/models/moe.bin`:
+
+```sh
+arduino-cli compile --fqbn "$FQBN" --library . \
+  --build-property 'compiler.cpp.extra_flags=-DRT_TEST_ATTN' \
+  --build-property 'compiler.c.extra_flags=-DRT_TEST_ATTN' \
+  examples/hardening_validation --output-dir build
+```
+
+The production build does not define `RT_TEST_ATTN`; the hooks compile out.
 
 `--library .` is only for a checkout. With the Library Manager install, copy
 the sketch out of the installed library and drop the flag:

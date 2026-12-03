@@ -380,6 +380,16 @@ class LlmRuntime {
   // Frees the model and unmounts the card if this object mounted it.
   void end();
 
+#ifdef RT_TEST_ATTN
+  // Validation-build only. The attention worker busy-waits for `headUs`
+  // before its first head, which forces the bounded-timeout fallback on a
+  // real board. The release build compiles these methods and the delay loops
+  // out; production code must not call them.
+  bool setWorkerDelaysForTest(int startUs, int headUs);
+  int workerTimeoutsForTest() const;
+  bool workerReadyForTest() const;
+#endif
+
  private:
   LlmRuntimeImpl *impl_;
 };

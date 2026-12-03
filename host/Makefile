@@ -39,8 +39,9 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-moe-cache \
         check-moe-faults check-storage check-tools check-alloc check-plan check-kv \
-        check-serving check-model-tool check-bench-reports check-compat-table \
-        atomicity clean
+        check-dualcore check-task check-tokenizer \
+        check-moe-transaction check-serving \
+        check-model-tool check-bench-reports check-compat-table atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -128,6 +129,62 @@ $(BUILD)/kv_probe: kv_probe.c $(CORE) $(wildcard ../src/*.h) \
 
 check-kv: $(BUILD)/kv_probe
 	./$(BUILD)/kv_probe
+
+# The worker protocol stress gate needs its own build: RT_TEST_ATTN adds the
+# delay hooks and DC_TIMEOUT_MS is shortened so a forced timeout is cheap.
+$(BUILD)/dualcore_probe: dualcore_probe.c $(CORE) $(wildcard ../src/*.h) \
+                         $(wildcard ../src/core/*.h) \
+                         $(wildcard ../src/platform/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -DRT_TEST_ATTN -DDC_TIMEOUT_MS=100 \
+	  -DDC_TIMEOUT_MS_TEST=100 -o $@ dualcore_probe.c $(CORE) \
+	  dot_s8_host.c rt_platform_posix.c $(LDLIBS)
+
+check-dualcore: $(BUILD)/dualcore_probe
+	@mkdir -p $(BUILD)/dualcore
+	@if [ ! -f $(BUILD)/dualcore/model.m8 ]; then \
+	  python3 make_test_model.py $(BUILD)/dualcore/model.m8 \
+	    --dim 64 --hidden 64 --heads 8 --kv-heads 2 --layers 1 \
+	    --seq 128 --ctx 128 --pattern 5; \
+	fi
+	./$(BUILD)/dualcore_probe $(BUILD)/dualcore/model.m8
+
+# The join bound is a platform property, so it gets its own probe with a short
+# deadline. A task with no cancellation point must not hang the caller.
+$(BUILD)/task_probe: task_probe.c rt_platform_posix.c \
+                     $(wildcard ../src/platform/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -DRT_TASK_JOIN_MS=200 \
+	  -DRT_TASK_JOIN_MS_TEST=200 -o $@ task_probe.c rt_platform_posix.c \
+	  $(LDLIBS)
+
+check-task: $(BUILD)/task_probe
+	./$(BUILD)/task_probe
+
+# Tokenizer memory and time. RT_TEST_TOKENIZER exposes the requested and
+# allocator-rounded index and scratch sizes measured by tok_parse().
+$(BUILD)/tokenizer_probe: tokenizer_probe.c ../src/core/tokenizer.c \
+                          ../src/core/tokenizer.h rt_platform_posix.c \
+                          $(wildcard ../src/platform/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -DRT_TEST_TOKENIZER -o $@ tokenizer_probe.c \
+	  ../src/core/tokenizer.c rt_platform_posix.c $(LDLIBS)
+
+check-tokenizer: $(BUILD)/tokenizer_probe
+	./$(BUILD)/tokenizer_probe
+
+# A failed sidecar replacement must leave the previous sidecar generating.
+# This probe needs allocation fault injection, so it has its own build.
+$(BUILD)/moe_transaction_probe: moe_transaction_probe.c rt_faults.c $(CORE) \
+                                $(wildcard ../src/*.h) \
+                                $(wildcard ../src/core/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -DRT_TEST_FAULTS -o $@ \
+	  moe_transaction_probe.c rt_faults.c $(CORE) dot_s8_host.c \
+	  rt_platform_posix.c $(LDLIBS)
+
+check-moe-transaction: $(BUILD)/moe_transaction_probe
+	./check_moe_transaction.sh
 
 # The serving contract is a header, so its gate is a C++ compile and a fake
 # backend. It must not need Arduino.h, FreeRTOS or the engine sources.

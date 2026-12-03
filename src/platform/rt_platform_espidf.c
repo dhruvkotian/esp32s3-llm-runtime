@@ -219,8 +219,11 @@ int rt_task_wait_ms(uint32_t timeout_ms) {
   return ulTaskNotifyTake(pdTRUE, ticks) > 0 ? 0 : -1;
 }
 
-void rt_task_stop(void *handle) {
+int rt_task_stop(void *handle) {
   if (handle) {
+    // FreeRTOS removes the task immediately and leaves stack reclamation to
+    // the idle task, so this call itself cannot block on the task body.
     vTaskDelete((TaskHandle_t)handle);
   }
+  return 0;
 }
