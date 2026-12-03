@@ -13,8 +13,8 @@
 
 #define RT_VERSION_MAJOR 0
 #define RT_VERSION_MINOR 6
-#define RT_VERSION_PATCH 2
-#define RT_VERSION_STRING "0.6.2"
+#define RT_VERSION_PATCH 3
+#define RT_VERSION_STRING "0.6.3"
 
 // 0 when the running runtime satisfies a `runtime_min` of maj.min.patch.
 static inline int rt_version_check(int maj, int min, int patch)

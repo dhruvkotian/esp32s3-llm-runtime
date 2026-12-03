@@ -12,8 +12,8 @@ regenerate bit for bit from `v0.4.0`. The working tree is never archived, so an
 uncommitted edit cannot leak into a release.
 
 ```sh
-tools/release_archive.py --ref v0.6.2 --out dist
-tools/release_archive.py --ref v0.6.2 --out dist --check
+tools/release_archive.py --ref v0.6.3 --out dist
+tools/release_archive.py --ref v0.6.3 --out dist --check
 ```
 
 The tool writes:
@@ -43,7 +43,8 @@ URL, so a later release needs no second submission.
 | `library.properties` with all required fields | present |
 | `library.json` for PlatformIO | present, version checked against `library.properties` |
 | Header whose name matches the library name | `src/ESP32-S3_LLM_Runtime.h`, which includes `LlmRuntime.h` |
-| Examples that compile | 14 examples, compiled in CI |
+| Examples that compile | 14 Arduino examples, compiled in CI |
+| Native integration | `examples/idf_minimal`, built with ESP-IDF 5.4.4 on the board |
 | `arduino-lint --library-manager update --compliance specification` | 0 errors, 1 warning |
 | Reproducible archive and checksums | `tools/release_archive.py` |
 
@@ -70,7 +71,7 @@ The indexer log for this library is at
 ## PlatformIO
 
 Status: **decided: supported as a source dependency, not submitted to the
-PlatformIO Registry for v0.6.2.**
+PlatformIO Registry for v0.6.3.**
 
 `library.json` is present so a PlatformIO project can depend on the library
 directly:
@@ -81,7 +82,7 @@ platform = espressif32
 board = esp32-s3-devkitc-1
 framework = arduino
 board_build.arduino.memory_type = qio_opi
-lib_deps = https://github.com/dhruvkotian/esp32s3-llm-runtime.git#v0.6.2
+lib_deps = https://github.com/dhruvkotian/esp32s3-llm-runtime.git#v0.6.3
 ```
 
 The reasons not to submit to the PlatformIO Registry yet:
@@ -96,7 +97,7 @@ The reasons not to submit to the PlatformIO Registry yet:
 - A source dependency from the tag is reproducible and needs no registry
   account.
 
-The decision is revisited after v0.6.2 has been used from the source route. If
+The decision is revisited after v0.6.3 has been used from the source route. If
 the registry is added, it is a new, documented step, not an assumption.
 
 ## Version numbers

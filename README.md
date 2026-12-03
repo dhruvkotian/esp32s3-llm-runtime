@@ -12,14 +12,14 @@ runs any supported model shape instead of one hardcoded network.
 
 *The ESP32-S3 DevKit used for the measurements, USB attached.*
 
-Current release: **v0.6.2**. The engine and the v0.1.0 reference token ids are
-unchanged from the first published build. v0.6.2 is a documentation and
-installation release: it fixes the consumer build command and the model path in
-the getting-started flow, and adds verified Library Manager captures. There is
-no inference or API change from v0.6.1, which fixed the dual-core attention
-worker and the serving queue depth found on hardware. See
+Current release: **v0.6.3**. The reference token ids are unchanged. v0.6.3
+adds host and board evidence for the attention path at head sizes 8, 16 and 32,
+extends the INT8 K/V cache to head sizes 16 and 32 and the narrow 8-wide
+single-KV case, fixes worker teardown and tokenizer cancellation defects, and
+adds a native ESP-IDF build of the same engine. It does not widen the general
+model envelope: a model still has to fit the documented shape limits. See
 [`CHANGELOG.md`](CHANGELOG.md) and
-[`docs/RELEASE_NOTES_v0.6.2.md`](docs/RELEASE_NOTES_v0.6.2.md).
+[`docs/RELEASE_NOTES_v0.6.3.md`](docs/RELEASE_NOTES_v0.6.3.md).
 
 ## What it does
 
@@ -76,7 +76,7 @@ in [`docs/NO-PSRAM.md`](docs/NO-PSRAM.md). Full details are in
    Libraries**, or install the pinned version from the command line:
 
    ```sh
-   arduino-cli lib install "ESP32-S3 LLM Runtime@0.6.2"
+   arduino-cli lib install "ESP32-S3 LLM Runtime@0.6.3"
    ```
 
    To work from a checkout instead, clone it and pass `--library` to the build:
@@ -188,9 +188,10 @@ token count, or a negative `RT_ERR_*` code, and calls back with each byte piece.
 This is the complete output of `minimal_generate` on the reference board,
 captured after installing **ESP32-S3 LLM Runtime 0.6.1** from the Arduino
 Library Manager, compiling the sketch with the consumer command above, and
-flashing it. The 0.6.2 source has the same inference code and the same build
-path; only the version string changed. The model on the card is the default
-search path, `/sdcard/models/default.m8`. The capture is
+flashing it. The 0.6.3 build keeps the reference model's ids and build path;
+the version string and the added geometry and integration documentation
+changed. The model on the card is the default search path,
+`/sdcard/models/default.m8`. The capture is
 [`logs/hw/minimal_generate_2026-12-02_cold.log`](logs/hw/minimal_generate_2026-12-02_cold.log).
 
 ```

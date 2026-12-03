@@ -4,10 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.3] - 2026-12-03
+
+Attention geometry and native integration release. The reference model's token
+ids are unchanged. The Layer 2 public API stays source-compatible, and the
+Layer 1 facade gains two additive calls.
 
 ### Added
 
+- INT8 K/V cache coverage for head sizes 16 and 32, and the narrow 8-wide
+  single-KV case. A 16-byte K record holds one 16-wide head or two halves of a
+  32-wide head. An 8-wide model with more than one KV head still requires an
+  even KV-head count. Odd head sizes and the 8-wide odd-KV layout are refused
+  before allocation. This is a kernel geometry change; it does not widen the
+  general model envelope.
+- Complete attention-path evidence for head sizes 8, 16 and 32 crossed with
+  8, 2 and 1 KV heads. Nine deterministic fixtures are compared with the
+  independent fp32 numpy reference at 67 positions per cell on the host, then
+  run on the board for 297 checks. This covers the attention geometry matrix;
+  it does not make every model that uses one of these head sizes a supported
+  model. See `docs/GEOMETRY-VALIDATION.md`.
 - Native ESP-IDF integration. The repository root is an ESP-IDF component
   that builds the same Layer 1 engine as the Arduino adapter, with no Arduino
   header in the native build. `examples/idf_minimal` mounts the card, loads
@@ -15,12 +31,27 @@ All notable changes to this project are documented here. The format follows
   `tools/run_idf_minimal.py` repeats the build, flash and capture. The same
   prompt produces the same 32-token continuation under both integrations. See
   `docs/NATIVE-INTEGRATION.md`.
-- Complete attention-path evidence for head sizes 8, 16 and 32 crossed with
-  8, 2 and 1 KV heads. Nine deterministic fixtures are compared with the
-  independent fp32 numpy reference on the host, then run on the board for 297
-  checks. This covers the attention geometry matrix; it does not make every
-  model that uses one of these head sizes a supported model. See
-  `docs/GEOMETRY-VALIDATION.md`.
+- Layer 1 additions: `rt_core_unbind_moe()` drops a bound sidecar and keeps
+  the dense model loaded, and `rt_core_encode_ex()` adds cancellation and a
+  distinct capacity result to token encoding.
+
+### Fixed
+
+- Dual-core attention worker lifetime. The caller now waits with a bounded
+  deadline, cancels and joins before it recomputes the worker's head rows, and
+  refuses to reuse the model when the target's task stop cannot join. A
+  retired split is retried by re-applying the worker policy. The
+  `RT_TEST_ATTN` delay hooks are compiled only in validation builds.
+- Tokenizer cancellation and capacity. `tok_encode_ex()` reports
+  `TOK_ERR_CANCELLED` and `TOK_ERR_CAPACITY` instead of truncating a prompt,
+  and the runtime propagates those errors. Parsing builds a sorted vocabulary
+  index, so encoding uses a binary search rather than a scan per piece.
+- Transactional MoE binding. A candidate sidecar is staged while the previous
+  one is still live, and the previous state is restored if the bind fails.
+  A failed prefill also clears the sequence before the error is reported.
+- Provenance records. `SOURCES.sha256` and
+  `provenance/core-vs-798a075.patch` now match the hardening and INT8 K/V
+  changes, and applying the patch to `798a075` reproduces every core file.
 
 ### Changed
 
@@ -29,6 +60,8 @@ All notable changes to this project are documented here. The format follows
   query-to-KV ratio, and compares logits with the independent reference. It
   still checks int8 K/V against fp32 K/V across the hot window and every
   four-at-a-time tail.
+- CI runs `arduino-lint` in update mode, which is the supported mode once the
+  library name is present in the Library Manager index.
 
 ## [0.6.2] - 2026-12-03
 
@@ -667,6 +700,9 @@ load before assuming it.
 - No model cache or multi-model switching yet.
 - Affinity is measured on an idle loop, not under an application load.
 
+[0.6.3]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.6.3
+[0.6.2]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.6.2
+[0.6.1]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.6.1
 [0.6.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.6.0
 [0.5.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dhruvkotian/esp32s3-llm-runtime/releases/tag/v0.4.0
