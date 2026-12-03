@@ -294,9 +294,12 @@ int rt_plan_compute(const rt_plan_model_t *model, const rt_plan_config_t *cfg,
         out->kv_internal = sat32((uint64_t)out->kv_internal +
                                  add(&p, "kv deq v", RESIDENT, RT_TIER_INTERNAL,
                                      (uint64_t)hs * 4, 0, false, true));
+        // A 32-wide head needs two 16-byte query vectors; 8- and 16-wide
+        // heads need one. Unsupported head sizes still reserve one vector.
+        int qstride = hs == 32 ? 32 : 16;
         out->kv_internal = sat32((uint64_t)out->kv_internal +
                                  add(&p, "kv qpad", RESIDENT, RT_TIER_INTERNAL,
-                                     (uint64_t)Nh * 16, 16, false, true));
+                                     (uint64_t)Nh * qstride, 16, false, true));
         out->kv_internal = sat32((uint64_t)out->kv_internal +
                                  add(&p, "kv qscale", RESIDENT, RT_TIER_INTERNAL,
                                      (uint64_t)Nh * 4, 0, false, true));

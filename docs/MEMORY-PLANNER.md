@@ -176,8 +176,8 @@ from the largest block. On the reference board it reproduces the measured
 stories260k split of 227,840 B internal and 32,768 B PSRAM for the quantised
 bytes.
 
-The int8 KV buffers are counted whenever `kv_int8` is set, even when
-`head_size != 8` disables the fast path. That is what the runtime actually
+The int8 KV buffers are counted whenever `kv_int8` is set, even when an
+unsupported head size disables the fast path. That is what the runtime actually
 allocates today. Making the allocation conditional is a separate optimisation,
 to be measured after the planner is validated.
 

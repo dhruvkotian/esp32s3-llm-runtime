@@ -57,7 +57,11 @@ const char *rt_kv_kernel(int dim, int heads)
     if (dim <= 0 || heads <= 0) {
         return "fp32";
     }
-    // The INT8 query packing writes two 8-byte groups per head, so only
-    // head_size 8 is valid. llm.c applies the same guard.
-    return (dim / heads == 8) ? "int8" : "fp32";
+    // The int8 K path addresses 16-byte records. Head sizes 8, 16 and 32
+    // are supported; other sizes use the fp32 K/V cache. kv_cache_alloc()
+    // applies the same rule, plus the even-kv-head requirement for the packed
+    // 8-wide form.
+    int head_size = dim / heads;
+    return (head_size == 8 || head_size == 16 || head_size == 32)
+               ? "int8" : "fp32";
 }

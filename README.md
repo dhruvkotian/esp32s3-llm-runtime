@@ -312,8 +312,8 @@ run is in [`docs/BENCHMARKING.md`](docs/BENCHMARKING.md).
 - **One resident model.** Switching is supported, and a failed load rolls back
   to the previous model. Two models cannot be active at once, and there is no
   cache of several loaded models.
-- **INT8 K/V needs `head_size == 8`.** Other head sizes automatically use the
-  fp32 K/V cache. That path is correct and tested, and it is slower.
+- **INT8 K/V needs `head_size` 8, 16 or 32.** Other head sizes automatically
+  use the fp32 K/V cache. That path is correct and tested, and it is slower.
 - **Blocking generation.** `generate()` is serialised by the caller. There is
   no asynchronous API.
 - **One board profile.** The SD pins default to the validated S3-CAM wiring

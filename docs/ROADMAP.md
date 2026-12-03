@@ -107,9 +107,9 @@ envelope. Specialised kernels remain, behind explicit shape guards.
 - [x] Generic dimensions work where practical. The 64-dimensional fast path,
       SIMD kernels and tiled paths are retained with explicit shape guards;
       they are not replaced by generic loops merely to claim generality. The
-      INT8 KV `head_size == 8` guard landed in v0.2.0, and the full envelope is
-      enforced as of this release. `synthetic48-q8` exercises a different
-      geometry end to end.
+      INT8 KV head-size guard landed in v0.2.0 and the path was widened to head
+      sizes 8, 16 and 32 after v0.6.2. The full envelope is enforced as of this
+      release. `synthetic48-q8` exercises a different geometry end to end.
 - [x] Dimensions, heads, layers, strides, lookup tables, vector tile sizes and
       stack assumptions are audited. `docs/ENVELOPE.md` records each guard. The
       audit found and fixed a one-entry overflow read in the silu/exp

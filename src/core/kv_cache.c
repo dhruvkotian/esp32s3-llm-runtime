@@ -104,7 +104,20 @@ int kv_cache_alloc(kv_cache_t *kv, int dim, int layers, int kv_dim, int heads,
     kv->heads = heads;
     kv->kv_heads = kv_heads;
     kv->head_size = head_size;
-    kv->int8_cache = KV_INT8 != 0;
+    // The int8 K record is addressed in 16-byte chunks. Head sizes 8, 16 and
+    // 32 are supported: 8 is either the packed two-heads-per-record form or a
+    // narrow single-head form, 16 is one full vector, and 32 is two vectors.
+    // Other head sizes keep int8 weights but use the fp32 K/V cache.
+#if KV_INT8
+    // With 8-wide heads and more than one KV head, two heads share a 16-byte
+    // record, so kv_heads must be even. A single KV head is the narrow form.
+    bool head8 = head_size == 8 &&
+                 (kv_heads == 1 || (kv_heads & 1) == 0);
+    kv->int8_cache = head8 || head_size == 16 || head_size == 32;
+#else
+    kv->int8_cache = false;
+#endif
+    kv->q_stride = kv->int8_cache ? ((head_size + 15) & ~15) : 0;
     kv->hot = hot < 0 ? 0 : (hot > capacity ? capacity : hot);
 
     const size_t pos = (size_t)layers * capacity;
@@ -112,17 +125,21 @@ int kv_cache_alloc(kv_cache_t *kv, int dim, int layers, int kv_dim, int heads,
     kv->k = kva(pos * kv_dim * sizeof(float), false, false);
     kv->v = kva(pos * kv_dim * sizeof(float), false, false);
 #if KV_INT8
-    kv->kq = kva(pos * kv_dim, false, true);
-    kv->vq = kva(pos * kv_dim, false, true);
-    kv->ks = kva(pos * kv_heads * sizeof(float), false, false);
-    kv->vs = kva(pos * kv_heads * sizeof(float), false, false);
-    kv->ktmp = kva((size_t)kv_dim * sizeof(float), true, false);
-    kv->vtmp = kva((size_t)kv_dim * sizeof(float), true, false);
-    kv->kdeq = kva((size_t)head_size * sizeof(float), true, false);
-    kv->vdeq = kva((size_t)head_size * sizeof(float), true, false);
-    kv->qpad = kva((size_t)heads * 16, true, true);
-    kv->qscale = kva((size_t)heads * sizeof(float), true, false);
-    kv->a8 = kva((size_t)capacity, true, true);
+    {
+        size_t qpad_bytes = (size_t)heads *
+            (kv->int8_cache ? (size_t)kv->q_stride : (size_t)16);
+        kv->kq = kva(pos * kv_dim, false, true);
+        kv->vq = kva(pos * kv_dim, false, true);
+        kv->ks = kva(pos * kv_heads * sizeof(float), false, false);
+        kv->vs = kva(pos * kv_heads * sizeof(float), false, false);
+        kv->ktmp = kva((size_t)kv_dim * sizeof(float), true, false);
+        kv->vtmp = kva((size_t)kv_dim * sizeof(float), true, false);
+        kv->kdeq = kva((size_t)head_size * sizeof(float), true, false);
+        kv->vdeq = kva((size_t)head_size * sizeof(float), true, false);
+        kv->qpad = kva(qpad_bytes, true, true);
+        kv->qscale = kva((size_t)heads * sizeof(float), true, false);
+        kv->a8 = kva((size_t)capacity, true, true);
+    }
 #endif
     kv->att = kva((size_t)capacity * sizeof(float), true, false);
 #if DUAL_CORE
@@ -138,8 +155,9 @@ int kv_cache_alloc(kv_cache_t *kv, int dim, int layers, int kv_dim, int heads,
 
     bool ok = kv->k && kv->v && kv->att;
 #if KV_INT8
-    ok = ok && kv->kq && kv->vq && kv->ks && kv->vs && kv->ktmp && kv->vtmp &&
-         kv->kdeq && kv->vdeq && kv->qpad && kv->qscale && kv->a8;
+    ok = ok && kv->kq && kv->vq && kv->ks && kv->vs && kv->ktmp &&
+         kv->vtmp && kv->kdeq && kv->vdeq && kv->qpad && kv->qscale &&
+         kv->a8;
 #endif
 #if DUAL_CORE
     ok = ok && kv->att2 && kv->a8_2;
@@ -199,7 +217,7 @@ size_t kv_cache_fp32_bytes(const kv_cache_t *kv)
 
 size_t kv_cache_int8_bytes(const kv_cache_t *kv)
 {
-    if (!kv || !kv->int8_cache) {
+    if (!kv) {
         return 0;
     }
     size_t n = 2 * (size_t)kv->layers * kv->capacity * kv->kv_dim;
@@ -237,7 +255,8 @@ size_t kv_cache_scratch_bytes(const kv_cache_t *kv)
     n += 2 * (size_t)kv->kv_dim * sizeof(float);      // ktmp, vtmp
     n += 2 * (size_t)kv->head_size * sizeof(float);   // kdeq, vdeq
     n += (size_t)kv->capacity;                        // a8
-    n += (size_t)kv->heads * 16;                      // qpad
+    n += (size_t)kv->heads *
+         (kv->int8_cache ? (size_t)kv->q_stride : (size_t)16);  // qpad
     n += (size_t)kv->heads * sizeof(float);           // qscale
 #endif
     return n;

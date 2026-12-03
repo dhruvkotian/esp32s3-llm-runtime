@@ -39,7 +39,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 .PHONY: all models run check-backend check-affinity check-manifest \
         check-version check-untrusted check-envelope check-moe check-moe-cache \
         check-moe-faults check-storage check-tools check-alloc check-plan check-kv \
-        check-dualcore check-task check-tokenizer \
+        check-geometry check-dualcore check-task check-tokenizer \
         check-moe-transaction check-serving \
         check-model-tool check-bench-reports check-compat-table atomicity clean
 
@@ -129,6 +129,18 @@ $(BUILD)/kv_probe: kv_probe.c $(CORE) $(wildcard ../src/*.h) \
 
 check-kv: $(BUILD)/kv_probe
 	./$(BUILD)/kv_probe
+
+# The P2 geometry matrix: head sizes 8, 16 and 32 crossed with 8, 2 and 1 KV
+# heads. Each cell compares the int8 K/V cache with the fp32 K/V cache on the
+# same weights, including the four-at-a-time tail positions.
+$(BUILD)/geometry_probe: geometry_probe.c $(CORE) $(wildcard ../src/*.h) \
+                         $(wildcard ../src/core/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ geometry_probe.c $(CORE) \
+	  dot_s8_host.c rt_platform_posix.c $(LDLIBS)
+
+check-geometry: $(BUILD)/geometry_probe
+	./check_geometry.sh
 
 # The worker protocol stress gate needs its own build: RT_TEST_ATTN adds the
 # delay hooks and DC_TIMEOUT_MS is shortened so a forced timeout is cheap.

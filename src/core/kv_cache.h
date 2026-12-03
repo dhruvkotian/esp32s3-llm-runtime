@@ -25,7 +25,8 @@ typedef struct {
     int head_size;
     int hot;          // fp32 hot-window positions, 0 when disabled
     int rope_stride;  // dim / 2, 0 when the table could not be allocated
-    bool int8_cache;  // the build has the int8 K/V path
+    int q_stride;     // bytes per packed int8 query head, 0 when unused
+    bool int8_cache;  // this geometry uses the int8 K/V path
 
     // fp32 K/V. Always allocated, even when the int8 path is active: the
     // short-context and wide-head paths read them, and the planner counts
@@ -73,7 +74,8 @@ void kv_cache_truncate(kv_cache_t *kv, int len);
 // when `pos` is out of order.
 int kv_cache_commit(kv_cache_t *kv, int pos);
 
-// True when the int8 K cache can be addressed: built in and 8-wide heads.
+// True when this model uses the int8 K/V cache with 8-wide heads, the packed
+// path that shares one 16-byte record between two KV heads.
 bool kv_cache_fast8(const kv_cache_t *kv);
 
 // Bytes held by each group, for the planner and the benchmark. `int8_bytes`

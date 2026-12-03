@@ -27,6 +27,7 @@ The bounds live in `src/core/llm.h` (`LLM_ENV_*`), are re-exported by
 | `heads % kv_heads` | 0 | `kv_mul = heads / kv_heads` indexes the shared K/V head. |
 | `dim % heads` | 0 | `head_size = dim / heads` must be an integer. |
 | `head_size` | 1 to 256 | `quant_query()` pads each head to 16 bytes; 256 is a generous structural cap. |
+| `kv_heads` when `head_size` is 8 | 1, or an even count | The packed 8-wide K record holds two KV heads; a single KV head uses the narrow dot. |
 | `vocab` | 259 to 65535 | The tokenizer needs `<unk>`, `<s>`, `</s>` plus the 256 byte-fallback tokens. |
 | `seq` | 1 to 8192 | The embedding and rotary tables are sized by sequence length. |
 | `ctx` | clamped to `seq` | Existing behaviour: absent, zero or larger than `seq` means "use `seq`". |
@@ -37,12 +38,14 @@ container:
 | Build option | Constraint | Why |
 |---|---|---|
 | `DMA_PREFETCH=1` | `ctx % 64 == 0` | The V cache is stored in 64-position tiles. |
-| `KV_INT8=1` | `head_size == 8` for the INT8 K/V path | The query packing writes two 8-byte groups per head. Other head sizes keep INT8 weights and use the fp32 K/V cache. |
+| `KV_INT8=1` | `head_size` 8, 16 or 32 for the INT8 K/V path | A 16-byte K record holds one 8-wide head per half (two KV heads), one 16-wide head, or two halves of a 32-wide head. Other head sizes keep INT8 weights and use the fp32 K/V cache. |
 | `MOE_ACCESS_MODE` | sidecar `layers <= 32`, `experts <= 8` | `moe_stats_t` and the trace buffer are fixed-size, and the layer mask is a `uint32`. |
 
 `KV_INT8` is the default. The head-size guard is a runtime branch, not a load
 failure: `synthetic48-q8` has `head_size = 12` and runs on the fp32 K/V
-fallback, which is correct and slower.
+fallback, which is correct and slower. For an 8-wide head with more than one
+KV head, two KV heads share each 16-byte record, so the KV-head count must be
+even; a single KV head uses the narrow eight-byte dot instead.
 
 ## Kernel shape guards
 
@@ -53,7 +56,7 @@ envelope is what makes those guards sufficient.
 |---|---|---|
 | int8 matmul (`dot_s8_i`, `llm_mm_s8_64`) | 16-byte aligned rows, `stride` a multiple of 16 | Every row stride is `(cols + 15) & ~15`; `quant_vec()` zero-fills `cols..stride`, so the vector tail is real data, not a read past the activation. |
 | 64-column tile | `stride == 64` means the activation is exactly four vector registers | The fast path is selected by the stride, not by `dim`, so a padded 49..64 column matrix takes it safely. |
-| INT8 K/V cache | `head_size == 8`, because two 8-wide heads share a 16-byte record | `kv8 = q8 && head_size == 8` in `forward_impl()`; other head sizes use fp32 K/V. |
+| INT8 K/V cache | `head_size` 8, 16 or 32 | `kv8 = q8 && kv->int8_cache` in `forward_impl()`; `kv_cache_alloc()` enables 8, 16 and 32 and uses fp32 K/V for every other size. |
 | RoPE table | `dim` is even | Envelope rule; `rope_stride = dim / 2`. |
 | silu/exp interpolation | index `i + 1` must exist when `t` clamps to `LUT_N` | The tables have `LUT_N + 2` entries; the extra static entry is zero and is multiplied by `f == 0`. |
 | Inspect path | 8 KiB Arduino loop stack | Header parsing is heap-backed and `rt_model_find()` uses constant stack. |

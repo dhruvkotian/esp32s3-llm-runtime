@@ -526,6 +526,14 @@ int llm_check_shape(const llm_shape_t *s, const char **why)
     } else if (s->dim / s->heads < LLM_ENV_HEAD_SIZE_MIN ||
                s->dim / s->heads > LLM_ENV_HEAD_SIZE_MAX) {
         r = "head_size outside 1..256";
+    } else if ((s->dim / s->heads & 1) != 0) {
+        r = "head_size must be even for the rotary pairs";
+    } else if (s->dim / s->heads == 8 && s->kv_heads > 1 &&
+               (s->kv_heads & 1) != 0) {
+        // The packed 8-wide int8 K record holds two KV heads. An odd count
+        // above one would leave the last record without its second half, so
+        // the K row stride cannot address it safely.
+        r = "head_size 8 needs one or an even number of kv_heads";
     } else if (s->vocab < LLM_ENV_VOCAB_MIN ||
                s->vocab > LLM_ENV_VOCAB_MAX) {
         r = "vocab outside 259..65535 (the tokenizer needs 259 byte tokens)";
@@ -877,9 +885,10 @@ static void quant_head(const float *src, int8_t *dst, float *scale, int n)
 // a 16-byte vector that lines up with its KV head inside the 32-byte K record.
 // The other half stays zero, so one 16-lane VMULAS yields that head's score.
 static void quant_query(const float *q, int8_t *qpad, float *scale,
-                        int n_heads, int kv_mul, int hs)
+                        int n_heads, int kv_mul, int hs, int q_stride,
+                        bool packed8)
 {
-    memset(qpad, 0, (size_t)n_heads * 16);
+    memset(qpad, 0, (size_t)n_heads * (size_t)q_stride);
     for (int h = 0; h < n_heads; h++) {
         const float *src = q + h * hs;
         float mx = 0.0f;
@@ -893,7 +902,12 @@ static void quant_query(const float *q, int8_t *qpad, float *scale,
         scale[h] = s;
         float inv = 1.0f / s;
         int g = h / kv_mul;
-        int8_t *dst = qpad + (size_t)h * 16 + (g & 1) * 8;
+        // With 8-wide heads and more than one KV head, two heads share a
+        // 16-byte record, so the query goes in the half matching g. A
+        // single-head model uses the full lane at offset 0. Head sizes 16
+        // and 32 fill one and two full vectors respectively.
+        int8_t *dst = qpad + (size_t)h * (size_t)q_stride +
+                      (packed8 ? (size_t)(g & 1) * 8 : 0);
         for (int i = 0; i < hs; i++) {
             int v = round_to_int(src[i] * inv);
             if (v > 127) v = 127;
@@ -1007,11 +1021,11 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
                        uint64_t *aprof, const volatile bool *stop)
 {
     const int kv = m->kv_dim, hs = m->head_size;
-    // The int8 K cache packs two heads of exactly 8 values into each 16-byte
-    // record. A larger head cannot be addressed that way, so those models keep
-    // the fp32 K/V cache even when the weights are int8. Without this guard
-    // quant_query() writes past qpad and corrupts the heap.
-    const bool kv8 = q8 && hs == 8;
+    // kv_cache_alloc() only enables the int8 cache for head sizes 8, 16 and
+    // 32, which are the sizes the packed K path can address without reading
+    // past a record. Everything else stays on the fp32 K/V cache even when
+    // the weights are int8.
+    const bool kv8 = q8 && m->kv.int8_cache;
     const float att_scale = 1.0f / sqrtf((float)hs);
     const int tsplit = (pos + 1 < m->kv.hot) ? pos + 1 : m->kv.hot;
     const size_t loff = (size_t)l * m->ctx * kv;
@@ -1044,13 +1058,17 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
         const float *kb = m->kv.k
             ? m->kv.k + loff + (size_t)g * hs : NULL;
 #if KV_INT8
-        // Two KV heads share each 16-byte chunk, so g/2 selects the chunk
-        // and g&1 selects the half that quant_query() filled.
-        const int8_t *kqb = m->kv.kq + loff + (size_t)(g / 2) * 16;
+        // With 8-wide heads and more than one KV head, two heads share each
+        // 16-byte chunk: g/2 selects the chunk. With one KV head there is no
+        // pair, so the narrow dot reads exactly eight bytes. Heads 16 and 32
+        // are laid out contiguously per KV head and read one or two vectors.
+        const bool narrow8 = kv8 && hs == 8 && m->n_kv_heads == 1;
+        const int8_t *kqb = m->kv.kq + loff +
+            (hs == 8 ? (size_t)(g / 2) * 16 : (size_t)g * hs);
         // Scales are [layer][kv_head][pos], so one head walks contiguous
         // floats over positions instead of every fourth float.
         const float *ksb = m->kv.ks + ((size_t)l * m->n_kv_heads + g) * m->ctx;
-        const int8_t *qp = m->kv.qpad + (size_t)h * 16;
+        const int8_t *qp = m->kv.qpad + (size_t)h * m->kv.q_stride;
         const float qs = m->kv.qscale[h];
 #endif
 #if KV_INT8
@@ -1060,16 +1078,42 @@ static void attn_heads(llm_t *m, int l, int pos, bool q8,
                 att[t] = dot_f32_head(qh, khotb + (size_t)t * hs, hs) * att_scale;
             }
             int t = tsplit;
-            for (; t + 3 <= pos; t += 4) {
-                int32_t acc[4];
-                llm_dot16x4_s8(qp, kqb + (size_t)t * kv, kv, acc);
-                for (int j = 0; j < 4; j++) {
-                    att[t + j] = (float)acc[j] * qs * ksb[t + j] * att_scale;
+            if (narrow8) {
+                // The scalar dot's eight-byte tail is exact and does not
+                // require the 16-byte alignment of the vector record.
+                const int8_t *q8p = qp + (size_t)(g & 1) * 8;
+                for (; t <= pos; t++) {
+                    int32_t acc = llm_dot_s8(q8p, kqb + (size_t)t * kv, hs);
+                    att[t] = (float)acc * qs * ksb[t] * att_scale;
                 }
-            }
-            for (; t <= pos; t++) {
-                int32_t acc = llm_dot16_s8(qp, kqb + (size_t)t * kv);
-                att[t] = (float)acc * qs * ksb[t] * att_scale;
+            } else {
+                // Int8 positions, four at a time. For an 8-wide head the
+                // zero half of qp cancels the neighbouring KV head in the
+                // same 16-byte chunk. A 32-wide head needs two vectors.
+                for (; t + 3 <= pos; t += 4) {
+                    int32_t acc[4];
+                    llm_dot16x4_s8(qp, kqb + (size_t)t * kv, kv, acc);
+                    if (hs == 32) {
+                        int32_t hi[4];
+                        llm_dot16x4_s8(qp + 16, kqb + (size_t)t * kv + 16,
+                                       kv, hi);
+                        for (int j = 0; j < 4; j++) {
+                            acc[j] += hi[j];
+                        }
+                    }
+                    for (int j = 0; j < 4; j++) {
+                        att[t + j] = (float)acc[j] * qs * ksb[t + j] *
+                                     att_scale;
+                    }
+                }
+                for (; t <= pos; t++) {
+                    int32_t acc = llm_dot16_s8(qp, kqb + (size_t)t * kv);
+                    if (hs == 32) {
+                        acc += llm_dot16_s8(qp + 16,
+                                            kqb + (size_t)t * kv + 16);
+                    }
+                    att[t] = (float)acc * qs * ksb[t] * att_scale;
+                }
             }
         } else
 #endif
@@ -1431,8 +1475,9 @@ void llm_ffn_int8(llm_t *m, int layer, const float *xb, float *out)
 static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
 {
     const int dim = m->dim, kv = m->kv_dim, hid = m->hidden_dim, hs = m->head_size;
-    // See attn_heads(): the int8 K/V cache is only valid for 8-wide heads.
-    const bool kv8 = q8 && hs == 8;
+    // kv_cache_alloc() enables the int8 cache only for the head sizes the
+    // packed K path can address: 8, 16 and 32.
+    const bool kv8 = q8 && m->kv.int8_cache;
 
     if (m->dc_stuck) {
         // A worker that could not be joined may still read the model. No
@@ -1586,7 +1631,9 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
             // One quantisation of the query per position. The integer dot
             // below consumes this instead of dequantising K to fp32. Below
             // `hot` every position is served from the fp32 mirror, so skip it.
-            quant_query(m->qbuf, m->kv.qpad, m->kv.qscale, m->n_heads, m->kv_mul, hs);
+            quant_query(m->qbuf, m->kv.qpad, m->kv.qscale, m->n_heads,
+                        m->kv_mul, hs, m->kv.q_stride,
+                        hs == 8 && m->n_kv_heads > 1);
         }
 #endif
 

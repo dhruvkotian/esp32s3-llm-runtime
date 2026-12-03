@@ -56,6 +56,54 @@ if not bad:
 sys.exit(bad)
 EOF
 
+# --- geometry rules match the firmware's shape check ----------------------
+python3 - "$TOOL" <<'EOF' || fail=1
+import importlib.util
+import sys
+
+spec = importlib.util.spec_from_file_location("model_tool", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+def shape(dim, heads, kv_heads, hidden=16, layers=1, vocab=259, seq=64, ctx=64):
+    return {
+        "dim": dim, "hidden": hidden, "layers": layers, "heads": heads,
+        "kv_heads": kv_heads, "vocab": vocab, "seq": seq, "ctx": ctx,
+    }
+
+bad = 0
+# The int8 K/V path covers head sizes 8, 16 and 32.
+for dim, heads, kv in ((8, 1, 1), (64, 4, 2), (64, 2, 1)):
+    ok, why = mod.shape_check(shape(dim, heads, kv))
+    if not ok:
+        print(f"FAIL  shape {dim}/{heads}/{kv} refused: {why}")
+        bad = 1
+    if mod.kv_kernel(shape(dim, heads, kv)) != "int8":
+        print(f"FAIL  shape {dim}/{heads}/{kv} did not select int8 KV")
+        bad = 1
+# A packed 8-wide record holds two KV heads, so three cannot be addressed.
+ok, why = mod.shape_check(shape(48, 6, 3))
+if ok or "even number of kv_heads" not in why:
+    print(f"FAIL  head_size 8 with three KV heads: ok={ok} why={why!r}")
+    bad = 1
+if mod.kv_kernel(shape(48, 6, 3)) != "fp32":
+    print("FAIL  an unaddressable 8-wide layout did not fall back")
+    bad = 1
+# An odd head size cannot be paired for the rotary table.
+ok, why = mod.shape_check(shape(56, 8, 2))
+if ok or "head_size must be even" not in why:
+    print(f"FAIL  odd head_size accepted: ok={ok} why={why!r}")
+    bad = 1
+# An unsupported head size keeps int8 weights and selects fp32 K/V.
+ok, _ = mod.shape_check(shape(48, 4, 2))
+if not ok or mod.kv_kernel(shape(48, 4, 2)) != "fp32":
+    print("FAIL  head_size 12 should be accepted with fp32 KV")
+    bad = 1
+if not bad:
+    print("PASS  tool geometry rules match the firmware")
+sys.exit(bad)
+EOF
+
 # --- fixtures --------------------------------------------------------------
 gen() { # $1 = stem, $2 = extra make_test_model args
     python3 make_test_model.py "$TMP/$1.m8" "$TMP/$1.moe" $2 >/dev/null

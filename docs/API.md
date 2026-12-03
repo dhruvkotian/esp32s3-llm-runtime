@@ -356,7 +356,7 @@ by the direct path and the serving worker and covered by
   mode with per-expert CRC.
 - Geometry: the documented envelope in `docs/ENVELOPE.md`. A model outside it
   is refused before allocation.
-- Quantisation: INT8 weights. INT8 KV when `head_size == 8`, otherwise fp32 KV.
+- Quantisation: INT8 weights. INT8 KV for `head_size` 8, 16 or 32, otherwise fp32 KV.
 - Storage: SD is the default. Raw flash partition reads and a read-only mapping
   are the card-less backends.
 - There is no arbitrary Hugging Face support. Conversion targets the existing

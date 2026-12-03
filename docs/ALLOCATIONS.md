@@ -56,7 +56,7 @@ so a build that changes them changes the plan.
 | 16 | `vtmp` | `kv * 4` | internal | default | load | model |
 | 17 | `kdeq` | `hs * 4` | internal | default | load | model |
 | 18 | `vdeq` | `hs * 4` | internal | default | load | model |
-| 19 | `qpad` | `Nh * 16` | internal | 16 | load | model |
+| 19 | `qpad` | `Nh * q_stride` | internal | 16 | load | model |
 | 20 | `qscale` | `Nh * 4` | internal | default | load | model |
 | 21 | `a8` | `C` | internal | 16 | load | model |
 | 22 | `att2` | `C * 4` | internal | default | load | model |
@@ -77,10 +77,12 @@ allocation fails. That fallback keeps the runtime alive but moves a hot buffer
 to the slow tier, so the planner treats these rows as internal requirements and
 reports `INSUFFICIENT_INTERNAL` rather than silently accepting the spill.
 
-Rows 11 to 14 are allocated even when `hs != 8`. The int8 KV fast path is
-guarded, but `KV_INT8` is a compile-time choice, so `synthetic48` (hs 12) still
-pays for the int8 caches and scales. The planner counts them until a later
-commit makes the allocation conditional.
+Rows 11 to 14 are allocated even when `hs` is outside 8/16/32. The int8 KV
+fast path is guarded, but `KV_INT8` is a compile-time choice, so
+`synthetic48` (hs 12) still pays for the int8 caches and scales. The planner
+counts them until a later commit makes the allocation conditional.
+`q_stride` is 16 for 8- and 16-wide heads and 32 for a 32-wide head; the
+fallback still reserves 16.
 
 ## Int8 weights (`src/core/llm.c`, `llm_int8_alloc`)
 

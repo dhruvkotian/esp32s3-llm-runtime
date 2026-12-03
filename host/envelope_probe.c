@@ -61,6 +61,11 @@ static void run_shape_table(void)
         {"stories260K accepted", 64, 172, 5, 8, 4, 512, 512, 512, true, ""},
         {"synthetic48 accepted", 48, 128, 4, 4, 2, 512, 256, 256, true, ""},
         {"test fixture accepted", 8, 16, 1, 2, 1, 259, 64, 64, true, ""},
+        // The int8 K/V path covers head sizes 8, 16 and 32.
+        {"head_size 8 with one KV head accepted", 8, 16, 1, 1, 1, 259, 64, 64,
+         true, ""},
+        {"head_size 16 accepted", 64, 16, 1, 4, 2, 259, 64, 64, true, ""},
+        {"head_size 32 accepted", 64, 16, 1, 2, 1, 259, 64, 64, true, ""},
         // ctx is clamped to seq, as llm_init_config() always did.
         {"ctx zero clamps to seq", 64, 172, 5, 8, 4, 512, 512, 0, true, ""},
         {"ctx above seq clamps", 64, 172, 5, 8, 4, 512, 512, 9999, true, ""},
@@ -91,6 +96,9 @@ static void run_shape_table(void)
          "multiple of heads"},
         {"head_size above maximum", 1024, 16, 1, 2, 1, 259, 64, 64, false,
          "head_size outside"},
+        {"head_size 8 with three KV heads", 48, 16, 1, 6, 3, 259, 64, 64,
+         false, "even number of kv_heads"},
+        {"head_size odd", 56, 16, 1, 8, 2, 259, 64, 64, false, "even"},
         {"vocab below minimum", 8, 16, 1, 2, 1, 258, 64, 64, false,
          "vocab outside"},
         {"vocab above maximum", 8, 16, 1, 2, 1, 65536, 64, 64, false,
@@ -199,6 +207,10 @@ int main(int argc, char **argv)
     // 2. Kernel selection is stated, not inferred by the caller.
     check("head_size 8 selects int8 KV", strcmp(rt_kv_kernel(64, 8), "int8") == 0,
           rt_kv_kernel(64, 8));
+    check("head_size 16 selects int8 KV",
+          strcmp(rt_kv_kernel(64, 4), "int8") == 0, rt_kv_kernel(64, 4));
+    check("head_size 32 selects int8 KV",
+          strcmp(rt_kv_kernel(64, 2), "int8") == 0, rt_kv_kernel(64, 2));
     check("head_size 12 selects fp32 KV",
           strcmp(rt_kv_kernel(48, 4), "fp32") == 0, rt_kv_kernel(48, 4));
 

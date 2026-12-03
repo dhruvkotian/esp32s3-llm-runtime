@@ -116,8 +116,10 @@ the manifest and fails on any drift.
 ## Head-size finding
 
 The INT8 K cache packs two 8-wide heads into one 16-byte record. That layout
-is what lets one 16-lane dot product score two KV heads at once. It is only
-valid when `head_size == 8`.
+is what lets one 16-lane dot product score two KV heads at once. It is valid
+for 8-wide heads (with the narrow form for a single KV head), and for 16- and
+32-wide heads, which fill one and two records. This model has a 12-wide head,
+which none of those layouts covers.
 
 This model has `head_size = 12`. Before v0.2.0 the runtime did not guard that
 assumption. On the board, `quant_query()` wrote four bytes past `qpad` and the
@@ -127,9 +129,10 @@ the kind of defect a board run catches and a desktop run does not.
 
 The fix has two parts:
 
-1. The runtime computes `kv8 = q8 && head_size == 8`. Models with other head
-   sizes keep INT8 weights but use the fp32 K/V cache. No special case is
-   needed in the model or the manifest.
+1. The runtime computes `kv8 = q8 && kv->int8_cache`; `kv_cache_alloc()`
+   enables 8, 16 and 32. Models with any other head size keep INT8 weights but
+   use the fp32 K/V cache. No special case is needed in the model or the
+   manifest.
 2. When `kv8` is false, K and V are written directly into the fp32 cache
    instead of the temporary int8 staging buffers, so the fp32 attention path
    reads real data.
@@ -277,7 +280,7 @@ installer therefore uses POSIX file I/O on the VFS mount, not the `SD` object.
   skipped by the host build for the reference model too.
 - **Tiny grammar.** The model reproduces the synthetic corpus; it is not a
   general-purpose assistant.
-- **fp32 KV at runtime.** `head_size = 12` selects the fp32 K/V path. This is
+- **fp32 KV at runtime.** `head_size = 12` is outside 8/16/32 and selects the fp32 K/V path. This is
   correct and verified, but it is slower and uses more PSRAM than the INT8 KV
   path. A future model with `head_size = 8` would exercise the fast path.
 - **Greedy only.** The runtime does not sample.

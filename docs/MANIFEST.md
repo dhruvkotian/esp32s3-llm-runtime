@@ -159,12 +159,14 @@ where `kv_dim = dim * kv_heads / heads`. The second term is the per-head
 scale.
 
 `config.kv` declares the model's intended KV precision, but the runtime
-chooses the cache implementation from the shape. The INT8 K cache packs two
-8-wide heads into one 16-byte record, so it is used only when
-`head_size = dim / heads` is 8. Other head sizes keep INT8 weights and use the
-fp32 K/V cache. `memory.kv_bytes` is still the exact INT8 footprint; the fp32
-cache is a separate allocation. The second model in `models/` is an example:
-it has `head_size = 12` and runs on the fp32 fallback.
+chooses the cache implementation from the shape. The INT8 K cache addresses
+16-byte records: 8-wide heads use one half (two KV heads share a record, or a
+single KV head uses the narrow dot), 16-wide heads fill one record and
+32-wide heads fill two. It is used for `head_size = dim / heads` equal to 8,
+16 or 32. Other head sizes keep INT8 weights and use the fp32 K/V cache.
+`memory.kv_bytes` is still the exact INT8 footprint; the fp32 cache is a
+separate allocation. The second model in `models/` is an example: it has
+`head_size = 12` and runs on the fp32 fallback.
 
 `weights_bytes` is the container's own `q_bytes + scale_bytes + norm_bytes`.
 It is declared, not enforced: the internal/PSRAM split depends on the heap at

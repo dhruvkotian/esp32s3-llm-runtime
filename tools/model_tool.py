@@ -162,6 +162,10 @@ def shape_check(m8):
     head_size = dim // heads
     if outside("head_size", head_size):
         return False, "head_size outside 1..256"
+    if head_size & 1:
+        return False, "head_size must be even for the rotary pairs"
+    if head_size == 8 and kv_heads > 1 and kv_heads & 1:
+        return False, "head_size 8 needs one or an even number of kv_heads"
     if outside("vocab", vocab):
         return False, "vocab outside 259..65535 (the tokenizer needs 259 byte tokens)"
     if outside("seq", seq):
@@ -173,7 +177,14 @@ def shape_check(m8):
 
 
 def kv_kernel(m8):
-    return "int8" if m8["dim"] // m8["heads"] == 8 else "fp32"
+    head_size = m8["dim"] // m8["heads"]
+    if head_size not in (8, 16, 32):
+        return "fp32"
+    # The packed 8-wide form needs an even KV-head count unless there is a
+    # single KV head, which uses the narrow dot.
+    if head_size == 8 and m8["kv_heads"] != 1 and m8["kv_heads"] & 1:
+        return "fp32"
+    return "int8"
 
 
 def kv_bytes(m8, ctx=None):

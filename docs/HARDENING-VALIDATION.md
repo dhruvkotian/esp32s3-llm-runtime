@@ -75,6 +75,8 @@ The same changes are covered by the host gates:
   replacement is then made to fail one at a time: 5 binds failed, 19 succeeded,
   and every refusal left the previous sidecar generating its original ids.
   The probe is clean under ASan and UBSan.
+- `check-geometry`: the nine-cell matrix (head size 8, 16 and 32 by 8, 2 and 1
+  KV heads), 15 checks per cell, including the four-at-a-time tail positions.
 - The full host gate list passes with no failures, and `make atomicity` passes
   11 of 11.
 

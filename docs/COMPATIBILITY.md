@@ -118,21 +118,27 @@ and the arithmetic for a meter trace.
 
 ## Kernel shape constraints
 
-The INT8 K cache packs two 8-wide heads into one 16-byte record, so one
-16-lane dot product can score two KV heads at once. That layout requires
-`head_size == 8`.
+The INT8 K cache addresses 16-byte records. An 8-wide head uses one half of a
+record: with more than one KV head, two KV heads share it and one 16-lane dot
+scores both; with a single KV head, the narrow eight-byte dot reads only its
+own half. A 16-wide head fills one record and a 32-wide head fills two. The
+runtime enables this path for `head_size` 8, 16 and 32.
 
-Models with a different head size keep INT8 weights and use the fp32 K/V
-cache. The runtime selects this automatically; the model and manifest do not
-need a special case. The fallback was added in v0.2.0 after a board run found
-that `quant_query()` wrote past `qpad` for `head_size = 12`. The ASan/UBSan
-regression in `host/check_untrusted.sh` now generates 32 tokens with
-`synthetic48-q8`, which crosses the point where the fast path would have been
-read.
+Models with any other head size keep INT8 weights and use the fp32 K/V cache.
+The runtime selects this automatically; the model and manifest do not need a
+special case. The fp32 fallback was added in v0.2.0 after a board run found
+that `quant_query()` wrote past `qpad` for `head_size = 12`. The geometry
+audit then found the corresponding read past the last K record for a single KV
+head, which the narrow eight-byte dot fixes. The ASan/UBSan regression in
+`host/check_untrusted.sh` still generates 32 tokens with `synthetic48-q8`.
+
+`host/check_geometry.sh` runs the nine-cell matrix: head size 8, 16 and 32
+crossed with 8, 2 and 1 KV heads. Each cell compares the int8 cache against
+the fp32 cache on the same weights, checks the hot window bit for bit, and
+checks top-1 agreement across the four-at-a-time tail positions.
 
 This is a kernel constraint, not a model-format constraint. v0.3.0 documents
-and enforces the full supported envelope; the INT8 KV guard is already in
-place.
+and enforces the full supported envelope.
 
 
 ## Reading the throughput column

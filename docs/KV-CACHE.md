@@ -59,7 +59,7 @@ requested, so the heap layout does not change.
 | `a8`, `a8_2` | `capacity` each | internal | folded softmax weights |
 | `ktmp`, `vtmp` | `2 * kv_dim * 4` | internal | current-position K/V |
 | `kdeq`, `vdeq` | `2 * head_size * 4` | internal | dequantised head |
-| `qpad` | `heads * 16` | internal | packed int8 query |
+| `qpad` | `heads * q_stride` | internal | packed int8 query; `q_stride` is 16 for 8/16-wide heads and 32 for 32-wide heads |
 | `qscale` | `heads * 4` | internal | query scale |
 
 `capacity` is the configured context length. Before Stage 3B it is always the
@@ -67,9 +67,10 @@ model's `ctx`, so the totals match the Stage 1 measurement. The manager does
 not decide the capacity; `llm_init_config()` passes it in.
 
 The fp32 caches are always allocated, even when the int8 path is active and
-even when `head_size != 8` disables that path. This is deliberate: the planner
-models the runtime as it allocates today. Removing the unnecessary buffers is
-a separate optimisation, and it must be validated on its own.
+even when an unsupported head size disables that path. This is deliberate: the
+planner models the runtime as it allocates today, and `memory.kv_bytes` is the
+exact int8 footprint. Removing the unused int8 buffers for unsupported head
+sizes is a separate optimisation, and it must be validated on its own.
 
 ## Representations stay distinct
 
@@ -79,7 +80,10 @@ separate too:
 1. **fp32 K/V** (`k`, `v`). The short-context path, the wide-head fallback and
    the fp32 reference all read this.
 2. **INT8 K/V copies** (`kq`, `vq`). Written only for positions at or beyond
-   the hot window, and only when the head is 8 wide.
+   the hot window, and only when the head is 8, 16 or 32 wide. An 8-wide head
+   packs two KV heads into one 16-byte record unless there is a single KV head,
+   which uses the narrow eight-byte dot. A 16-wide head fills one record and a
+   32-wide head fills two.
 3. **Scales** (`ks`, `vs`). One fp32 scale per KV head per position. They are
    not shared with the weight scales.
 4. **Rotary table** (`rope_cos`, `rope_sin`). Built once per capacity.
@@ -102,8 +106,8 @@ splits at `tsplit = min(pos + 1, hot)`.
 | Publish a position | `kv_cache_commit()` at the end of `forward_impl()` | length only |
 | Write K/V | `forward_impl()`, per layer | `ktmp`/`vtmp` or `k`/`v` |
 | Mirror hot | `forward_impl()` | `khot`, `vhot` |
-| Quantise K/V | `forward_impl()` on the 8-wide path | `kq`, `vq`, `ks`, `vs` |
-| Quantise Q | `forward_impl()` on the 8-wide path | `qpad`, `qscale` |
+| Quantise K/V | `forward_impl()` on the 8/16/32-wide path | `kq`, `vq`, `ks`, `vs` |
+| Quantise Q | `forward_impl()` on the 8/16/32-wide path | `qpad`, `qscale` |
 | Read K | `attn_heads()` | `khot` then `kq`/`ks`, or `k` |
 | Read V | `attn_heads()` | `vhot` then `vq`/`vs`, or `v` |
 | Score buffer | `attn_heads()` | `att` or `att2` |
