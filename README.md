@@ -312,6 +312,10 @@ run is in [`docs/BENCHMARKING.md`](docs/BENCHMARKING.md).
 - **One resident model.** Switching is supported, and a failed load rolls back
   to the previous model. Two models cannot be active at once, and there is no
   cache of several loaded models.
+- **Layer 2 is Arduino-only.** Native ESP-IDF applications use Layer 1
+  (`rt_core.h`) and the same engine, model loader and tokenizer, but own their
+  own scheduling. The serving queue and statistics adapter stay in the Arduino
+  adapter. See [`docs/NATIVE-INTEGRATION.md`](docs/NATIVE-INTEGRATION.md).
 - **INT8 K/V needs `head_size` 8, 16 or 32.** Other head sizes automatically
   use the fp32 K/V cache. That path is correct and tested, and it is slower.
 - **Blocking generation.** `generate()` is serialised by the caller. There is
@@ -337,6 +341,7 @@ refused without touching the running one. See
 | [`docs/HARDWARE.md`](docs/HARDWARE.md) | Memory budget, SD, flash and no-PSRAM |
 | [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) | Every measured configuration |
 | [`docs/BUILD.md`](docs/BUILD.md) | Compile, host port, dot-product backend |
+| [`docs/NATIVE-INTEGRATION.md`](docs/NATIVE-INTEGRATION.md) | Arduino and native ESP-IDF integration evidence |
 | [`docs/BENCHMARKING.md`](docs/BENCHMARKING.md) | Capture, report schema, reproduction |
 | [`docs/SERVING.md`](docs/SERVING.md) | Single-worker queue, streaming, cancellation |
 | [`docs/MOE.md`](docs/MOE.md) | Sidecar format, routing, masks and cache stats |

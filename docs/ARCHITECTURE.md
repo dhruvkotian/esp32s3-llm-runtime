@@ -11,7 +11,8 @@ Layer 2  LlmRuntime / LlmService      board, SD, generation loop, queue, stats
               |  rt_core.h
 Layer 1  rt_core + src/core          validated engine, no Arduino.h
               |  rt_platform.h
-Platform  ESP-IDF (now) / host (later)
+Platform  ESP-IDF                    Arduino core or a native IDF project
+                                     plus the x86-64 host port
 ```
 
 Rules:
@@ -55,6 +56,8 @@ provenance record (`provenance/`), not a dependency.
 | `src/rt_envelope.h`, `src/rt_envelope.c` | the documented shape envelope |
 | `src/rt_version.h` | the runtime API version, checked against `library.properties` |
 | `src/LlmRuntime.h`, `src/LlmRuntime.cpp` | Layer 2 Arduino adapter |
+| `CMakeLists.txt` | repository-root ESP-IDF component wrapping the Layer 1 sources |
+| `examples/idf_minimal/` | native ESP-IDF application: mount, load, tokenize, generate |
 | `models/` | the committed second model and its manifest |
 | `tools/m8_manifest.py` | generate or check a manifest from a container |
 | `tools/gen_corpus.py`, `tools/train_tiny.py`, `tools/pack_m8.py` | corpus, training and packing for the second model |
@@ -75,6 +78,7 @@ provenance record (`provenance/`), not a dependency.
 | `docs/SERVING-HARDWARE-VALIDATION.md` | v0.6.1: board acceptance for queue, cancel, timeout, streaming and resources |
 | `docs/HARDENING-VALIDATION.md` | board evidence for worker timeout, recovery, failed MoE replacement, cancellation and leaks |
 | `docs/GEOMETRY-VALIDATION.md` | host and board evidence for the attention path at head sizes 8, 16 and 32 |
+| `docs/NATIVE-INTEGRATION.md` | Arduino and native ESP-IDF evidence for the shared Layer 1 engine |
 | `docs/INSTALL.md` | v0.5.0 Stage 6: install, board settings, SD layout and the error codes |
 | `docs/TUTORIAL.md` | v0.5.0 Stage 6: first generation, ids, planning, context, MoE and benchmarking |
 | `docs/CONVERSION.md` | v0.5.0 Stage 6: checkpoint and container conversion, verify, deploy |

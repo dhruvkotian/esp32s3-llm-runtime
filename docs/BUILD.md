@@ -21,6 +21,31 @@ python3 ../esp32s3-inference/tools/capture_until.py \
   /dev/ttyACM0 180 logs/runtime_probe.log RUNTIME_DONE
 ```
 
+### Native ESP-IDF build
+
+The repository root is also an ESP-IDF component, so a native application can
+use Layer 1 without the Arduino adapter. The example project adds the checkout
+with `EXTRA_COMPONENT_DIRS` and includes `rt_core.h`:
+
+```bash
+source "$IDF_PATH/export.sh"
+cd examples/idf_minimal
+idf.py -B /var/tmp/idf-minimal -p /dev/ttyACM0 flash
+```
+
+The example's `sdkconfig.defaults` matches the published board: 16 MB DIO
+flash, 8 MB octal PSRAM, 240 MHz and long FAT names. Its console runs at
+115200; the Arduino sketches call `Serial.begin(921600)` themselves.
+
+```bash
+tools/run_idf_minimal.py --port /dev/ttyACM0
+```
+
+The Layer 2 adapter, the serving queue and the statistics remain Arduino-only.
+A native application gets the engine, the model loader and the tokenizer
+wrappers, and owns its own scheduling. Evidence for both integrations is in
+[`NATIVE-INTEGRATION.md`](NATIVE-INTEGRATION.md).
+
 ### Host build
 
 `host/` compiles the same `src/core` files for x86-64 with

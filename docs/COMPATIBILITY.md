@@ -149,6 +149,13 @@ make every model that uses one of these head sizes a supported model.
 This is a kernel constraint, not a model-format constraint. v0.3.0 documents
 and enforces the full supported envelope.
 
+## Native integration
+
+The same Layer 1 engine also builds as an ESP-IDF component. The native
+example uses `rt_core.h` with no Arduino header and produces the same 32-token
+continuation as `examples/minimal_generate` for the same model and prompt on
+the reference board. Layer 2 remains Arduino-only. The build commands,
+captures and scope are in `docs/NATIVE-INTEGRATION.md`.
 
 ## Reading the throughput column
 

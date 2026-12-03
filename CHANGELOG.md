@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Native ESP-IDF integration. The repository root is an ESP-IDF component
+  that builds the same Layer 1 engine as the Arduino adapter, with no Arduino
+  header in the native build. `examples/idf_minimal` mounts the card, loads
+  `default.m8`, tokenizes and generates 32 tokens through `rt_core.h`.
+  `tools/run_idf_minimal.py` repeats the build, flash and capture. The same
+  prompt produces the same 32-token continuation under both integrations. See
+  `docs/NATIVE-INTEGRATION.md`.
 - Complete attention-path evidence for head sizes 8, 16 and 32 crossed with
   8, 2 and 1 KV heads. Nine deterministic fixtures are compared with the
   independent fp32 numpy reference on the host, then run on the board for 297

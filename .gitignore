@@ -4,6 +4,10 @@ build/
 *.elf
 *.map
 
+# ESP-IDF generated configuration (sdkconfig.defaults is committed)
+examples/idf_minimal/sdkconfig
+examples/idf_minimal/sdkconfig.old
+
 # Host build models (derived; regenerate with `make -C host models`)
 host/models/
 

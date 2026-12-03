@@ -1,9 +1,10 @@
 # Examples
 
-Each folder is a complete Arduino sketch. The first group is the regression and
-benchmark harnesses that produced the captures in
+Each folder except `idf_minimal` is a complete Arduino sketch. The first group
+is the regression and benchmark harnesses that produced the captures in
 [`../docs/REGRESSIONS.md`](../docs/REGRESSIONS.md) and
 [`../docs/COMPATIBILITY.md`](../docs/COMPATIBILITY.md). The rest show the API.
+`idf_minimal` is a native ESP-IDF project for the same Layer 1 engine.
 
 | Example | What it does | End marker |
 |---|---|---|
@@ -23,6 +24,7 @@ benchmark harnesses that produced the captures in
 | [`serve_validation`](serve_validation/) | Board acceptance for queue, cancel, timeout, streaming and resources | `SERVE_VALIDATION_DONE` |
 | [`hardening_validation`](hardening_validation/) | Worker timeout, recovery cycles, failed MoE replacement, cancellation and leak checks | `HARDENING_DONE` |
 | [`geometry_validation`](geometry_validation/) | Attention geometry matrix on nine deterministic fixtures | `GEOMETRY_DONE` |
+| [`idf_minimal`](idf_minimal/) | Native ESP-IDF application using the same Layer 1 engine | `IDF_MINIMAL_DONE` |
 | [`sd_install`](sd_install/) | Receive a file over USB serial and write it to the card | none |
 
 ## Build and run
@@ -59,6 +61,17 @@ runner builds, installs and flashes them, then checks the `GEOMETRY_DONE` log:
 ```sh
 python3 tools/run_geometry_board.py --port /dev/ttyACM0
 ```
+
+`idf_minimal` is not an Arduino sketch. It is a native ESP-IDF project that
+uses the repository root as a component and the same `default.m8` on the card:
+
+```sh
+source "$IDF_PATH/export.sh"
+python3 tools/run_idf_minimal.py --port /dev/ttyACM0
+```
+
+The full native build instructions are in
+[`../docs/NATIVE-INTEGRATION.md`](../docs/NATIVE-INTEGRATION.md).
 
 `--library .` is only for a checkout. With the Library Manager install, copy
 the sketch out of the installed library and drop the flag:
