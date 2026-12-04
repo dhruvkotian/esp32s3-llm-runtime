@@ -593,6 +593,8 @@ root is an ESP-IDF component, and `examples/idf_minimal` generates the same
 - [x] MoE binding is transactional and a failed bind restores the previous
       sidecar state.
 - [x] The native ESP-IDF build uses no Arduino header and runs on the board.
+- [x] The native component is published to the ESP Component Registry and
+      installs through the Component Manager.
 - [x] Provenance records match the core changes and replay from the base tree.
 - [x] The release notes separate fixes from newly supported configurations and
       state the scope limits of the geometry evidence.

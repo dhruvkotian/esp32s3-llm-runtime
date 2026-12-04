@@ -70,13 +70,14 @@ The indexer log for this library is at
 
 ## ESP Component Registry
 
-Status: **prepared; upload pending the registry token and namespace.**
+Status: **published.** `dhruvkotian/esp32s3-llm-runtime` 0.6.3 is on the
+registry at
+`https://components.espressif.com/components/dhruvkotian/esp32s3-llm-runtime`.
+The component archive is built from the same tree; the Arduino-only adapter,
+the host port, the docs tree, the logs and the research models are excluded.
 
-`idf_component.yml` declares the component as
-`dhruvkotian/esp32s3-llm-runtime` version 0.6.3. It targets `esp32s3`,
-requires ESP-IDF 5.4.4 or newer, and points at this repository. The component
-archive is built from the same tree; the Arduino-only adapter, the host port,
-the docs tree, the logs and the research models are excluded.
+`idf_component.yml` declares the component name, version, description and
+licence. It targets `esp32s3` and requires ESP-IDF 5.4.4 or newer.
 
 | Requirement | State |
 |---|---|
@@ -85,8 +86,23 @@ the docs tree, the logs and the research models are excluded.
 | `idf` dependency | `>=5.4.4` |
 | Install example | `examples/idf_component_manager` |
 | Version checked against `library.properties` | `make check-version` |
-| Registry upload | pending credentials |
-| Install from the registry | pending upload |
+| Registry upload | published 0.6.3 |
+| Install from the registry | verified with ESP-IDF 5.4.4 |
+
+The published version resolved as:
+
+```
+dhruvkotian/esp32s3-llm-runtime  0.6.3  esp32s3
+component_hash 337e83cbb9c24e571d12fc7e01451d6cbf45b07c1255c2718ba7522f03e705a0
+```
+
+That hash is the registry artifact hash, not a runtime or model hash. A fresh
+project built `examples/idf_component_manager` against the registry with
+`idf.py -B /var/tmp/idf-registry-test-build build`; the build completed with
+the same `idf_component_manager.bin` size as the local archive. The exact
+`idf.py add-dependency "dhruvkotian/esp32s3-llm-runtime^0.6.3"` flow was also
+run in an empty project and built. The component was compiled, not flashed, so
+this is an install verification, not a new board run.
 
 Pack and inspect the archive locally:
 
@@ -99,12 +115,13 @@ Upload with the official tooling. A dry run validates the archive without
 creating a version:
 
 ```sh
-compote component upload --name esp32s3-llm-runtime --dry-run
-compote component upload --name esp32s3-llm-runtime
+compote component upload --name esp32s3-llm-runtime --namespace dhruvkotian --dry-run
+compote component upload --name esp32s3-llm-runtime --namespace dhruvkotian
 ```
 
 The namespace comes from the token profile or `--namespace`. The first real
-upload creates the component; later uploads add versions.
+upload creates the component; later uploads add versions. The upload command
+needs `IDF_COMPONENT_API_TOKEN` in the environment.
 
 Consumers install it with:
 

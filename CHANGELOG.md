@@ -31,6 +31,11 @@ Layer 1 facade gains two additive calls.
   `tools/run_idf_minimal.py` repeats the build, flash and capture. The same
   prompt produces the same 32-token continuation under both integrations. See
   `docs/NATIVE-INTEGRATION.md`.
+- ESP Component Registry packaging. `idf_component.yml` publishes the native
+  Layer 1 component as `dhruvkotian/esp32s3-llm-runtime`, and
+  `examples/idf_component_manager` installs it with the ESP-IDF Component
+  Manager. The registry archive excludes the Arduino adapter, host port, docs,
+  logs and research models. See `docs/DISTRIBUTION.md`.
 - Layer 1 additions: `rt_core_unbind_moe()` drops a bound sidecar and keeps
   the dense model loaded, and `rt_core_encode_ex()` adds cancellation and a
   distinct capacity result to token encoding.
