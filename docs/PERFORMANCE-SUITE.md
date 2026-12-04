@@ -14,6 +14,7 @@ rate is never substituted for a sustained rate.
 | Path | Role |
 |---|---|
 | `benchmarks/performance/manifest.json` | Configurations, models, metric directions and the regression rule |
+| `benchmarks/performance/baseline.lock.json` | SHA-256 lock over the frozen manifest and the eight measured records |
 | `benchmarks/performance/records/*.json` | Aggregated records with median, minimum, maximum and spread |
 | `logs/perf/*.log` | Raw UART captures, the primary evidence |
 | `tools/perf_suite.py` | Parse, aggregate, validate and compare |
@@ -85,6 +86,29 @@ The geometry fixtures are generated deterministically by
 `host/make_geometry_model.py`. The Arduino and ESP-IDF records for the same
 head size share the fixture hash.
 
+## Frozen baseline
+
+The P4.1 baseline is frozen at 2026-12-04. `baseline.lock.json` records the
+SHA-256 of the manifest and of every measured record. `check-freeze` fails on
+any byte change to those files. A new measurement does not edit a frozen
+record; it creates a new baseline revision with a new lock.
+
+The lock is deliberately brittle so a record cannot be adjusted after the
+fact. The raw captures are already hashed inside each record, so the chain is:
+
+```
+baseline.lock.json -> record -> raw capture
+```
+
+Regenerating a record for the same configuration and capture set produces the
+same metrics but a new `generated_at` value, so it will not match the lock.
+That is intended: a published baseline is evidence, not a mutable table.
+
+```sh
+python3 tools/perf_suite.py check-freeze \
+    --manifest benchmarks/performance/manifest.json
+```
+
 ## Regression rule
 
 The manifest sets a 10 percent allowance. A throughput regression is reported
@@ -127,10 +151,12 @@ Host-only checks:
 python3 tools/perf_suite.py self-test
 python3 tools/perf_suite.py validate \
     --manifest benchmarks/performance/manifest.json
+python3 tools/perf_suite.py check-freeze \
+    --manifest benchmarks/performance/manifest.json
 ```
 
-The `make check-perf-suite` target runs both in host CI. Board runs are not
-part of host CI.
+The `make check-perf-suite` target runs all three in host CI. Board runs are
+not part of host CI.
 
 ## Limits
 

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "suite": "p4.1-performance",
+  "frozen_at": "2026-12-04",
+  "manifest": {
+    "path": "benchmarks/performance/manifest.json",
+    "sha256": "ff729cec8cfa5922f611b2f4a356f7acc35c581c0bece52571186ffe5e2634b0"
+  },
+  "records": {
+    "geometry-hs16-kv2-arduino": {
+      "path": "benchmarks/performance/records/geometry-hs16-kv2-arduino.json",
+      "sha256": "4a91618e0d4ecbb8d4520e83848f910a86150a15b76eb885741386d6d137eba8"
+    },
+    "geometry-hs16-kv2-idf": {
+      "path": "benchmarks/performance/records/geometry-hs16-kv2-idf.json",
+      "sha256": "686b39822825333923e6bc6550f9d4b89fa6611fd77a41ff3273885ff83f2cf5"
+    },
+    "geometry-hs32-kv2-arduino": {
+      "path": "benchmarks/performance/records/geometry-hs32-kv2-arduino.json",
+      "sha256": "bbdce0ce76876ed73ae628ac77e13b686b0eedc8a57a6d1dd25378e845e78eed"
+    },
+    "geometry-hs32-kv2-idf": {
+      "path": "benchmarks/performance/records/geometry-hs32-kv2-idf.json",
+      "sha256": "9af359c3d4a68c5e6496fc46a3e332c3c939b712db3a07fe093b71759156129e"
+    },
+    "geometry-hs8-kv2-arduino": {
+      "path": "benchmarks/performance/records/geometry-hs8-kv2-arduino.json",
+      "sha256": "43857cc06f451240725f0633cb80085d453ee94eb35e9ddd91d6e30118912af7"
+    },
+    "geometry-hs8-kv2-idf": {
+      "path": "benchmarks/performance/records/geometry-hs8-kv2-idf.json",
+      "sha256": "4ccfd1c26e56ec830936ec09f5f455e6f4e5e93324932097b8dc35b590f4ed73"
+    },
+    "stories260k-dense-arduino": {
+      "path": "benchmarks/performance/records/stories260k-dense-arduino.json",
+      "sha256": "6bfdcf9145f20660aeee57be706c6c85f4b2bd0b5974a1cb1a66a65e5182bbc3"
+    },
+    "stories260k-dense-idf": {
+      "path": "benchmarks/performance/records/stories260k-dense-idf.json",
+      "sha256": "7f52a0878732f466fc66176da2668577b919f4165fa652728637da9216f6a4f8"
+    }
+  },
+  "note": "P4.1 baseline freeze. Do not edit the manifest or these records. A new measurement is a new baseline revision."
+}

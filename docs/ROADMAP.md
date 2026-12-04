@@ -654,11 +654,14 @@ measurement is never substituted for a sustained rate.
 `benchmarks/performance/manifest.json`, the eight measured records are under
 `benchmarks/performance/records/`, and the raw captures are under `logs/perf/`.
 `docs/PERFORMANCE-SUITE.md` defines every measurement boundary and records the
-first baseline. The trained MoE row stays blocked until the checkpoint and
-sidecar exist, so no release claims it. The dense baseline shows why the
-boundaries matter: on the Arduino backend the short warm run reports 335 tok/s
-while the sustained decode reports 178 tok/s, and position 16 reports 324 tok/s
-while position 192 reports 144 tok/s. The record keeps those fields separate.
+first baseline. The baseline is frozen in
+`benchmarks/performance/baseline.lock.json`, which hashes the manifest and all
+eight records; `check-freeze` fails on any later edit. The trained MoE row stays
+blocked until the checkpoint and sidecar exist, so no release claims it. The
+dense baseline shows why the boundaries matter: on the Arduino backend the
+short warm run reports 335 tok/s while the sustained decode reports 178 tok/s,
+and position 16 reports 324 tok/s while position 192 reports 144 tok/s. The
+record keeps those fields separate.
 
 #### P4.2 Long-running reliability
 

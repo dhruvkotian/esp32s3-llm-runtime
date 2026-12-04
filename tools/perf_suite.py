@@ -17,6 +17,8 @@ required metrics are missing.
     tools/perf_suite.py validate --manifest benchmarks/performance/manifest.json
     tools/perf_suite.py compare --manifest benchmarks/performance/manifest.json \\
         --baseline old.json --candidate new.json
+    tools/perf_suite.py freeze --manifest benchmarks/performance/manifest.json
+    tools/perf_suite.py check-freeze --manifest benchmarks/performance/manifest.json
     tools/perf_suite.py self-test
 """
 
@@ -444,6 +446,87 @@ def validate_manifest(manifest):
     return problems
 
 
+def _measured_records(manifest):
+    records = {}
+    for config in manifest["configurations"]:
+        if config["status"] != "measured":
+            continue
+        record_path = config.get("record")
+        if not record_path:
+            raise PerfError(f"{config['id']}: measured configuration has no record")
+        path = pathlib.Path(record_path)
+        if not path.is_absolute():
+            path = ROOT / path
+        if not path.exists():
+            raise PerfError(f"{config['id']}: record missing: {record_path}")
+        records[config["id"]] = path
+    return records
+
+
+def freeze_baseline(manifest, manifest_path, out_path, frozen_at):
+    """Write a lock file over the manifest and every measured record.
+
+    The lock is deliberately brittle: a byte change in any frozen record, or in
+    the manifest that points at it, fails check-freeze. A new measurement is a
+    new baseline revision, not an edit to this one.
+    """
+    manifest_path = pathlib.Path(manifest_path)
+    records = _measured_records(manifest)
+    doc = {
+        "schema_version": SCHEMA_VERSION,
+        "suite": manifest["suite"],
+        "frozen_at": frozen_at,
+        "manifest": {
+            "path": _relative(manifest_path),
+            "sha256": _sha256(manifest_path),
+        },
+        "records": {
+            cid: {"path": _relative(path), "sha256": _sha256(path)}
+            for cid, path in sorted(records.items())
+        },
+        "note": ("P4.1 baseline freeze. Do not edit the manifest or these "
+                 "records. A new measurement is a new baseline revision."),
+    }
+    _write_json(out_path, doc)
+    return doc
+
+
+def check_freeze(manifest, manifest_path, lock_path):
+    lock_path = pathlib.Path(lock_path)
+    if not lock_path.exists():
+        return [f"baseline lock missing: {lock_path}"]
+    try:
+        lock = json.loads(lock_path.read_text())
+    except json.JSONDecodeError as exc:
+        return [f"baseline lock is not valid JSON: {exc}"]
+    problems = []
+    if lock.get("suite") != manifest["suite"]:
+        problems.append("baseline lock suite mismatch")
+    manifest_path = pathlib.Path(manifest_path)
+    entry = lock.get("manifest", {})
+    if entry.get("sha256") != _sha256(manifest_path):
+        problems.append("manifest changed after the baseline freeze")
+    expected = entry.get("path")
+    if expected and expected != _relative(manifest_path):
+        problems.append("baseline lock names another manifest")
+    records = _measured_records(manifest)
+    locked = lock.get("records", {})
+    for cid, path in records.items():
+        item = locked.get(cid)
+        if not isinstance(item, dict):
+            problems.append(f"{cid}: not in the baseline lock")
+            continue
+        if item.get("sha256") != _sha256(path):
+            problems.append(f"{cid}: record changed after the baseline freeze")
+        expected = item.get("path")
+        if expected and expected != _relative(path):
+            problems.append(f"{cid}: baseline lock names another record")
+    for cid in locked:
+        if cid not in records:
+            problems.append(f"{cid}: frozen record is no longer measured")
+    return problems
+
+
 def compare_records(manifest, baseline, candidate):
     if baseline.get("config") != candidate.get("config"):
         return [f"config mismatch: {baseline.get('config')} vs {candidate.get('config')}"]
@@ -549,6 +632,22 @@ def self_test():
         else:
             raise PerfError("self-test accepted a capture from another configuration")
 
+        # The freeze is a byte lock. If the repository has one, it must verify,
+        # and a changed record hash must fail.
+        lock_path = ROOT / "benchmarks/performance/baseline.lock.json"
+        if lock_path.exists():
+            manifest_path = ROOT / "benchmarks/performance/manifest.json"
+            problems = check_freeze(manifest, manifest_path, lock_path)
+            if problems:
+                raise PerfError("self-test freeze invalid: " + "; ".join(problems))
+            tampered = json.loads(lock_path.read_text())
+            first = sorted(tampered["records"])[0]
+            tampered["records"][first]["sha256"] = "0" * 64
+            bad_lock = tmp / "tampered.lock.json"
+            bad_lock.write_text(json.dumps(tampered))
+            if not check_freeze(manifest, manifest_path, bad_lock):
+                raise PerfError("self-test did not detect a changed frozen record")
+
     print("PASS  perf_suite self-test: aggregate, validate, compare and refusal")
     print("PASS  synthetic regression detected")
     return 0
@@ -581,6 +680,17 @@ def main(argv=None):
     cmp_.add_argument("--baseline", required=True)
     cmp_.add_argument("--candidate", required=True)
 
+    frz = sub.add_parser("freeze", help="write the P4.1 baseline lock file")
+    frz.add_argument("--manifest", required=True)
+    frz.add_argument("--out",
+                     default=str(ROOT / "benchmarks/performance/baseline.lock.json"))
+    frz.add_argument("--frozen-at", default="unknown")
+
+    chk = sub.add_parser("check-freeze", help="verify the frozen manifest and records")
+    chk.add_argument("--manifest", required=True)
+    chk.add_argument("--lock",
+                     default=str(ROOT / "benchmarks/performance/baseline.lock.json"))
+
     args = parser.parse_args(argv)
     try:
         if args.command == "self-test":
@@ -599,6 +709,18 @@ def main(argv=None):
                     print(f"FAIL  {problem}")
                 return 1
             print("PASS  manifest and measured records are consistent")
+            return 0
+        if args.command == "freeze":
+            doc = freeze_baseline(manifest, args.manifest, args.out, args.frozen_at)
+            print(f"wrote {args.out} ({len(doc['records'])} records frozen)")
+            return 0
+        if args.command == "check-freeze":
+            problems = check_freeze(manifest, args.manifest, args.lock)
+            if problems:
+                for problem in problems:
+                    print(f"FAIL  {problem}")
+                return 1
+            print("PASS  manifest and records match the frozen baseline")
             return 0
         if args.command == "compare":
             baseline = json.loads(pathlib.Path(args.baseline).read_text())
