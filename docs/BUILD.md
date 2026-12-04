@@ -46,6 +46,31 @@ A native application gets the engine, the model loader and the tokenizer
 wrappers, and owns its own scheduling. Evidence for both integrations is in
 [`NATIVE-INTEGRATION.md`](NATIVE-INTEGRATION.md).
 
+### Component Manager build
+
+The registry route needs no checkout path. From a project:
+
+```sh
+idf.py add-dependency "dhruvkotian/esp32s3-llm-runtime^0.6.3"
+idf.py set-target esp32s3
+idf.py -B /var/tmp/idf-component-manager build
+```
+
+`examples/idf_component_manager` is the same flow as a standalone project. It
+declares the dependency in `main/idf_component.yml` and does not set
+`EXTRA_COMPONENT_DIRS`. The first build writes `dependencies.lock` and
+`managed_components/`; both are local build state and are ignored by git.
+
+For a local checkout, keep the registry dependency and add `override_path` to
+the manifest:
+
+```yaml
+dependencies:
+  dhruvkotian/esp32s3-llm-runtime:
+    version: "^0.6.3"
+    override_path: "../../.."
+```
+
 ### Host build
 
 `host/` compiles the same `src/core` files for x86-64 with

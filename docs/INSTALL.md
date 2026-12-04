@@ -75,6 +75,49 @@ git clone https://github.com/dhruvkotian/esp32s3-llm-runtime.git \
 The folder name under `libraries/` must contain only letters, digits,
 underscores, dots and hyphens. `esp32s3-llm-runtime` is valid.
 
+## Install as an ESP-IDF component
+
+The same repository is published to the ESP Component Registry as
+`dhruvkotian/esp32s3-llm-runtime`. This route is for a native ESP-IDF
+application and exposes Layer 1 (`rt_core.h`), not the Arduino adapter.
+
+Requirements: ESP-IDF 5.4.4 or newer and a project targeting `esp32s3`.
+
+From a project, add the dependency and build:
+
+```sh
+idf.py add-dependency "dhruvkotian/esp32s3-llm-runtime^0.6.3"
+idf.py set-target esp32s3
+idf.py build
+```
+
+Or declare it directly in `main/idf_component.yml`:
+
+```yaml
+dependencies:
+  dhruvkotian/esp32s3-llm-runtime: "^0.6.3"
+```
+
+The Component Manager downloads the component into
+`managed_components/dhruvkotian__esp32s3-llm-runtime` and puts `rt_core.h` on
+the include path. There is no `EXTRA_COMPONENT_DIRS` entry and no Arduino
+header. [`examples/idf_component_manager`](../examples/idf_component_manager)
+is a complete project that mounts the card, loads
+`/sdcard/models/default.m8` and generates 32 tokens.
+
+For a local checkout, keep the same dependency and add `override_path`:
+
+```yaml
+dependencies:
+  dhruvkotian/esp32s3-llm-runtime:
+    version: "^0.6.3"
+    override_path: "../../.."
+```
+
+The component's `CMakeLists.txt` builds the engine, model loader, tokenizer
+and the ESP-IDF platform layer. `LlmRuntime`, `LlmService`, the serving queue
+and the Arduino statistics adapter are not part of the component.
+
 ## Board settings
 
 In the Arduino IDE, select **ESP32S3 Dev Module** and set:

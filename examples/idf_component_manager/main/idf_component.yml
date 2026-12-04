@@ -1,0 +1,2 @@
+dependencies:
+  dhruvkotian/esp32s3-llm-runtime: "^0.6.3"

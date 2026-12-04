@@ -14,6 +14,7 @@ set -u
 PROPS=../library.properties
 HDR=../src/rt_version.h
 PLATFORMIO=../library.json
+IDF_MANIFEST=../idf_component.yml
 
 fail=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -50,6 +51,20 @@ if [ -f "$PLATFORMIO" ]; then
     else
         bad "library.json=$pio, library.properties=$prop"
     fi
+fi
+
+# The ESP-IDF Component Manager publishes the same version from its manifest.
+if [ -f "$IDF_MANIFEST" ]; then
+    idf=$(sed -n 's/^version:[[:space:]]*//p' "$IDF_MANIFEST" | head -n 1 | tr -d ' \r')
+    if [ -z "$idf" ]; then
+        bad "could not read version from $IDF_MANIFEST"
+    elif [ "$idf" = "$prop" ]; then
+        pass "idf_component.yml and library.properties agree ($idf)"
+    else
+        bad "idf_component.yml=$idf, library.properties=$prop"
+    fi
+else
+    bad "missing $IDF_MANIFEST"
 fi
 
 echo

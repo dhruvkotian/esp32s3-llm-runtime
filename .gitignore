@@ -7,6 +7,12 @@ build/
 # ESP-IDF generated configuration (sdkconfig.defaults is committed)
 examples/idf_minimal/sdkconfig
 examples/idf_minimal/sdkconfig.old
+examples/idf_minimal/dependencies.lock
+examples/idf_minimal/managed_components/
+examples/idf_component_manager/sdkconfig
+examples/idf_component_manager/sdkconfig.old
+examples/idf_component_manager/dependencies.lock
+examples/idf_component_manager/managed_components/
 
 # Host build models (derived; regenerate with `make -C host models`)
 host/models/

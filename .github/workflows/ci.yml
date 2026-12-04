@@ -189,6 +189,7 @@ jobs:
           for want in \
             "esp32s3-llm-runtime-$version/library.properties" \
             "esp32s3-llm-runtime-$version/library.json" \
+            "esp32s3-llm-runtime-$version/idf_component.yml" \
             "esp32s3-llm-runtime-$version/src/LlmRuntime.h" \
             "esp32s3-llm-runtime-$version/tools/model_tool.py"; do
             grep -qx "$want" "$RUNNER_TEMP/list.txt" || {

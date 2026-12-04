@@ -1,0 +1,62 @@
+# ESP-IDF Component Manager manifest.
+#
+# The repository root is the component. Layer 1 (rt_core) is the native
+# ESP-IDF surface; the Arduino adapter in src/LlmRuntime.* and
+# src/LlmService.* is not compiled by CMakeLists.txt and is left out of the
+# registry archive so an IDF project cannot link it by accident.
+name: esp32s3-llm-runtime
+version: 0.6.3
+description: Model-driven int8 transformer runtime for the ESP32-S3. Loads .m8 models and MOE1 sidecars from SD or a flash partition, generates greedy tokens, and reports memory and timing.
+license: GPL-3.0-only
+repository: https://github.com/dhruvkotian/esp32s3-llm-runtime
+documentation: https://github.com/dhruvkotian/esp32s3-llm-runtime/blob/master/docs/NATIVE-INTEGRATION.md
+issues: https://github.com/dhruvkotian/esp32s3-llm-runtime/issues
+url: https://github.com/dhruvkotian/esp32s3-llm-runtime
+tags:
+  - esp32s3
+  - llm
+  - transformer
+  - int8
+  - inference
+  - moe
+targets:
+  - esp32s3
+dependencies:
+  idf: ">=5.4.4"
+files:
+  use_gitignore: true
+  exclude:
+    - .git/**/*
+    - .gitattributes
+    - .gitignore
+    - .github/**/*
+    - benchmarks/**/*
+    - docs/**/*
+    - fuzz/**/*
+    - host/**/*
+    - logs/**/*
+    - models/**/*
+    - provenance/**/*
+    - tests/**/*
+    - tools/**/*
+    - examples/**/*
+    - CHANGELOG.md
+    - library.json
+    - library.properties
+    - runtime.lock.json
+    - SOURCES.base.sha256
+    - SOURCES.sha256
+    - src/ESP32-S3_LLM_Runtime.h
+    - src/LlmBackend.h
+    - src/LlmRuntime.cpp
+    - src/LlmRuntime.h
+    - src/LlmService.cpp
+    - src/LlmService.h
+    - src/rt_serve.h
+  include:
+    - examples/idf_component_manager/CMakeLists.txt
+    - examples/idf_component_manager/README.md
+    - examples/idf_component_manager/sdkconfig.defaults
+    - examples/idf_component_manager/main/CMakeLists.txt
+    - examples/idf_component_manager/main/idf_component.yml
+    - examples/idf_component_manager/main/main.c

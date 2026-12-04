@@ -6,7 +6,9 @@ An Arduino library that runs int8 transformer language models on the ESP32-S3.
 It loads a quantised `.m8` model, and an optional `MOE1` expert sidecar, from an
 SD card or a flash partition, generates greedy tokens, and reports memory and
 timing. The geometry comes from the container and its manifest, so one firmware
-runs any supported model shape instead of one hardcoded network.
+runs any supported model shape instead of one hardcoded network. The same tree
+is also an ESP-IDF component that exposes Layer 1 (`rt_core.h`) through the
+ESP Component Registry.
 
 ![The ESP32-S3 DevKit on the bench](docs/assets/reference-board.jpg)
 
@@ -105,6 +107,22 @@ in [`docs/NO-PSRAM.md`](docs/NO-PSRAM.md). Full details are in
 
 The full board settings, SD layout and error codes are in
 [`docs/INSTALL.md`](docs/INSTALL.md).
+
+### ESP-IDF component
+
+A native ESP-IDF project can install the same engine from the ESP Component
+Registry without a checkout:
+
+```sh
+idf.py add-dependency "dhruvkotian/esp32s3-llm-runtime^0.6.3"
+idf.py set-target esp32s3
+idf.py build
+```
+
+The component exposes `rt_core.h`. The Arduino adapter, the serving queue and
+the statistics layer are not part of it. See
+[`examples/idf_component_manager`](examples/idf_component_manager) and
+[`docs/NATIVE-INTEGRATION.md`](docs/NATIVE-INTEGRATION.md).
 
 ## Minimal working example
 
@@ -342,7 +360,7 @@ refused without touching the running one. See
 | [`docs/HARDWARE.md`](docs/HARDWARE.md) | Memory budget, SD, flash and no-PSRAM |
 | [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) | Every measured configuration |
 | [`docs/BUILD.md`](docs/BUILD.md) | Compile, host port, dot-product backend |
-| [`docs/NATIVE-INTEGRATION.md`](docs/NATIVE-INTEGRATION.md) | Arduino and native ESP-IDF integration evidence |
+| [`docs/NATIVE-INTEGRATION.md`](docs/NATIVE-INTEGRATION.md) | Arduino, native ESP-IDF and Component Manager integration |
 | [`docs/BENCHMARKING.md`](docs/BENCHMARKING.md) | Capture, report schema, reproduction |
 | [`docs/PERFORMANCE-SUITE.md`](docs/PERFORMANCE-SUITE.md) | P4.1 measurement boundaries and frozen baseline |
 | [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md) | P4.2 reliability contract, status vocabulary and run layout |

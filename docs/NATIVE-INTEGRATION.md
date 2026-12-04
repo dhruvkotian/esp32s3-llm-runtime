@@ -14,7 +14,8 @@ settings and the same prompt.
 The repository root is now also an ESP-IDF component. `CMakeLists.txt` lists
 the same `src/core` files, `src/platform/rt_platform_espidf.c`, `rt_core.c`,
 `rt_manifest.c`, `rt_envelope.c` and `rt_plan.c` that the Arduino build
-compiles.
+compiles. `idf_component.yml` declares the component for the ESP Component
+Registry, with `targets: [esp32s3]` and an ESP-IDF 5.4.4 or newer dependency.
 
 ```cmake
 idf_component_register(
@@ -105,6 +106,32 @@ The timing lines are not a new compatibility row. The Arduino line reports
 `tok_s` from the Layer 2 statistics, while the native line reports the two
 raw windows. They were captured in separate power cycles, so the difference
 is not a controlled throughput comparison.
+
+## Component Manager install
+
+The native component is also published to the ESP Component Registry as
+`dhruvkotian/esp32s3-llm-runtime`. A project can install it without a checkout:
+
+```sh
+idf.py add-dependency "dhruvkotian/esp32s3-llm-runtime^0.6.3"
+idf.py build
+```
+
+or declare it in `main/idf_component.yml`:
+
+```yaml
+dependencies:
+  dhruvkotian/esp32s3-llm-runtime: "^0.6.3"
+```
+
+[`examples/idf_component_manager`](../examples/idf_component_manager) is the
+standalone project. It is the same Layer 1 flow as `examples/idf_minimal`; the
+difference is that the Component Manager supplies the include path and the
+component archive, not `EXTRA_COMPONENT_DIRS`.
+
+The published archive contains the component sources, `CMakeLists.txt`,
+`LICENSE`, `README.md` and that example. It leaves out the Arduino adapter,
+the host port, the docs tree, the logs and the research models.
 
 ## Limits
 

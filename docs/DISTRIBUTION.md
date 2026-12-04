@@ -68,6 +68,54 @@ For a later release, the maintainer:
 The indexer log for this library is at
 `https://downloads.arduino.cc/libraries/logs/github.com/dhruvkotian/esp32s3-llm-runtime/`.
 
+## ESP Component Registry
+
+Status: **prepared; upload pending the registry token and namespace.**
+
+`idf_component.yml` declares the component as
+`dhruvkotian/esp32s3-llm-runtime` version 0.6.3. It targets `esp32s3`,
+requires ESP-IDF 5.4.4 or newer, and points at this repository. The component
+archive is built from the same tree; the Arduino-only adapter, the host port,
+the docs tree, the logs and the research models are excluded.
+
+| Requirement | State |
+|---|---|
+| `idf_component.yml` with name, version, description and licence | present |
+| `targets: [esp32s3]` | present |
+| `idf` dependency | `>=5.4.4` |
+| Install example | `examples/idf_component_manager` |
+| Version checked against `library.properties` | `make check-version` |
+| Registry upload | pending credentials |
+| Install from the registry | pending upload |
+
+Pack and inspect the archive locally:
+
+```sh
+compote component pack --name esp32s3-llm-runtime --dest-dir /var/tmp/idf-pack
+tar tzf /var/tmp/idf-pack/esp32s3-llm-runtime_0.6.3.tgz
+```
+
+Upload with the official tooling. A dry run validates the archive without
+creating a version:
+
+```sh
+compote component upload --name esp32s3-llm-runtime --dry-run
+compote component upload --name esp32s3-llm-runtime
+```
+
+The namespace comes from the token profile or `--namespace`. The first real
+upload creates the component; later uploads add versions.
+
+Consumers install it with:
+
+```sh
+idf.py add-dependency "dhruvkotian/esp32s3-llm-runtime^0.6.3"
+idf.py build
+```
+
+The ESP-IDF component exposes Layer 1 (`rt_core.h`) only. The Arduino Library
+Manager remains the primary route for the Arduino API and the serving layer.
+
 ## PlatformIO
 
 Status: **decided: supported as a source dependency, not submitted to the
@@ -108,12 +156,12 @@ Three numbers move independently:
 |---|---|---|
 | Container format | `src/core/model_lib.h`, `.m8` header | The on-disk model format. |
 | Manifest schema | `manifest_version` in the manifest | The JSON contract. |
-| Runtime API | `src/rt_version.h`, `library.properties`, `library.json` | The C++ API and the Arduino library version. |
+| Runtime API | `src/rt_version.h`, `library.properties`, `library.json`, `idf_component.yml` | The C++ API, the Arduino library version and the ESP-IDF component version. |
 
-`check-version` fails if `rt_version.h`, `library.properties` and
-`library.json` disagree. A manifest's `runtime_min` is compared against the
-runtime API version, so a model can declare the oldest runtime that can load
-it.
+`check-version` fails if `rt_version.h`, `library.properties`, `library.json`
+or `idf_component.yml` disagree. A manifest's `runtime_min` is compared against
+the runtime API version, so a model can declare the oldest runtime that can
+load it.
 
 ## Licences
 
