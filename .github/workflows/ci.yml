@@ -69,6 +69,9 @@ jobs:
         working-directory: host
         run: make check-perf-suite
 
+      - name: Reliability suite pipeline
+        run: python3 tools/reliability_suite.py self-test
+
       - name: Allocation measurement hooks
         working-directory: host
         run: make check-alloc
@@ -223,7 +226,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [minimal_generate, serve_demo, serve_validation, lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation, mem_bench, mem_plan, kv_bench, storage_bench, moe_policy_bench, energy_bench, perf_suite]
+        example: [minimal_generate, serve_demo, serve_validation, lifecycle_test, companion_probe, sd_install, model_switch_test, moe_generalisation, mem_bench, mem_plan, kv_bench, storage_bench, moe_policy_bench, energy_bench, perf_suite, reliability]
     steps:
       - uses: actions/checkout@v4
 

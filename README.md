@@ -344,6 +344,8 @@ refused without touching the running one. See
 | [`docs/BUILD.md`](docs/BUILD.md) | Compile, host port, dot-product backend |
 | [`docs/NATIVE-INTEGRATION.md`](docs/NATIVE-INTEGRATION.md) | Arduino and native ESP-IDF integration evidence |
 | [`docs/BENCHMARKING.md`](docs/BENCHMARKING.md) | Capture, report schema, reproduction |
+| [`docs/PERFORMANCE-SUITE.md`](docs/PERFORMANCE-SUITE.md) | P4.1 measurement boundaries and frozen baseline |
+| [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md) | P4.2 reliability contract, status vocabulary and run layout |
 | [`docs/SERVING.md`](docs/SERVING.md) | Single-worker queue, streaming, cancellation |
 | [`docs/MOE.md`](docs/MOE.md) | Sidecar format, routing, masks and cache stats |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layering, provenance and file layout |

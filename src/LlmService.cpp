@@ -126,7 +126,10 @@ void LlmService::worker() {
         memset(&jobs_[head_], 0, sizeof(Job));
         head_ = (head_ + 1) % capacity_;
         queued_--;
-        runningCancel_ = false;
+        // end() may have set stopping_ and runningCancel_ before this job was
+        // dequeued. Preserve that cancel: clearing it here let the first
+        // queued job run to completion after shutdown was requested.
+        runningCancel_ = stopping_;
         runningId_ = job.id;
         stats_.queueDepth = (uint32_t)(queued_ + 1);
         have = true;
