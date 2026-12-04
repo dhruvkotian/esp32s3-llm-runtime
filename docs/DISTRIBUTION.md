@@ -133,6 +133,12 @@ idf.py build
 The ESP-IDF component exposes Layer 1 (`rt_core.h`) only. The Arduino Library
 Manager remains the primary route for the Arduino API and the serving layer.
 
+README images must use absolute URLs. The registry renders the README on its
+own domain, so a relative `docs/assets/...` path resolves to a registry URL
+that is not served. The reference board image now uses a raw GitHub URL. The
+published 0.6.3 page keeps the original relative link because a registry
+version cannot be replaced; the fix applies to the next component version.
+
 ## PlatformIO
 
 Status: **decided: supported as a source dependency, not submitted to the
