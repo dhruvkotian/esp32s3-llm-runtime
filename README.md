@@ -352,6 +352,10 @@ refused without touching the running one. See
 
 ## Documentation
 
+The confidential model execution track is design-stage. Its threat model and
+package format are separate from the shipped runtime and do not change the
+`.m8` container or the Arduino API.
+
 | Start here | What it covers |
 |---|---|
 | [`docs/INSTALL.md`](docs/INSTALL.md) | Board settings, SD layout, error codes |
@@ -371,6 +375,8 @@ refused without touching the running one. See
 | [`docs/MOE.md`](docs/MOE.md) | Sidecar format, routing, masks and cache stats |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layering, provenance and file layout |
 | [`docs/REGRESSIONS.md`](docs/REGRESSIONS.md) | Raw hardware regression captures |
+| [`docs/SECURITY-THREAT-MODEL.md`](docs/SECURITY-THREAT-MODEL.md) | Confidential model execution: threat model, claims and exposure metrics (design) |
+| [`docs/MODEL-PACKAGE-FORMAT.md`](docs/MODEL-PACKAGE-FORMAT.md) | Authenticated encrypted package format, roots and vectors (design) |
 
 ## Licence
 

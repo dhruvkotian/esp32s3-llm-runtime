@@ -1,0 +1,291 @@
+# Model package format (M1a)
+
+Status: draft specification, version 1. The host packer skeleton in
+`tools/model_package.py` implements this layout and emits the known-answer
+vectors. The device loader is not implemented yet.
+
+This document defines the authenticated, encrypted model package used by the
+confidential execution track. The threat model and the security claims are in
+[`docs/SECURITY-THREAT-MODEL.md`](SECURITY-THREAT-MODEL.md).
+
+## Scope
+
+The package format covers the dense model and the MoE experts as one signed
+package with hierarchical completeness roots. It does not change the `.m8`
+container or the `MOE1` sidecar. The packer consumes them and emits a package;
+the loader reconstructs tiles for the existing kernels.
+
+Non-goals: training, conversion, prompts, activations, KV cache confidentiality
+and transport security.
+
+## Terminology
+
+| Term | Meaning |
+|---|---|
+| Package | One `manifest.bin` plus one `payload.bin` |
+| Entry | One tensor or one expert in the manifest |
+| Tile | A contiguous row range of one entry, the unit of encryption and residency |
+| DEK | Package data encryption key, random per package generation |
+| Envelope | The DEK wrapped to a device public key |
+| Root | SHA-256 over ordered child hashes |
+
+## Package layout
+
+```
+package/
+  manifest.bin    fixed header, entry table, envelope, signature
+  payload.bin     concatenated tile records in manifest order
+  package.json    human-readable view, not authoritative
+```
+
+`payload.bin` is a single file so the loader can seek by offset. An expert is a
+contiguous range, so selective loading reads only that expert's tile records.
+
+## Manifest header
+
+All integers are little-endian. The header is 144 bytes.
+
+| Offset | Size | Type | Field | Meaning |
+|---:|---:|---|---|---|
+| 0 | 4 | char[4] | `magic` | `MPK1` |
+| 4 | 2 | u16 | `format_version` | 1 |
+| 6 | 2 | u16 | `header_bytes` | 144 |
+| 8 | 4 | u32 | `flags` | Reserved, zero |
+| 12 | 4 | u32 | `entry_count` | Tensors plus experts |
+| 16 | 4 | u32 | `model_version` | Publisher version, used for downgrade checks |
+| 20 | 4 | u32 | `tile_size` | Nominal tile bytes, multiple of 16 |
+| 24 | 16 | u8[16] | `package_nonce` | Fresh random nonce per package generation |
+| 40 | 32 | char[32] | `model_id` | UTF-8, zero padded |
+| 72 | 8 | u64 | `created_unix` | Packer time, informational |
+| 80 | 8 | u64 | `payload_bytes` | Length of `payload.bin` |
+| 88 | 32 | u8[32] | `package_root` | SHA-256 over ordered entry roots |
+| 120 | 4 | u32 | `envelope_offset` | Start of the envelope |
+| 124 | 4 | u32 | `envelope_len` | Wrapped DEK length, key size in bytes |
+| 128 | 4 | u32 | `signature_offset` | Start of the publisher signature |
+| 132 | 4 | u32 | `signature_len` | Signature length, key size in bytes |
+| 136 | 8 | u64 | `reserved` | Zero |
+
+The layout is `header || entries || envelope || signature`.
+
+## Manifest entry
+
+Each entry is 128 bytes. Entries appear in the same order as their tile records
+in `payload.bin`.
+
+| Offset | Size | Type | Field | Meaning |
+|---:|---:|---|---|---|
+| 0 | 1 | u8 | `kind` | 0 tensor, 1 expert |
+| 1 | 1 | u8 | `quant` | 0 int8, reserved for later |
+| 2 | 2 | u16 | `layer` | Layer index |
+| 4 | 2 | u16 | `tensor_id` | Tensor identifier |
+| 6 | 2 | u16 | `expert_id` | Expert identifier, 0 for tensors |
+| 8 | 2 | u16 | `reserved0` | Zero |
+| 10 | 4 | u32 | `rows` | Logical rows |
+| 14 | 4 | u32 | `cols` | Logical columns |
+| 18 | 4 | u32 | `row_stride` | Bytes per row, including padding |
+| 22 | 4 | u32 | `tile_count` | Number of tiles |
+| 26 | 4 | u32 | `tile_bytes` | Nominal tile bytes |
+| 30 | 4 | u32 | `plaintext_bytes` | `rows * row_stride` |
+| 34 | 8 | u64 | `offset` | First tile record in `payload.bin` |
+| 42 | 8 | u64 | `length` | Total tile record bytes for this entry |
+| 50 | 32 | u8[32] | `root` | SHA-256 over ordered tile tags |
+| 82 | 46 | u8[46] | `reserved1` | Zero |
+
+The struct is packed, so the offsets above are exact. A parser must reject a
+manifest whose `header_bytes` or `entry_count` disagrees with the layout.
+
+## Key derivation
+
+The DEK is 32 bytes. Two independent keys are derived per package:
+
+```
+K_enc_package = HKDF-SHA256(
+    ikm  = DEK,
+    salt = package_nonce,
+    info = "esp32s3-llm/model-encryption/v1"
+           || model_id
+           || u32be(model_version)
+           || u16be(format_version),
+    len  = 32)
+
+K_mac_package = HKDF-SHA256(
+    ikm  = DEK,
+    salt = package_nonce,
+    info = "esp32s3-llm/model-authentication/v1"
+           || model_id
+           || u32be(model_version)
+           || u16be(format_version),
+    len  = 32)
+```
+
+`model_id` in the info string is the exact 32-byte zero-padded field. The two
+labels are domain separators. The same key is never used for both operations.
+
+## Counter construction
+
+AES-256-CTR uses a 128-bit input block:
+
+```
++----------------------+----------------------+
+|      tile_index      |     block_index      |
++----------------------+----------------------+
+        64 bits                 64 bits
+```
+
+Both fields are big-endian. `block_index` starts at zero for each tile and
+counts 16-byte blocks. `tile_index` is the tile's ordinal within the entry and
+is unique. The counter block is `u64be(tile_index) || u64be(block_index)`.
+
+Because `K_enc_package` is derived per package, counter uniqueness only has to
+hold inside one package. The packer must still never reuse a `package_nonce`
+with the same DEK for different plaintext. That would be a two-time pad.
+
+## Canonical AAD
+
+The tag covers a fixed 102-byte structure followed by the ciphertext. All
+integers are little-endian.
+
+| Offset | Size | Type | Field |
+|---:|---:|---|---|
+| 0 | 2 | u16 | `format_version` |
+| 2 | 32 | char[32] | `model_id` |
+| 34 | 4 | u32 | `model_version` |
+| 38 | 4 | u32 | `tile_size` |
+| 42 | 16 | u8[16] | `package_nonce` |
+| 58 | 1 | u8 | `kind` |
+| 59 | 1 | u8 | `quant` |
+| 60 | 2 | u16 | `layer` |
+| 62 | 2 | u16 | `tensor_id` |
+| 64 | 2 | u16 | `expert_id` |
+| 66 | 8 | u64 | `tile_index` |
+| 74 | 8 | u64 | `plaintext_len` |
+| 82 | 4 | u32 | `row_start` |
+| 86 | 4 | u32 | `row_count` |
+| 90 | 4 | u32 | `rows` |
+| 94 | 4 | u32 | `cols` |
+| 98 | 4 | u32 | `row_stride` |
+
+`row_start` is `tile_index * rows_per_tile`. `row_count` is the number of rows
+in this tile. `plaintext_len` is `row_count * row_stride`. `rows`, `cols` and
+`row_stride` are repeated so a tile cannot be re-labelled with different
+geometry.
+
+Quantization metadata is derived from the entry, not carried per tile. A later
+format version that changes that must bump `format_version` and extend the AAD.
+
+## Tile record
+
+A tile record is:
+
+```
+ciphertext[plaintext_len] || tag[32]
+```
+
+The tag is:
+
+```
+HMAC-SHA256(K_mac_package, AAD || ciphertext)
+```
+
+The full 32-byte tag is used. Truncation is not defined in version 1. The loader
+verifies the tag before decryption and compares in constant time. On failure it
+wipes the buffer and returns an error; no plaintext reaches the kernel.
+
+All tiles in an entry are `tile_size` bytes except the last, which is
+`plaintext_bytes - (tile_count - 1) * tile_size`. A record for the last tile is
+therefore shorter. Entry `offset` points at the first record, and entry `length`
+covers all records, including tags.
+
+## Completeness roots
+
+```
+tile tag[0] .. tile tag[n-1]
+        |
+        +-- SHA-256 --> entry root
+
+entry root[0] .. entry root[m-1]
+        |
+        +-- SHA-256 --> package root
+```
+
+The package root is in the header. Each entry root is in the entry. The
+publisher signature covers both, so the loader can authenticate one expert by
+verifying only that expert's tile tags and its entry root, without reading the
+other experts. It still checks the signed manifest, so the set of legitimate
+entry roots is fixed by the publisher.
+
+Per-tile tags alone do not stop truncation. The signed `entry_count`,
+`tile_count` and roots are what prove completeness and order.
+
+## Publisher signature
+
+The signature is RSA-3072 PKCS#1 v1.5 with SHA-256 over:
+
+```
+manifest[0 : signature_offset]
+```
+
+That range is the header, the entry table and the envelope. The signature bytes
+themselves are not in the hashed range. `signature_offset` is
+`header_bytes + entry_count * 128 + envelope_len`. RSA-3072 PKCS#1 v1.5 is the
+frozen v1 profile; ECDSA-P256 is not defined in version 1. The header carries no
+algorithm field, so the algorithm is fixed per firmware build. The test
+skeleton uses RSA-2048 for speed; the production packer must use RSA-3072.
+
+## Device envelope
+
+The envelope is the DEK encrypted to a device RSA public key with
+OAEP-SHA256. `envelope_len` is the key size in bytes. Re-wrapping for another
+device reuses the same DEK and the same ciphertext; only the envelope and the
+signature change.
+
+## Verification order
+
+The loader must fail closed in this order:
+
+1. Parse the header, check magic, `format_version`, `header_bytes` and bounds.
+2. Verify the publisher signature over `manifest[0 : signature_offset]`.
+3. Check `envelope_offset + envelope_len == signature_offset` and that the
+   entry table fits before the envelope.
+4. Check `payload_bytes` and every entry range against the payload size.
+5. For a full load, verify every entry root and the package root.
+6. For a selective expert load, verify that expert's tile tags and entry root,
+   then the package root from the signed header.
+7. Unwrap the DEK only after the signature is valid.
+8. For each tile, verify the tag, then decrypt, then hand the tile to the
+   kernel, then wipe.
+
+A failure at any step must zeroise every plaintext buffer and return an error.
+No partial plaintext is ever returned.
+
+## Versioning and rotation
+
+- `format_version` changes when the header, entry, AAD or tag construction
+  changes.
+- A new package generation uses a fresh DEK and a fresh `package_nonce`.
+- Modified model content uses a new DEK, even if the model ID and version are
+  unchanged.
+- The packer ledger records `(dek_sha256, package_nonce)` and refuses
+  duplicates.
+- The model version floor is a device policy, not part of the package. See the
+  threat model.
+
+## Known-answer vectors
+
+`tools/model_package.py vectors` emits deterministic vectors for:
+
+- `K_enc_package` and `K_mac_package` for a fixed DEK, nonce and model identity.
+- The counter block for a fixed tile and block index.
+- The canonical AAD bytes and their SHA-256.
+- The ciphertext and tag for a fixed plaintext.
+- The manifest bytes and their SHA-256 for a one-entry package.
+
+The publisher signature and the device envelope are not deterministic. They are
+covered by `self-test`, not by the byte vectors.
+
+## Open items
+
+- Define the `quant` values for sub-int8 entries before M3.
+- Define per-expert envelopes and the licensing metadata before M3.
+- Define the NVS record and eFuse-derived HMAC key schedule for the version
+  floor before M4. The storage decision itself is frozen in the threat model.
