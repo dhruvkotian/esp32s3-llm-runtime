@@ -1,8 +1,11 @@
-# Model package format (M1a)
+# Model package format (M1a/M1b)
 
-Status: draft specification, version 1. The host packer skeleton in
-`tools/model_package.py` implements this layout and emits the known-answer
-vectors. The device loader is not implemented yet.
+Status: frozen for M1b, format version 2. Version 1 was the synthetic-only
+draft. Version 2 adds the region encoding needed to preserve a real `.m8`
+container and `MOE1` sidecar byte for byte. The host packer in
+`tools/model_package.py` and the artifact adapter in `tools/model_artifact.py`
+implement this layout and pass the M1b round-trip suite. The device loader is
+not implemented yet.
 
 This document defines the authenticated, encrypted model package used by the
 confidential execution track. The threat model and the security claims are in
@@ -23,7 +26,7 @@ and transport security.
 | Term | Meaning |
 |---|---|
 | Package | One `manifest.bin` plus one `payload.bin` |
-| Entry | One tensor or one expert in the manifest |
+| Entry | One authenticated region: tensor, expert region, raw blob, router or source hash |
 | Tile | A contiguous row range of one entry, the unit of encryption and residency |
 | DEK | Package data encryption key, random per package generation |
 | Envelope | The DEK wrapped to a device public key |
@@ -48,10 +51,10 @@ All integers are little-endian. The header is 144 bytes.
 | Offset | Size | Type | Field | Meaning |
 |---:|---:|---|---|---|
 | 0 | 4 | char[4] | `magic` | `MPK1` |
-| 4 | 2 | u16 | `format_version` | 1 |
+| 4 | 2 | u16 | `format_version` | 2 |
 | 6 | 2 | u16 | `header_bytes` | 144 |
 | 8 | 4 | u32 | `flags` | Reserved, zero |
-| 12 | 4 | u32 | `entry_count` | Tensors plus experts |
+| 12 | 4 | u32 | `entry_count` | All entries, including tensor, expert, raw, source and router |
 | 16 | 4 | u32 | `model_version` | Publisher version, used for downgrade checks |
 | 20 | 4 | u32 | `tile_size` | Nominal tile bytes, multiple of 16 |
 | 24 | 16 | u8[16] | `package_nonce` | Fresh random nonce per package generation |
@@ -74,18 +77,18 @@ in `payload.bin`.
 
 | Offset | Size | Type | Field | Meaning |
 |---:|---:|---|---|---|
-| 0 | 1 | u8 | `kind` | 0 tensor, 1 expert |
-| 1 | 1 | u8 | `quant` | 0 int8, reserved for later |
-| 2 | 2 | u16 | `layer` | Layer index |
-| 4 | 2 | u16 | `tensor_id` | Tensor identifier |
-| 6 | 2 | u16 | `expert_id` | Expert identifier, 0 for tensors |
-| 8 | 2 | u16 | `reserved0` | Zero |
+| 0 | 1 | u8 | `kind` | 0 tensor, 1 expert, 2 raw, 3 source, 4 router |
+| 1 | 1 | u8 | `quant` | 0 int8, 1 fp32, 2 raw bytes |
+| 2 | 2 | u16 | `layer` | Layer index, or `0xFFFF` for a whole-entry region |
+| 4 | 2 | u16 | `tensor_id` | Tensor identifier, or a region sentinel |
+| 6 | 2 | u16 | `expert_id` | Expert identifier, or `0xFFFF` for a non-expert region |
+| 8 | 2 | u16 | `artifact_id` | 0 for `.m8`, 1 for `MOE1`, `0xFFFF` for metadata |
 | 10 | 4 | u32 | `rows` | Logical rows |
 | 14 | 4 | u32 | `cols` | Logical columns |
 | 18 | 4 | u32 | `row_stride` | Bytes per row, including padding |
 | 22 | 4 | u32 | `tile_count` | Number of tiles |
 | 26 | 4 | u32 | `tile_bytes` | Nominal tile bytes |
-| 30 | 4 | u32 | `plaintext_bytes` | `rows * row_stride` |
+| 30 | 4 | u32 | `plaintext_bytes` | `rows * row_stride` for typed regions; byte count for raw regions |
 | 34 | 8 | u64 | `offset` | First tile record in `payload.bin` |
 | 42 | 8 | u64 | `length` | Total tile record bytes for this entry |
 | 50 | 32 | u8[32] | `root` | SHA-256 over ordered tile tags |
@@ -93,6 +96,56 @@ in `payload.bin`.
 
 The struct is packed, so the offsets above are exact. A parser must reject a
 manifest whose `header_bytes` or `entry_count` disagrees with the layout.
+
+## Region encoding (version 2)
+
+Version 2 keeps the 144-byte header and the 128-byte entry. It changes the
+meaning of existing fields and adds new `kind` and `quant` values. The AAD is
+extended by two bytes to cover `artifact_id`, so the AAD is 104 bytes.
+
+| `kind` | Name | Payload |
+|---:|---|---|
+| 0 | tensor | A `.m8` q8 matrix, fp32 scale array or fp32 norm array |
+| 1 | expert | One region of one `MOE1` expert block |
+| 2 | raw | Header, tokenizer, or alignment padding, preserved verbatim |
+| 3 | source | The SHA-256 of one reconstructed source artifact |
+| 4 | router | The `MOE1` float32 router |
+
+| `quant` | Name | `row_stride` |
+|---:|---|---|
+| 0 | int8 | Row bytes, 16-byte aligned |
+| 1 | fp32 | `cols * 4` |
+| 2 | raw | Byte count |
+
+Sentinel values:
+
+| Field | Value | Meaning |
+|---|---:|---|
+| `layer` | `0xFFFF` | The region spans all layers or has no layer |
+| `expert_id` | `0xFFFF` | The region is not owned by an expert |
+| `tensor_id` | `0xFFF0` | `.m8` or `MOE1` header |
+| `tensor_id` | `0xFFF1` | Embedded tokenizer |
+| `tensor_id` | `0xFFF2` | Alignment padding |
+| `tensor_id` | `0xFFF3` | Source hash entry |
+| `tensor_id` | `0xFFF4` | `MOE1` router |
+| `tensor_id` | `0x0001..0x0006` | `MOE1` expert region: w1q, w1s, w2q, w2s, w3q, w3s |
+
+Entries appear in the byte order of the reconstructed source artifact. A
+source entry is metadata: the reconstructor skips it. Every other entry's
+plaintext is appended to the stream for its `artifact_id`. The concatenation
+must equal the original artifact byte for byte, and its SHA-256 must equal the
+source entry's plaintext.
+
+Padding between regions is represented by explicit `kind=raw` entries. This
+keeps `plaintext_bytes = rows * row_stride` true for every typed region and
+makes the reconstruction exact without a special padding rule.
+
+The package root still covers every entry root, including source and padding
+entries. For selective expert verification, the signed manifest fixes the six
+entry roots for that expert. The loader verifies those roots and their tile
+tags; it does not need to read the other experts. A future revision may add a
+group root over the six region roots, but version 2 does not require one
+because each region root is already signed.
 
 ## Key derivation
 
@@ -142,7 +195,7 @@ with the same DEK for different plaintext. That would be a two-time pad.
 
 ## Canonical AAD
 
-The tag covers a fixed 102-byte structure followed by the ciphertext. All
+The tag covers a fixed 104-byte structure followed by the ciphertext. All
 integers are little-endian.
 
 | Offset | Size | Type | Field |
@@ -157,18 +210,20 @@ integers are little-endian.
 | 60 | 2 | u16 | `layer` |
 | 62 | 2 | u16 | `tensor_id` |
 | 64 | 2 | u16 | `expert_id` |
-| 66 | 8 | u64 | `tile_index` |
-| 74 | 8 | u64 | `plaintext_len` |
-| 82 | 4 | u32 | `row_start` |
-| 86 | 4 | u32 | `row_count` |
-| 90 | 4 | u32 | `rows` |
-| 94 | 4 | u32 | `cols` |
-| 98 | 4 | u32 | `row_stride` |
+| 66 | 2 | u16 | `artifact_id` |
+| 68 | 8 | u64 | `tile_index` |
+| 76 | 8 | u64 | `plaintext_len` |
+| 84 | 4 | u32 | `row_start` |
+| 88 | 4 | u32 | `row_count` |
+| 92 | 4 | u32 | `rows` |
+| 96 | 4 | u32 | `cols` |
+| 100 | 4 | u32 | `row_stride` |
 
 `row_start` is `tile_index * rows_per_tile`. `row_count` is the number of rows
 in this tile. `plaintext_len` is `row_count * row_stride`. `rows`, `cols` and
 `row_stride` are repeated so a tile cannot be re-labelled with different
-geometry.
+geometry. `artifact_id` binds the tile to one source artifact, so a region
+cannot be moved from the `.m8` stream into the `MOE1` stream.
 
 Quantization metadata is derived from the entry, not carried per tile. A later
 format version that changes that must bump `format_version` and extend the AAD.
@@ -187,14 +242,16 @@ The tag is:
 HMAC-SHA256(K_mac_package, AAD || ciphertext)
 ```
 
-The full 32-byte tag is used. Truncation is not defined in version 1. The loader
+The full 32-byte tag is used. Truncation is not defined in version 2. The loader
 verifies the tag before decryption and compares in constant time. On failure it
 wipes the buffer and returns an error; no plaintext reaches the kernel.
 
-All tiles in an entry are `tile_size` bytes except the last, which is
-`plaintext_bytes - (tile_count - 1) * tile_size`. A record for the last tile is
-therefore shorter. Entry `offset` points at the first record, and entry `length`
-covers all records, including tags.
+A tile holds `rows_per_tile = max(1, tile_size // row_stride)` rows, so its
+plaintext is `rows_per_tile * row_stride` bytes. That is normally `tile_size`,
+but it can be smaller when `row_stride` does not divide `tile_size`. The last
+tile of an entry holds the remaining rows and is therefore shorter. Entry
+`offset` points at the first record, and entry `length` covers all records,
+including tags.
 
 ## Completeness roots
 
@@ -228,9 +285,10 @@ manifest[0 : signature_offset]
 That range is the header, the entry table and the envelope. The signature bytes
 themselves are not in the hashed range. `signature_offset` is
 `header_bytes + entry_count * 128 + envelope_len`. RSA-3072 PKCS#1 v1.5 is the
-frozen v1 profile; ECDSA-P256 is not defined in version 1. The header carries no
-algorithm field, so the algorithm is fixed per firmware build. The test
-skeleton uses RSA-2048 for speed; the production packer must use RSA-3072.
+frozen publisher profile; ECDSA-P256 is not defined in this format. The header
+carries no algorithm field, so the algorithm is fixed per firmware build. The
+development fixtures use RSA-2048 for speed; the production packer must use
+RSA-3072, and `tools/model_artifact.py self-test` exercises that profile.
 
 ## Device envelope
 
@@ -261,14 +319,23 @@ No partial plaintext is ever returned.
 ## Versioning and rotation
 
 - `format_version` changes when the header, entry, AAD or tag construction
-  changes.
+  changes. Version 2 changes the entry semantics and extends the AAD by two
+  bytes for `artifact_id`; it does not change the header or entry sizes.
+- A version 1 package remains readable by a version 1 loader. Version 2 is not
+  a reinterpretation of version 1; the loader must dispatch on
+  `format_version`. The host tools in this repository implement version 2 only
+  and reject version 1, because version 1 was synthetic-only and never shipped.
 - A new package generation uses a fresh DEK and a fresh `package_nonce`.
 - Modified model content uses a new DEK, even if the model ID and version are
   unchanged.
 - The packer ledger records `(dek_sha256, package_nonce)` and refuses
   duplicates.
-- The model version floor is a device policy, not part of the package. See the
-  threat model.
+- The model version floor is a device policy, not part of the package. The
+  package proves publisher authorisation and carries a signed `model_version`.
+  Freshness is enforced by the device version policy: an HMAC-authenticated NVS
+  floor plus an eFuse security epoch. The eFuse epoch is the non-rollbackable
+  anchor; rollback within the epoch window is a documented residual risk. See
+  the threat model.
 
 ## Known-answer vectors
 

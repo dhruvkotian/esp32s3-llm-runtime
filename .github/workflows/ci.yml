@@ -69,6 +69,16 @@ jobs:
         working-directory: host
         run: make check-tools
 
+      - name: Model package crypto plumbing
+        working-directory: host
+        run: |
+          python3 -m pip install --disable-pip-version-check cryptography
+          make check-model-package
+
+      - name: Real .m8 and MOE1 package round trip
+        working-directory: host
+        run: make check-model-artifact
+
       - name: Performance suite pipeline
         working-directory: host
         run: make check-perf-suite

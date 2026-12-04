@@ -52,7 +52,8 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 MAGIC = b"MPK1"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+SUPPORTED_FORMAT_VERSIONS = (2,)
 HEADER_BYTES = 144
 ENTRY_BYTES = 128
 TAG_BYTES = 32
@@ -65,11 +66,41 @@ LABEL_MAC = b"esp32s3-llm/model-authentication/v1"
 
 HEADER = struct.Struct("<4sHHIIII16s32sQQ32sIIIIQ")
 ENTRY = struct.Struct("<BBHHHHIIIIIIQQ32s46s")
-AAD = struct.Struct("<H32sII16sBBHHHQQIIIII")
+AAD = struct.Struct("<H32sII16sBBHHHHQQIIIII")
 
 KIND_TENSOR = 0
 KIND_EXPERT = 1
-KIND_NAMES = {KIND_TENSOR: "tensor", KIND_EXPERT: "expert"}
+KIND_RAW = 2
+KIND_SOURCE = 3
+KIND_ROUTER = 4
+KIND_NAMES = {
+    KIND_TENSOR: "tensor",
+    KIND_EXPERT: "expert",
+    KIND_RAW: "raw",
+    KIND_SOURCE: "source",
+    KIND_ROUTER: "router",
+}
+
+QUANT_INT8 = 0
+QUANT_FP32 = 1
+QUANT_RAW = 2
+QUANT_NAMES = {
+    QUANT_INT8: "int8",
+    QUANT_FP32: "fp32",
+    QUANT_RAW: "raw",
+}
+
+ARTIFACT_M8 = 0
+ARTIFACT_MOE = 1
+ARTIFACT_META = 0xFFFF
+
+TID_HEADER = 0xFFF0
+TID_TOKENIZER = 0xFFF1
+TID_PADDING = 0xFFF2
+TID_SOURCE = 0xFFF3
+TID_ROUTER = 0xFFF4
+NO_LAYER = 0xFFFF
+NO_EXPERT = 0xFFFF
 
 
 class PackageError(Exception):
@@ -83,6 +114,7 @@ class Entry:
     layer: int
     tensor_id: int
     expert_id: int
+    artifact_id: int
     rows: int
     cols: int
     row_stride: int
@@ -95,7 +127,8 @@ class Entry:
 
     def label(self) -> str:
         return (f"{KIND_NAMES.get(self.kind, self.kind)}"
-                f"/L{self.layer}/T{self.tensor_id}/E{self.expert_id}")
+                f"/A{self.artifact_id}/L{self.layer}"
+                f"/T{self.tensor_id}/E{self.expert_id}")
 
 
 @dataclass
@@ -196,6 +229,7 @@ def aad_bytes(manifest: Manifest, entry: Entry, tile_index: int) -> bytes:
         entry.layer,
         entry.tensor_id,
         entry.expert_id,
+        entry.artifact_id,
         tile_index,
         plaintext_len,
         row_start,
@@ -259,6 +293,7 @@ def build_entries(spec: dict, tile_size: int) -> list[Entry]:
         layer = int(item.get("layer", 0))
         tensor_id = int(item.get("tensor_id", 0))
         expert_id = int(item.get("expert_id", 0))
+        artifact_id = int(item.get("artifact_id", 0))
         if not 1 <= rows <= 0xFFFFFFFF:
             raise PackageError(f"{kind_name}: rows out of range")
         if not 1 <= cols <= 0xFFFFFFFF:
@@ -272,7 +307,8 @@ def build_entries(spec: dict, tile_size: int) -> list[Entry]:
         for name, value, limit in (("quant", quant, 0xFF),
                                    ("layer", layer, 0xFFFF),
                                    ("tensor_id", tensor_id, 0xFFFF),
-                                   ("expert_id", expert_id, 0xFFFF)):
+                                   ("expert_id", expert_id, 0xFFFF),
+                                   ("artifact_id", artifact_id, 0xFFFF)):
             if not 0 <= value <= limit:
                 raise PackageError(f"{kind_name}: {name} out of range")
         entry = Entry(
@@ -281,6 +317,7 @@ def build_entries(spec: dict, tile_size: int) -> list[Entry]:
             layer=layer,
             tensor_id=tensor_id,
             expert_id=expert_id,
+            artifact_id=artifact_id,
             rows=rows,
             cols=cols,
             row_stride=row_stride,
@@ -325,7 +362,7 @@ def serialize_manifest(manifest: Manifest, signature_len: int) -> bytes:
             entry.layer,
             entry.tensor_id,
             entry.expert_id,
-            0,
+            entry.artifact_id,
             entry.rows,
             entry.cols,
             entry.row_stride,
@@ -350,7 +387,7 @@ def parse_manifest(data: bytes) -> Manifest:
      _reserved) = HEADER.unpack_from(data, 0)
     if magic != MAGIC:
         raise PackageError("bad manifest magic")
-    if format_version != FORMAT_VERSION:
+    if format_version not in SUPPORTED_FORMAT_VERSIONS:
         raise PackageError(f"unsupported format_version {format_version}")
     if header_bytes != HEADER_BYTES:
         raise PackageError(f"unexpected header_bytes {header_bytes}")
@@ -368,11 +405,21 @@ def parse_manifest(data: bytes) -> Manifest:
     entries = []
     for index in range(entry_count):
         base = HEADER_BYTES + index * ENTRY_BYTES
-        (kind, quant, layer, tensor_id, expert_id, _r0, rows, cols,
+        (kind, quant, layer, tensor_id, expert_id, artifact_id, rows, cols,
          row_stride, count, tbytes, plaintext_bytes, offset, length,
          entry_hash, _r1) = ENTRY.unpack_from(data, base)
         if kind not in KIND_NAMES:
             raise PackageError(f"entry {index}: unknown kind {kind}")
+        if quant not in QUANT_NAMES:
+            raise PackageError(f"entry {index}: unknown quant {quant}")
+        if kind in (KIND_RAW, KIND_SOURCE) and quant != QUANT_RAW:
+            raise PackageError(f"entry {index}: raw/source kind needs raw "
+                               "quant")
+        if kind == KIND_ROUTER and quant != QUANT_FP32:
+            raise PackageError(f"entry {index}: router kind needs fp32 quant")
+        if kind in (KIND_TENSOR, KIND_EXPERT) and quant == QUANT_RAW:
+            raise PackageError(f"entry {index}: typed kind cannot use raw "
+                               "quant")
         if rows == 0 or cols == 0 or row_stride < cols:
             raise PackageError(f"entry {index}: bad geometry")
         if tbytes != tile_size:
@@ -381,9 +428,13 @@ def parse_manifest(data: bytes) -> Manifest:
             raise PackageError(f"entry {index}: tile_count disagrees")
         if plaintext_bytes != rows * row_stride:
             raise PackageError(f"entry {index}: plaintext_bytes disagrees")
-        entries.append(Entry(kind, quant, layer, tensor_id, expert_id, rows,
-                             cols, row_stride, count, tbytes, plaintext_bytes,
-                             offset, length, entry_hash))
+        if kind == KIND_SOURCE and (rows != 1 or cols != 32
+                                    or row_stride != 32):
+            raise PackageError(f"entry {index}: bad source geometry")
+        entries.append(Entry(kind, quant, layer, tensor_id, expert_id,
+                             artifact_id, rows, cols, row_stride, count,
+                             tbytes, plaintext_bytes, offset, length,
+                             entry_hash))
     cursor = 0
     for index, entry in enumerate(entries):
         if entry.offset != cursor:
@@ -521,6 +572,8 @@ def package_view(manifest: Manifest) -> dict:
         "entries": [
             {
                 "kind": KIND_NAMES.get(entry.kind, entry.kind),
+                "quant": QUANT_NAMES.get(entry.quant, entry.quant),
+                "artifact_id": entry.artifact_id,
                 "layer": entry.layer,
                 "tensor_id": entry.tensor_id,
                 "expert_id": entry.expert_id,
@@ -565,6 +618,64 @@ def write_keys(out: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path,
     return paths
 
 
+def pack_manifest(out: pathlib.Path, manifest: Manifest,
+                  entry_plaintexts: list[tuple[Entry, bytes]], dek: bytes,
+                  publisher: rsa.RSAPrivateKey,
+                  device_public: rsa.RSAPublicKey,
+                  ledger: pathlib.Path | None) -> Manifest:
+    """Encrypt, tag and sign one manifest plus its entry plaintexts.
+
+    ``manifest.entries`` must be the same objects, in the same order, as the
+    entries in ``entry_plaintexts``. Each plaintext must be exactly
+    ``entry.plaintext_bytes`` long. The function fills offsets, lengths, roots,
+    ``payload_bytes``, the envelope and the signature, then writes the package.
+    """
+    if len(dek) != DEK_BYTES:
+        raise PackageError(f"DEK must be {DEK_BYTES} bytes")
+    if len(entry_plaintexts) != len(manifest.entries):
+        raise PackageError("entry plaintext count disagrees with the manifest")
+    for position, (entry, plaintext) in enumerate(entry_plaintexts):
+        if entry is not manifest.entries[position]:
+            raise PackageError("entry plaintext order disagrees with the "
+                               "manifest")
+        if entry.row_stride > manifest.tile_size:
+            raise PackageError(f"{entry.label()}: row_stride exceeds tile_size")
+        if len(plaintext) != entry.plaintext_bytes:
+            raise PackageError(f"{entry.label()}: plaintext length disagrees")
+    ledger_check(ledger, manifest, dek)
+    k_enc, k_mac = derive_keys(dek, manifest)
+    out.mkdir(parents=True, exist_ok=True)
+    payload = bytearray()
+    roots = []
+    for entry, plaintext in entry_plaintexts:
+        entry.offset = len(payload)
+        tags = []
+        for index in range(entry.tile_count):
+            row_start, _, plaintext_len = tile_meta(entry, index)
+            start = row_start * entry.row_stride
+            chunk = plaintext[start:start + plaintext_len]
+            if len(chunk) != plaintext_len:
+                raise PackageError(f"{entry.label()}: short tile {index}")
+            aad = aad_bytes(manifest, entry, index)
+            ciphertext, tag = encrypt_tile(k_enc, k_mac, aad, index, chunk)
+            payload += ciphertext
+            payload += tag
+            tags.append(tag)
+        entry.length = len(payload) - entry.offset
+        entry.root = entry_root(tags)
+        roots.append(entry.root)
+    manifest.payload_bytes = len(payload)
+    manifest.package_root = package_root(roots)
+    manifest.envelope = wrap_dek(device_public, dek)
+    manifest_bytes = sign_manifest(manifest, publisher)
+    (out / "payload.bin").write_bytes(bytes(payload))
+    (out / "manifest.bin").write_bytes(manifest_bytes)
+    (out / "package.json").write_text(
+        json.dumps(package_view(manifest), indent=2) + "\n")
+    ledger_record(ledger, manifest, dek)
+    return manifest
+
+
 def pack_package(out: pathlib.Path, spec: dict, dek: bytes,
                  package_nonce: bytes, publisher: rsa.RSAPrivateKey,
                  device_public: rsa.RSAPublicKey, created_unix: int,
@@ -593,46 +704,25 @@ def pack_package(out: pathlib.Path, spec: dict, dek: bytes,
         package_root=b"\0" * 32,
         entries=build_entries(spec, tile_size),
     )
-    k_enc, k_mac = derive_keys(dek, manifest)
-    ledger_check(ledger, manifest, dek)
-    out.mkdir(parents=True, exist_ok=True)
-    payload = bytearray()
-    roots = []
-    for entry in manifest.entries:
-        entry.offset = len(payload)
-        plaintext = synthetic_plaintext(manifest, entry)
-        tags = []
-        for index in range(entry.tile_count):
-            row_start, row_count, plaintext_len = tile_meta(entry, index)
-            start = row_start * entry.row_stride
-            chunk = plaintext[start:start + plaintext_len]
-            if len(chunk) != plaintext_len:
-                raise PackageError(f"{entry.label()}: short tile {index}")
-            aad = aad_bytes(manifest, entry, index)
-            ciphertext, tag = encrypt_tile(k_enc, k_mac, aad, index, chunk)
-            payload += ciphertext
-            payload += tag
-            tags.append(tag)
-        entry.length = len(payload) - entry.offset
-        entry.root = entry_root(tags)
-        roots.append(entry.root)
-    manifest.payload_bytes = len(payload)
-    manifest.package_root = package_root(roots)
-    manifest.envelope = wrap_dek(device_public, dek)
-    manifest_bytes = sign_manifest(manifest, publisher)
-    (out / "payload.bin").write_bytes(bytes(payload))
-    (out / "manifest.bin").write_bytes(manifest_bytes)
-    (out / "package.json").write_text(
-        json.dumps(package_view(manifest), indent=2) + "\n")
-    ledger_record(ledger, manifest, dek)
-    return manifest
+    entry_plaintexts = [
+        (entry, synthetic_plaintext(manifest, entry))
+        for entry in manifest.entries
+    ]
+    return pack_manifest(out, manifest, entry_plaintexts, dek, publisher,
+                         device_public, ledger)
 
 
-def verify_package(package_dir: pathlib.Path,
-                   publisher_public: rsa.RSAPublicKey,
-                   device_private: rsa.RSAPrivateKey | None = None,
-                   select_expert: int | None = None,
-                   verify_plaintext: bool = False) -> Manifest:
+def verify_package_bytes(package_dir: pathlib.Path,
+                         publisher_public: rsa.RSAPublicKey,
+                         device_private: rsa.RSAPrivateKey | None = None,
+                         select_expert: int | None = None
+                         ) -> tuple[Manifest, dict[int, bytes]]:
+    """Verify a package and return the decrypted plaintext of each entry.
+
+    The manifest and payload structure are always checked. Tile tags and
+    plaintexts are checked only when a device private key is supplied. The
+    returned map is keyed by the entry's index in the manifest.
+    """
     manifest_bytes = (package_dir / "manifest.bin").read_bytes()
     payload = (package_dir / "payload.bin").read_bytes()
     manifest = parse_manifest(manifest_bytes)
@@ -640,28 +730,28 @@ def verify_package(package_dir: pathlib.Path,
     if manifest.payload_bytes != len(payload):
         raise PackageError("payload length disagrees with the manifest")
     if select_expert is not None:
-        selected = [entry for entry in manifest.entries
+        selected = {index for index, entry in enumerate(manifest.entries)
                     if entry.kind == KIND_EXPERT
-                    and entry.expert_id == select_expert]
+                    and entry.expert_id == select_expert}
         if not selected:
             raise PackageError(f"expert {select_expert} is not in the package")
     else:
-        selected = manifest.entries
+        selected = set(range(len(manifest.entries)))
     k_enc = k_mac = None
     if device_private is not None:
         dek = unwrap_dek(device_private, manifest.envelope)
         if len(dek) != DEK_BYTES:
             raise PackageError("unwrapped DEK has the wrong length")
         k_enc, k_mac = derive_keys(dek, manifest)
+    plaintexts: dict[int, bytes] = {}
     roots = []
-    for entry in manifest.entries:
-        if entry not in selected:
+    for entry_index, entry in enumerate(manifest.entries):
+        if entry_index not in selected:
             roots.append(entry.root)
             continue
         cursor = entry.offset
         tags = []
-        source = synthetic_plaintext(manifest, entry) if verify_plaintext \
-            else None
+        entry_plaintext = bytearray()
         for index in range(entry.tile_count):
             row_start, _, plaintext_len = tile_meta(entry, index)
             record_len = plaintext_len + TAG_BYTES
@@ -671,19 +761,14 @@ def verify_package(package_dir: pathlib.Path,
             ciphertext = payload[cursor:cursor + plaintext_len]
             tag = payload[cursor + plaintext_len:cursor + record_len]
             aad = aad_bytes(manifest, entry, index)
-            expected = hmac.new(k_mac, aad + ciphertext,
-                                hashlib.sha256).digest() if k_mac else None
-            if expected is not None:
+            if k_mac is not None:
+                expected = hmac.new(k_mac, aad + ciphertext,
+                                    hashlib.sha256).digest()
                 if not hmac.compare_digest(expected, tag):
                     raise PackageError(f"{entry.label()}: tile {index} "
                                        "authentication failed")
-                if source is not None:
-                    plaintext = decrypt_tile(k_enc, k_mac, aad, index,
-                                             ciphertext, tag)
-                    start = row_start * entry.row_stride
-                    if plaintext != source[start:start + plaintext_len]:
-                        raise PackageError(f"{entry.label()}: tile {index} "
-                                           "plaintext mismatch")
+                entry_plaintext += decrypt_tile(k_enc, k_mac, aad, index,
+                                                ciphertext, tag)
             tags.append(tag)
             cursor += record_len
         if cursor != entry.offset + entry.length:
@@ -692,9 +777,32 @@ def verify_package(package_dir: pathlib.Path,
         if computed != entry.root:
             raise PackageError(f"{entry.label()}: entry root mismatch")
         roots.append(computed)
+        if k_mac is not None:
+            if len(entry_plaintext) != entry.plaintext_bytes:
+                raise PackageError(f"{entry.label()}: plaintext length "
+                                   "disagrees")
+            plaintexts[entry_index] = bytes(entry_plaintext)
     if select_expert is None:
         if package_root(roots) != manifest.package_root:
             raise PackageError("package root mismatch")
+    return manifest, plaintexts
+
+
+def verify_package(package_dir: pathlib.Path,
+                   publisher_public: rsa.RSAPublicKey,
+                   device_private: rsa.RSAPrivateKey | None = None,
+                   select_expert: int | None = None,
+                   verify_plaintext: bool = False) -> Manifest:
+    if verify_plaintext and device_private is None:
+        raise PackageError("plaintext verification needs a device key")
+    manifest, plaintexts = verify_package_bytes(
+        package_dir, publisher_public, device_private, select_expert)
+    if verify_plaintext:
+        for entry_index, plaintext in plaintexts.items():
+            entry = manifest.entries[entry_index]
+            source = synthetic_plaintext(manifest, entry)
+            if plaintext != source:
+                raise PackageError(f"{entry.label()}: plaintext mismatch")
     return manifest
 
 

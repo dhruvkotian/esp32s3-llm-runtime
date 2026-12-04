@@ -41,7 +41,8 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-moe-faults check-storage check-tools check-alloc check-plan check-kv \
         check-geometry check-dualcore check-task check-tokenizer \
         check-moe-transaction check-serving check-runtime-baseline \
-        check-model-tool check-bench-reports check-compat-table atomicity clean
+        check-model-tool check-bench-reports check-compat-table \
+        check-model-package check-model-artifact atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -94,6 +95,15 @@ check-storage:
 # host gate so the fixture stays honest.
 check-tools:
 	python3 ../tools/bench_summary.py --self-test
+
+# M1a/M1b confidential-execution host tooling. The package self-test covers the
+# synthetic cryptographic plumbing; the artifact self-test covers real .m8 and
+# MOE1 byte-exact reconstruction, per-expert verification and RSA-3072.
+check-model-package:
+	python3 ../tools/model_package.py self-test
+
+check-model-artifact:
+	python3 ../tools/model_artifact.py self-test
 
 # P4.1 performance pipeline. The board programs are not run here; this gate
 # covers the manifest, the capture parser, the aggregate statistics, the

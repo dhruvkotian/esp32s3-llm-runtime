@@ -77,8 +77,9 @@ unrestricted fault injection.
 - **P4 Authenticity.** The package and manifest are signed by the publisher.
 - **P5 Device-bound distribution.** Only a device holding the matching private
   key can unwrap the DEK.
-- **P6 Version enforcement.** A model below the device's version floor is
-  rejected without burning an eFuse per revision.
+- **P6 Version enforcement.** A model below the device's anchored version floor
+  is rejected without burning an eFuse per revision. Rollback between anchor
+  advances is a documented residual risk, not a claim of continuous freshness.
 - **P7 Measurement reporting.** The device can sign a report containing
   firmware hash, manifest hash, model ID, model version and a verifier nonce.
 
@@ -153,7 +154,7 @@ briefly during unwrap, and must be zeroised after the crypto operation.
 | Software dump of mapped PSRAM | Tiled execution, plaintext only in internal SRAM | Active tile can be copied by code |
 | Block substitution or reorder | AAD binds identity, position and length; per-tile HMAC | None within the format |
 | Truncation | Entry and package roots plus declared counts | None within the format |
-| Replay of an old package | Signed model version and an HMAC-authenticated version floor in NVS | Restoring NVS alone cannot lower the floor; a full device clone is out of scope |
+| Replay of an old package | Signed model version, HMAC-authenticated NVS floor, and an eFuse security epoch | Rollback within the epoch window is accepted; a full device clone is out of scope |
 | Tampered manifest | Publisher signature | Compromise of the publisher key |
 | Clone to another device | Device-bound envelope | A device with the DEK can re-wrap it |
 | AES/RSA_DS contention | Single AES owner; signing outside decode | Attestation can still stall if scheduled badly |
@@ -206,7 +207,7 @@ hides the trade-off.
 | P3 Integrity | AAD, per-tile HMAC, hierarchical roots | Tamper, reorder, substitute and truncate tests | M1b |
 | P4 Authenticity | Publisher RSA-3072 signature | Signature verification and rejection tests | M1b |
 | P5 Device binding | RSA-OAEP envelope | Unwrap with the matching key only | M1c |
-| P6 Version enforcement | Signed version and version floor | Downgrade rejection without per-revision eFuse burn | M4 |
+| P6 Version enforcement | Signed version, HMAC-authenticated NVS floor, eFuse epoch | Downgrade rejection below the anchored epoch; the accepted rollback window is measured and documented | M4 |
 | P7 Measurement report | RSA_DS signature over measured fields | Verifier checks a fresh nonce | M4 |
 | MoE selectivity | Per-expert ranges and roots | Only routed experts decrypt | M3 |
 
@@ -218,6 +219,40 @@ hides the trade-off.
 - Prompt, activation and output confidentiality beyond transport encryption.
 - Fully homomorphic or multi-party inference.
 - Training, fine-tuning and model conversion changes.
+
+## Version freshness policy
+
+Integrity and freshness are different properties. An HMAC over an NVS record
+proves that the record was written by a holder of the key and has not been
+modified. It does not prove that the record is the newest one. An attacker who
+captures an older record together with its valid HMAC can restore both, and
+verification will still succeed.
+
+The version policy therefore uses three mechanisms with different jobs:
+
+| Mechanism | Proves | Does not prove |
+|---|---|---|
+| NVS floor plus HMAC | The record was written by the device and not modified | The record is the newest one |
+| eFuse security epoch | A non-rollbackable lower bound at a security boundary | Per-model freshness between epoch advances |
+| Signed model manifest | The publisher authorised this model and version | The device has not already seen a newer model |
+| Combination | Rollback protection up to the last anchored epoch | Freshness between epoch advances |
+
+ESP-IDF application anti-rollback advances an eFuse secure-version field for
+firmware images. It does not enforce model-version freshness. Model
+anti-rollback is a separate mechanism with its own policy.
+
+Decision: the eFuse anchor advances only at security boundaries, not on every
+model release. The device accepts a rollback window between anchor advances.
+Within that window, the NVS floor plus HMAC detects unauthorised modification
+and casual replay, but an attacker who can restore a complete older NVS record
+can roll the model back to any version at or above the last anchored epoch.
+This is an explicit residual risk, not full anti-rollback protection.
+
+If a deployment cannot accept that window, the eFuse epoch must advance with
+every model version. That is a deployment policy, not a format requirement, and
+it consumes eFuse bits. The S3 secure-version field is finite, so a
+per-release policy is not sustainable for a long model history. The paper must
+state which policy was measured.
 
 ## Frozen decisions
 
@@ -233,12 +268,16 @@ and, for anything that changes signed bytes, a new `format_version`.
    not overstate the measured protection of the early milestones.
 3. **Per-expert envelopes are part of the M3 extension.** They are not in the
    v1 manifest. M3 may revise the envelope section under a new format version.
-4. **Version floor: NVS record authenticated with an eFuse-derived HMAC key.**
-   The eFuse secret is burned once at provisioning, never per model revision.
-   The floor is raised in NVS and tagged with an HMAC over `(model_id,
-   model_version, counter)` using a key derived from that eFuse secret. A plain
-   flash restore cannot lower the floor without the eFuse secret. A full
-   device clone, including eFuse contents, is out of scope.
+4. **Version floor: NVS record authenticated with an eFuse-derived HMAC key,
+   anchored by an eFuse security epoch.** The eFuse secret is burned once at
+   provisioning, never per model revision. The floor is raised in NVS and
+   tagged with an HMAC over `(model_id, model_version, counter)` using a key
+   derived from that eFuse secret. The eFuse security epoch is the
+   non-rollbackable anchor and advances only at security boundaries. A plain
+   flash restore cannot lower the floor below the anchored epoch without the
+   eFuse secret. Rollback within the epoch window is accepted and documented
+   in the version freshness policy. A full device clone, including eFuse
+   contents, is out of scope.
 
 ## Acceptance criteria for M0
 
@@ -250,4 +289,5 @@ and, for anything that changes signed bytes, a new `format_version`.
 - [x] The exposure measurement model defines logical and physical quantities.
 - [x] Every claim maps to a mechanism, an evidence artifact and a milestone.
 - [x] The publisher signature algorithm is frozen for production.
-- [x] The version-floor storage is frozen for M4.
+- [x] The version policy distinguishes integrity, freshness and the accepted
+      rollback window.
