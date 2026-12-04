@@ -89,6 +89,17 @@ static bool write_bad_blob(const char *path) {
 void setup() {
   Serial.begin(115200);
   delay(800);
+#ifdef LIFECYCLE_WAIT_FOR_GO
+  // Hardware CI test hook. Normal builds run immediately.
+  Serial.println("LIFECYCLE_READY");
+  unsigned long wait = millis();
+  while (!Serial.available() && millis() - wait < 60000) {
+    delay(20);
+  }
+  while (Serial.available()) {
+    Serial.read();
+  }
+#endif
   esp_log_level_set("llm", ESP_LOG_INFO);
   esp_log_level_set("model", ESP_LOG_INFO);
   esp_log_level_set("moe", ESP_LOG_INFO);

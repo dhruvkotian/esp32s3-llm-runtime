@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "name": "p4.3-runtime-baseline",
+  "frozen_at": "2026-12-04",
+  "commit": "21e0b9b1bcea536344a05c02fa617cc30e93d7b3",
+  "tag": "p4.3-runtime-baseline",
+  "version": "0.6.3",
+  "tree_sha256": "f09dd0f61a444236b45d82a958be100f11b48b20bf6447bad4a8bc2e3db5176f",
+  "file_count": 34,
+  "files": [
+    {
+      "path": "library.json",
+      "sha256": "4685cc536fd03e2636cdc8b0ec67b94bf171d475e34f00060bd2ea3727e2b210"
+    },
+    {
+      "path": "library.properties",
+      "sha256": "7ee14bf13274ef488778b719d063b6ee6119a0774816c0d9802b286d3d13aab5"
+    },
+    {
+      "path": "src/ESP32-S3_LLM_Runtime.h",
+      "sha256": "a42b9fa062198a573268b1cdb02b0c0146ba6aa622af0c37ea8ee29427a270c9"
+    },
+    {
+      "path": "src/LlmBackend.h",
+      "sha256": "95cb615322496bba00d6d850156a54fbe2606fcbe4a4fe15b14f45608ca1a216"
+    },
+    {
+      "path": "src/LlmRuntime.cpp",
+      "sha256": "ef21eae15f3b3fe5b9005cb38513216aceca919edc6bff129f8fdadf69f13a27"
+    },
+    {
+      "path": "src/LlmRuntime.h",
+      "sha256": "95acbf9aa1d9511b0fd31c6d03786a2c57dec03a2f333374a4d454033ab7f4b9"
+    },
+    {
+      "path": "src/LlmService.cpp",
+      "sha256": "dbe6bd3d4e531bc0f6304c10d523c9aa6b940ed28646183c7e9342038f899d79"
+    },
+    {
+      "path": "src/LlmService.h",
+      "sha256": "522a364e1938aa7172bdf0c03db2a17fd5c645bb41f03ce941608c364dc5bc52"
+    },
+    {
+      "path": "src/core/bench_cfg.h",
+      "sha256": "3ae268a8a7fa463752b35374ce7c86f0cccfe23970022c4fa61a80da1e5db1b4"
+    },
+    {
+      "path": "src/core/dot_s8.S",
+      "sha256": "c45052dae49c8e233dcc6e5224f9b2593bb8eb7cd8424f5f109f4a04562eda6f"
+    },
+    {
+      "path": "src/core/dot_s8_backend.h",
+      "sha256": "6eccc0141f43940e77a96116d6fa3a8d17f64012c8dad3fcc9d801fd059d3153"
+    },
+    {
+      "path": "src/core/kv_cache.c",
+      "sha256": "52d495e8cf3c336c43bc68d8cfa11ae8c20ea1c16714e48a4e2cf68cb58e0d4d"
+    },
+    {
+      "path": "src/core/kv_cache.h",
+      "sha256": "0bc2893c1032e3e3ea07c2155a1be4c07e7b7574a4ce2719649fb0ba8c683152"
+    },
+    {
+      "path": "src/core/llm.c",
+      "sha256": "6cc2aca33c4f7f221d7d66e5b4f87b39d86d7e14be5f88d22a1424d78b16872f"
+    },
+    {
+      "path": "src/core/llm.h",
+      "sha256": "a859ce8e95d60f4614240b53bc23885da1e3391cc56e9432958a9cae5dd84181"
+    },
+    {
+      "path": "src/core/model_lib.c",
+      "sha256": "0163bf01ab0da40f736ca82d0c06257d85d259f30285373320ebdd1d22c39913"
+    },
+    {
+      "path": "src/core/model_lib.h",
+      "sha256": "f44fcfe899d77cfad267352b9e2554e47a586d98ae13bc0849e465a5a98d8f87"
+    },
+    {
+      "path": "src/core/moe.c",
+      "sha256": "bc529ef852d8fd5a76771cfbb1bcb39d834508d93d15e1e9669d95a36d7d4ee9"
+    },
+    {
+      "path": "src/core/moe.h",
+      "sha256": "d9967053ff9d52ee80a622fc49cdd51a826bde261593e83bfa3cef7fffad4c9e"
+    },
+    {
+      "path": "src/core/tokenizer.c",
+      "sha256": "5d9492c57bf0b0a281e843d796fed9b8c5526424fa1988ed2ec4a57b7c109ee0"
+    },
+    {
+      "path": "src/core/tokenizer.h",
+      "sha256": "38f30b680eb8a63e8af4f97ef213baea4eb4d4923f121e9c0525d15cf1de70b4"
+    },
+    {
+      "path": "src/platform/rt_platform.h",
+      "sha256": "7d3b3f37dae49a47038a32c2ac3dc0141bd22157b09b5ea2eb90fa7c747d2a13"
+    },
+    {
+      "path": "src/platform/rt_platform_espidf.c",
+      "sha256": "73a17c5022f380f04513eceb81abe7f5ccaa05f39c552da672859443d16cf301"
+    },
+    {
+      "path": "src/rt_core.c",
+      "sha256": "d585d424377a315c8003a02e015185213bfdaa4f3c28037555ff9586c258adb7"
+    },
+    {
+      "path": "src/rt_core.h",
+      "sha256": "2b74c0cc357afdcdf5617ec29d0b8316e0bc1e982ce819be38dc30e8fb47b21f"
+    },
+    {
+      "path": "src/rt_envelope.c",
+      "sha256": "6b4e4ad8ef7c00bb105dcc03d57a5d9cd27923dc78114f311b805468729cf130"
+    },
+    {
+      "path": "src/rt_envelope.h",
+      "sha256": "9720e354e4c88473bfe8d1a9e5bdc26e295408b5d0370131cf1c8a239b558370"
+    },
+    {
+      "path": "src/rt_errors.h",
+      "sha256": "769b74e6751fb67c33ac836908e19bbced17b83d5a99c810ccc27731119efbfe"
+    },
+    {
+      "path": "src/rt_manifest.c",
+      "sha256": "5864ed61e21a6ff7390d8961b018eb50d94c4630ec7b77d919ad99ecd6557787"
+    },
+    {
+      "path": "src/rt_manifest.h",
+      "sha256": "399e9b7e7ff7ec90d4379aa8a1ea105e4fe00431b16e1081a5b8eb720b71150d"
+    },
+    {
+      "path": "src/rt_plan.c",
+      "sha256": "83843d9fe7714d81334c14ff13102b9243e713a757a716057776fd16a5dcbf9e"
+    },
+    {
+      "path": "src/rt_plan.h",
+      "sha256": "a3d70eabb3d47dfd0a18122897fc00a74dcc4b3c514e5e6c08b1db0014ca9d29"
+    },
+    {
+      "path": "src/rt_serve.h",
+      "sha256": "74531f16a5d5759758564ca4881fa9e9016f2587b33d1e289ce0a759bc3e3edc"
+    },
+    {
+      "path": "src/rt_version.h",
+      "sha256": "bc4fde348eb3287201b3defae39ed091c7e7124c1ce18bc4d401a9f9f04d7365"
+    }
+  ],
+  "note": "P4.3 runtime baseline. Do not edit these files for a qualified revision. A change is a new baseline, not a silent edit."
+}

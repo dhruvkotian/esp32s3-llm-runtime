@@ -40,7 +40,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-version check-untrusted check-envelope check-moe check-moe-cache \
         check-moe-faults check-storage check-tools check-alloc check-plan check-kv \
         check-geometry check-dualcore check-task check-tokenizer \
-        check-moe-transaction check-serving \
+        check-moe-transaction check-serving check-runtime-baseline \
         check-model-tool check-bench-reports check-compat-table atomicity clean
 
 all: $(BUILD)/host_probe
@@ -56,6 +56,12 @@ check-manifest: $(BUILD)/manifest_probe
 
 check-version:
 	./check_version.sh
+
+# P4.3 runtime baseline. The lock covers the qualified runtime sources; a
+# change to a locked file is a new baseline revision, not a silent edit.
+check-runtime-baseline:
+	python3 ../tools/runtime_baseline.py self-test
+	python3 ../tools/runtime_baseline.py check --lock ../runtime.lock.json
 
 check-untrusted:
 	./check_untrusted.sh

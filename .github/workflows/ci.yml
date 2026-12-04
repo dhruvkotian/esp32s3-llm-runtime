@@ -37,6 +37,10 @@ jobs:
         working-directory: host
         run: make check-version
 
+      - name: Frozen runtime baseline
+        working-directory: host
+        run: make check-runtime-baseline
+
       - name: Manifest and inspect regression
         working-directory: host
         run: make check-manifest
@@ -71,6 +75,9 @@ jobs:
 
       - name: Reliability suite pipeline
         run: python3 tools/reliability_suite.py self-test
+
+      - name: Hardware CI pipeline
+        run: python3 tools/hardware_ci.py self-test
 
       - name: Allocation measurement hooks
         working-directory: host
@@ -109,8 +116,10 @@ jobs:
         run: |
           echo "::notice title=Skipped::make run and check-affinity need the"
           echo "stories260K weights and MOE1 sidecar, which are not in this"
-          echo "repository. The lifecycle and device acceptance tests need the"
-          echo "board. See docs/ROADMAP.md (CI gates)."
+          echo "repository. The lifecycle, placement, serving and device"
+          echo "acceptance tests need the board. They run in the separate"
+          echo "Hardware CI workflow on a self-hosted ESP32-S3 runner. See"
+          echo "docs/ROADMAP.md (CI gates) and docs/HARDWARE-CI.md."
 
   untrusted:
     name: Untrusted input (ASan/UBSan)

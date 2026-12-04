@@ -1,0 +1,9 @@
+make: Entering directory '/home/dhruvk/esp/esp32s3-llm-runtime/host'
+./check_affinity.sh
+PASS  auto ids captured
+PASS  0    ids match auto
+PASS  1    ids match auto
+PASS  same ids match auto
+
+all affinity checks passed (host: determinism only)
+make: Leaving directory '/home/dhruvk/esp/esp32s3-llm-runtime/host'

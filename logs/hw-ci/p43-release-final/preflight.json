@@ -1,0 +1,37 @@
+{
+  "commit": "21e0b9b1bcea536344a05c02fa617cc30e93d7b3",
+  "version": "0.6.3",
+  "firmware": "0.6.3",
+  "fqbn": "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240,UploadSpeed=921600",
+  "port": "/dev/ttyACM0",
+  "board": {
+    "port": "/dev/ttyACM0",
+    "chip": "ESP32-S3 (QFN56)",
+    "revision": "v0.2",
+    "mac": "3c:dc:75:6f:09:ac",
+    "flash_size": "16MB",
+    "psram": "8MB",
+    "features": "WiFi, BLE, Embedded PSRAM 8MB (AP_3v3)",
+    "reset": "unknown"
+  },
+  "tools": {
+    "arduino_cli": "arduino-cli  Version: 1.5.1 Commit: 01f3d4f2ba7c2eaafb5dc710c8a1903af7762fea Date:",
+    "arduino_core": "3.3.12",
+    "esptool": "esptool.py v4.12.0",
+    "python": "3.12.9",
+    "platform": "Linux-7.3.6-arch1-1-x86_64-with-glibc2.44"
+  },
+  "runtime_baseline": {
+    "lock": "runtime.lock.json",
+    "present": true,
+    "status": "PASS",
+    "matches_head": true,
+    "commit": "21e0b9b1bcea536344a05c02fa617cc30e93d7b3",
+    "tag": "p4.3-runtime-baseline",
+    "version": "0.6.3",
+    "tree_sha256": "f09dd0f61a444236b45d82a958be100f11b48b20bf6447bad4a8bc2e3db5176f",
+    "file_count": 34
+  },
+  "problems": [],
+  "warnings": []
+}
