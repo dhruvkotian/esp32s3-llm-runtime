@@ -661,7 +661,12 @@ blocked until the checkpoint and sidecar exist, so no release claims it. The
 dense baseline shows why the boundaries matter: on the Arduino backend the
 short warm run reports 335 tok/s while the sustained decode reports 178 tok/s,
 and position 16 reports 324 tok/s while position 192 reports 144 tok/s. The
-record keeps those fields separate.
+record keeps those fields separate. Backend direction is per configuration, not
+blanket: ESP-IDF is faster for dense and head sizes 8 and 16, and slower for
+head size 32 because its build cannot fit the 247,180 B arena in one internal
+block and places the 66,304 B tied embedding in PSRAM. The evidence and the
+per-token cost are in `docs/PERFORMANCE-SUITE.md`; this is a placement effect,
+not a different attention kernel.
 
 #### P4.2 Long-running reliability
 
@@ -749,7 +754,7 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | Host regression on the committed second model | every push | wired; inspect, generate and atomic switch |
 | `check-model-tool` | every push | wired; Python and firmware inspectors agree, SD and flash deploy |
 | `check-bench-reports` | every push | wired; schema and evidence checks on the committed reports |
-| `check-perf-suite` | every push | wired; performance manifest, parser, aggregate rule and committed records |
+| `check-perf-suite` | every push | wired; performance manifest, parser, aggregate rule, committed records and baseline freeze |
 | Board performance capture | scheduled, self-hosted | P4.1 records; not host CI, needs the board and models |
 | `arduino-lint` | every push | wired; Library Manager compliance, 0 errors |
 | Reproducible release archive | every push | wired; builds twice, compares, verifies `SHA256SUMS` |

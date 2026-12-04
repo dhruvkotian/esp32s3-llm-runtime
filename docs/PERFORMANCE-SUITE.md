@@ -86,6 +86,48 @@ The geometry fixtures are generated deterministically by
 `host/make_geometry_model.py`. The Arduino and ESP-IDF records for the same
 head size share the fixture hash.
 
+## Backend comparison is per configuration
+
+The baseline does not support a blanket claim that one backend is faster. The
+same firmware revision and the same fixture produce different directions:
+
+| Head size | Arduino tok/s | ESP-IDF tok/s | ESP-IDF / Arduino |
+|---|---:|---:|---:|
+| 8 | 1140 | 1639 | 1.44 |
+| 16 | 638 | 895 | 1.40 |
+| 32 | 590 | 418 | 0.71 |
+
+The dense row is also faster on ESP-IDF, 227 against 178 tok/s. The head-32
+geometry row is the exception, and it is a memory-placement effect rather than
+a different attention kernel.
+
+The ESP-IDF captures record the arena split:
+
+- head 8: `43200 B internal SRAM, 0 B PSRAM (slab yes)`
+- head 16: `127360 B internal SRAM, 0 B PSRAM (slab yes)`
+- head 32: `no contiguous internal slab for 247180 B (largest block 188416 B)`
+  and `176128 B internal SRAM, 66304 B PSRAM (slab no)`
+
+The 66,304 B in PSRAM is exactly `259 x 256`, the tied token embedding and
+output matrix. When the single internal slab does not fit, `src/core/llm.c`
+deliberately places that matrix in PSRAM and keeps the rest internal so the
+4 KB attention-worker stack can still start. The Arduino row fits the whole
+247,180 B arena in internal SRAM; its post-load internal free is 63,128 of
+379,920 bytes, against 149,107 of 420,603 on ESP-IDF, which is consistent with
+the larger internal placement.
+
+The cost is visible per token. Head 16 to head 32 adds 128 us on Arduino but
+1,274 us on ESP-IDF; the direct head-32 difference is 698 us. Both bounds are
+consistent with reading a 66,304 B matrix from PSRAM once per token, an
+effective 58 to 95 MB/s after cache effects. The captures alone cannot separate
+that read from cache pressure, so this is recorded as the cause, not as a
+measured PSRAM bandwidth.
+
+Because the baseline is frozen, this note does not change a record. A runtime
+change that keeps the embedding internal when headroom exists would be a new
+baseline revision, measured on both backends before it is claimed as an
+improvement.
+
 ## Frozen baseline
 
 The P4.1 baseline is frozen at 2026-12-04. `baseline.lock.json` records the
