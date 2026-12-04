@@ -189,4 +189,5 @@ missing artifact when they are absent.
   baseline.
 - `docs/SERVING.md`: the serving contract and cancellation semantics.
 - `docs/MOE.md`: sidecar versions, sources and policies.
-- `docs/ROADMAP.md`: P4.2 acceptance criteria and the P4.3 hardware CI split.
+- `docs/ROADMAP.md`: P4.2 acceptance criteria and the P4.3 local hardware
+  qualification split.

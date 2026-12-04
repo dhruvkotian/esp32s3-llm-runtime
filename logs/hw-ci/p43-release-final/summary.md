@@ -1,4 +1,4 @@
-## Hardware CI: PASS
+## Hardware qualification: PASS
 
 - Result: 7 PASS, 0 FAIL, 1 BLOCKED, 0 SKIPPED
 - Run: `p43-release-final`

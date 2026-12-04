@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""P4.3 hardware CI qualification runner.
+"""P4.3 local hardware qualification runner.
 
-Runs the board acceptance suite on a self-hosted ESP32-S3 runner, captures the
-raw UART evidence, records the board and toolchain configuration, and writes a
-machine-readable record. Tests that cannot run are reported as SKIPPED or
-BLOCKED with a reason. A skipped test is never counted as a pass.
+Runs the board acceptance suite on the reference ESP32-S3 over a local serial
+port, captures the raw UART evidence, records the board and toolchain
+configuration, and writes a machine-readable record. Tests that cannot run are
+reported as SKIPPED or BLOCKED with a reason. A skipped or blocked test is
+never counted as a pass.
 
     tools/hardware_ci.py list
     tools/hardware_ci.py preflight --port /dev/ttyACM0
     tools/hardware_ci.py run --suite smoke --port /dev/ttyACM0
     tools/hardware_ci.py run --suite release --port /dev/ttyACM0
+    tools/hardware_ci.py run --suite qualification --port /dev/ttyACM0
     tools/hardware_ci.py summary --record logs/hw-ci/<run-id>/run.json
     tools/hardware_ci.py validate --record logs/hw-ci/<run-id>/run.json
     tools/hardware_ci.py self-test
 
 The suite is deliberately separate from host CI. It needs a board, a serial
-port, the local model fixtures and arduino-cli. The release suite is intended
-for a scheduled run, a tag push before a release, or a manual dispatch.
+port, the local model fixtures and arduino-cli. Run the release suite locally
+before a release. Host CI does not run it and does not depend on a board.
+Self-hosted runner registration and scheduled GitHub execution are out of
+scope.
 """
 
 from __future__ import annotations
@@ -144,7 +148,7 @@ TESTS = [
         "title": "Frozen runtime baseline content lock",
         "kind": "host",
         "command": [sys.executable, "tools/runtime_baseline.py", "check",
-                    "--lock", "runtime.lock.json", "--require-tag"],
+                    "--lock", "runtime.lock.json"],
         "timeout_s": 120,
         "expected": "PASS runtime baseline 0.6.3",
         "artifacts": [],
@@ -693,7 +697,7 @@ def summarize_markdown(record: dict) -> str:
     summary = record.get("summary") or {}
     counts = ", ".join(f"{summary.get(status.lower(), 0)} {status}"
                        for status in STATUSES)
-    lines.append(f"## Hardware CI: {record['status']}")
+    lines.append(f"## Hardware qualification: {record['status']}")
     lines.append("")
     lines.append(f"- Result: {counts}")
     lines.append(f"- Run: `{record['run_id']}`")

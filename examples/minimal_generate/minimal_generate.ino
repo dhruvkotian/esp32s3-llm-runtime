@@ -23,9 +23,9 @@ void setup() {
   Serial.begin(921600);
   delay(300);
 #ifdef MINIMAL_WAIT_FOR_GO
-  // Hardware CI attaches after the upload resets the board. This test-only
-  // build flag holds the sketch at a ready gate so the capture starts before
-  // generation. Normal example builds do not define it.
+  // Local hardware qualification attaches after the upload resets the board.
+  // This test-only build flag holds the sketch at a ready gate so the capture
+  // starts before generation. Normal example builds do not define it.
   Serial.println("MINIMAL_READY");
   unsigned long wait = millis();
   while (!Serial.available() && millis() - wait < 60000) {

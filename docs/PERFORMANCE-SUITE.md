@@ -208,7 +208,8 @@ not part of host CI.
    model support.
 3. Power per token is not measured. There is no current-sense instrument.
 4. Long-running reliability and fault injection are P4.2, not this suite.
-5. Automated hardware CI is P4.3. This suite is currently driven by hand or by
-   a scheduled job once the runner exists.
+5. Local hardware qualification is P4.3. This suite is driven by hand; the
+   local runner is `tools/hardware_ci.py`. Self-hosted runner integration is
+   intentionally out of scope.
 6. The warm run is short by design. It measures prefix reuse, not sustained
    decode.

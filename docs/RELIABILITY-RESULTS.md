@@ -211,8 +211,9 @@ do not stand in for the trained model.
 - This is one board. Group D is one two-hour run, not a multi-day soak.
 - The recovery group proves restart after the controlled group B failures. It
   does not inject an unexpected watchdog reset.
-- P4.3 hardware CI is still a self-hosted runner target. These runs are
-  reproducible commands, not a scheduled job yet.
+- P4.3 hardware qualification runs locally through `tools/hardware_ci.py`.
+  These runs are reproducible commands. Self-hosted runner registration and
+  scheduled GitHub execution are intentionally out of scope.
 - Energy per token still needs a current-sense instrument and is out of scope
   for P4.2.
 

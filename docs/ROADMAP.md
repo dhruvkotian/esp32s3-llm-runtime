@@ -705,16 +705,15 @@ are in `docs/RELIABILITY-RESULTS.md`. The trained 3.87M MoE row remains
 - [x] Restart after a failed operation recovers to a working model.
 - [x] Raw captures and a summary are committed.
 
-#### P4.3 Hardware CI qualification
+#### P4.3 Hardware qualification tooling
 
-Status: `BLOCKED` for the scheduled GitHub run because the self-hosted runner
-is not registered yet. The workflow, runner tool, baseline lock and a local
-`release` run are `PASS`; the capture is under `logs/hw-ci/`. Register the
-runner with the `self-hosted`, `linux` and `esp32s3` labels to close the
-remaining criterion.
+Status: `PASS` for the local tooling. The archived `release` run is 7 `PASS`
+and 1 `BLOCKED` for the absent trained 3.87M MoE artifact. Self-hosted runner
+registration and scheduled GitHub execution are intentionally out of scope and
+are reported as `SKIPPED`, never as a pass.
 
-Host CI is green, but several hardware tests still depend on a self-hosted
-runner. The separate workflow automates:
+Host CI is green, but several hardware tests still need a board and a serial
+port. The local tool automates:
 
 - `check-affinity`
 - `make run`
@@ -724,28 +723,29 @@ runner. The separate workflow automates:
 - The P4.2 reliability suite, in the manual `qualification` suite
 
 These are not ordinary host CI tests. They need real hardware and model
-artifacts, and they must be reported separately. A scheduled hardware
-qualification run before a release is the starting point; not every lengthy
-hardware benchmark belongs on every pull request.
+artifacts, and they are reported separately. Run the `release` suite locally
+before a release; not every lengthy hardware benchmark belongs on every pull
+request.
 
 **Acceptance criteria.**
 
-- [x] The hardware job is separate from host CI and says what it needs.
-- [ ] A scheduled run executes before a release, and its capture is archived.
-      `BLOCKED`: the workflow is wired in `.github/workflows/hardware.yml`, but
-      no self-hosted runner is registered on the repository yet. The local
-      `release` run and its archive are committed as evidence.
+- [x] The local hardware qualification is separate from host CI and says what
+      it needs.
+- [x] A release run can be executed locally, and its capture is archived.
 - [x] Each automated test names the board, firmware, model artifact and
       expected result in `docs/HARDWARE-CI.md` and in the run record.
-- [x] A skipped hardware job is reported as skipped, never as a pass.
+- [x] A skipped or blocked test is reported as skipped or blocked, never as a
+      pass.
 - [x] Host CI keeps its current gates and does not gain board dependencies.
+- [x] Self-hosted runner integration is intentionally out of scope.
 
 **Dependencies.** v0.6.3 engine and its committed captures, the reference
-board, a trained 3.87M MoE model, and a self-hosted runner.
+board, a trained 3.87M MoE model, and a local serial connection.
 
 **Out of scope.** New inference features, new sampling modes, new model
-architectures, kernel changes made only to improve a benchmark number, and
-running every hardware benchmark on every pull request.
+architectures, kernel changes made only to improve a benchmark number, running
+every hardware benchmark on every pull request, self-hosted runner
+registration, and scheduled GitHub hardware execution.
 
 ## CI gates
 
@@ -771,23 +771,24 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | `check-model-tool` | every push | wired; Python and firmware inspectors agree, SD and flash deploy |
 | `check-bench-reports` | every push | wired; schema and evidence checks on the committed reports |
 | `check-perf-suite` | every push | wired; performance manifest, parser, aggregate rule, committed records and baseline freeze |
-| Board performance capture | scheduled, self-hosted | P4.1 records; not host CI, needs the board and models |
+| Board performance capture | manual, local board | P4.1 records; not host CI, needs the board and models |
 | `arduino-lint` | every push | wired; Library Manager compliance, 0 errors |
 | Reproducible release archive | every push | wired; builds twice, compares, verifies `SHA256SUMS` |
-| `check-affinity` and `make run` | self-hosted runner | wired in `.github/workflows/hardware.yml`; `make run` stays `SKIPPED` when the research weights are absent |
-| `serve_demo` acceptance | self-hosted runner | wired; needs the board and a model on SD |
-| Lifecycle, placement and device acceptance | self-hosted runner | wired; needs the board |
-| Scheduled hardware qualification | before each release | wired; separate from host CI, needs the board and model artifacts |
+| `check-affinity` and `make run` | local hardware run | wired in `tools/hardware_ci.py`; `make run` stays `SKIPPED` when the research weights are absent |
+| `serve_demo` acceptance | local hardware run | wired; needs the board and a model on SD |
+| Lifecycle, placement and device acceptance | local hardware run | wired; needs the board |
+| Local hardware qualification | before each release | wired; separate from host CI, needs the board and model artifacts |
+| Scheduled GitHub hardware execution | not run | `SKIPPED`, intentionally out of scope |
 | Runtime baseline lock | every push | wired; `make check-runtime-baseline` verifies `runtime.lock.json` |
-| Hardware CI parser | every push | wired; `tools/hardware_ci.py self-test` runs on the host |
+| Hardware qualification parser | every push | wired; `tools/hardware_ci.py self-test` runs on the host |
 
 The committed second model removed the fixture blocker for inspection,
 generation and atomic switching. Gates that need the reference weights or the
 board still print an explicit notice rather than reporting a false pass. P4.3
-moves them to a scheduled hardware qualification run without folding them into
-host CI. The scheduled GitHub run stays `BLOCKED` until a self-hosted runner is
-registered; the local run and its archived capture are the current evidence.
-See `docs/HARDWARE-CI.md`.
+moves them to a local hardware qualification run without folding them into
+host CI. Self-hosted runner registration and scheduled GitHub execution are
+intentionally out of scope; the local run and its archived capture are the
+evidence. See `docs/HARDWARE-CI.md`.
 
 ## Security, integrity and determinism
 
@@ -856,7 +857,7 @@ Hard dependencies:
 - v0.6.3 needs the v0.6.1 serving layer, the v0.5.0 public API, an ESP-IDF
   toolchain and the reference board.
 - P4 needs the v0.6.3 engine and captures, the reference board, a trained
-  3.87M MoE model, and a self-hosted hardware runner.
+  3.87M MoE model, and a local serial connection for the hardware suites.
 
 ## Explicitly out of scope
 

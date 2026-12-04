@@ -76,7 +76,7 @@ jobs:
       - name: Reliability suite pipeline
         run: python3 tools/reliability_suite.py self-test
 
-      - name: Hardware CI pipeline
+      - name: Hardware qualification pipeline
         run: python3 tools/hardware_ci.py self-test
 
       - name: Allocation measurement hooks
@@ -117,9 +117,9 @@ jobs:
           echo "::notice title=Skipped::make run and check-affinity need the"
           echo "stories260K weights and MOE1 sidecar, which are not in this"
           echo "repository. The lifecycle, placement, serving and device"
-          echo "acceptance tests need the board. They run in the separate"
-          echo "Hardware CI workflow on a self-hosted ESP32-S3 runner. See"
-          echo "docs/ROADMAP.md (CI gates) and docs/HARDWARE-CI.md."
+          echo "acceptance tests need the board. Run them locally with"
+          echo "tools/hardware_ci.py; see docs/ROADMAP.md (CI gates) and"
+          echo "docs/HARDWARE-CI.md. Host CI does not depend on a board."
 
   untrusted:
     name: Untrusted input (ASan/UBSan)

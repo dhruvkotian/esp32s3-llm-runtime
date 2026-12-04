@@ -90,7 +90,7 @@ void setup() {
   Serial.begin(115200);
   delay(800);
 #ifdef LIFECYCLE_WAIT_FOR_GO
-  // Hardware CI test hook. Normal builds run immediately.
+  // Local hardware qualification test hook. Normal builds run immediately.
   Serial.println("LIFECYCLE_READY");
   unsigned long wait = millis();
   while (!Serial.available() && millis() - wait < 60000) {
