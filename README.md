@@ -10,7 +10,7 @@ runs any supported model shape instead of one hardcoded network. The same tree
 is also an ESP-IDF component that exposes Layer 1 (`rt_core.h`) through the
 ESP Component Registry.
 
-![The ESP32-S3 DevKit on the bench](docs/assets/reference-board.jpg)
+![The ESP32-S3 DevKit on the bench](https://raw.githubusercontent.com/dhruvkotian/esp32s3-llm-runtime/master/docs/assets/reference-board.jpg)
 
 *The ESP32-S3 DevKit used for the measurements, USB attached.*
 
