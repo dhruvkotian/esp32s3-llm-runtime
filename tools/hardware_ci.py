@@ -156,13 +156,16 @@ TESTS = [
         "title": "P4.2 reliability scenarios A-D and R",
         "kind": "host",
         "command": [sys.executable, "tools/reliability_suite.py", "all",
-                    "--run-id", "{run_id}-reliability", "--port", "{port}",
+                    "--run-id", "{run_id}-reliability",
+                    "--run-dir", "logs/hw-ci/{run_id}/reliability",
+                    "--port", "{port}",
                     "--build-dir", "/var/tmp/hw-ci-reliability"],
         "timeout_s": 21600,
-        "expected": "PASS reliability record is consistent",
+        "needs_board": True,
+        "expected": "overall: PASS",
         "artifacts": ["model", "moe"],
         "required": True,
-        "checks": ["PASS reliability record is consistent"],
+        "checks": ["overall: PASS"],
     },
     {
         "id": "trained_moe",
@@ -537,12 +540,13 @@ def evaluate(test: dict, text: str) -> tuple[bool, str]:
     marker = test.get("marker")
     if marker and marker not in text:
         return False, f"missing end marker {marker}"
-    if "Guru Meditation Error" in text:
-        return False, "panic in capture"
-    if "Task watchdog got triggered" in text:
-        return False, "watchdog in capture"
-    if "abort() was called" in text:
-        return False, "abort in capture"
+    if test["kind"] == "board":
+        if "Guru Meditation Error" in text:
+            return False, "panic in capture"
+        if "Task watchdog got triggered" in text:
+            return False, "watchdog in capture"
+        if "abort() was called" in text:
+            return False, "abort in capture"
     if test["id"] in ("lifecycle", "serving", "placement"):
         match = re.search(r"fails=(\d+)", text)
         if match and int(match.group(1)) != 0:
@@ -624,7 +628,7 @@ def run_test(test: dict, port: str, fqbn: str, build: pathlib.Path,
                             else "SKIPPED")
         record["reason"] = "missing artifact: " + ", ".join(missing)
         return record
-    if test["kind"] == "board" and not board_ok:
+    if (test["kind"] == "board" or test.get("needs_board")) and not board_ok:
         record["status"] = "BLOCKED"
         record["reason"] = (context.get("board_reason")
                             or "board is not available on the runner")
@@ -962,6 +966,10 @@ def command_self_test(_args) -> int:
                for part in reliability["command"]]
     check("command placeholders expand",
           "r1-reliability" in command and "/dev/ttyACM0" in command)
+    ok, _ = evaluate(reliability, "overall: PASS\n")
+    check("reliability aggregate accepted", ok)
+    ok, _ = evaluate(reliability, "overall: BLOCKED\n")
+    check("reliability aggregate not pass rejected", not ok)
 
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)

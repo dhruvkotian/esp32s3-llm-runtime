@@ -1,5 +1,5 @@
 {
-  "commit": "21e0b9b1bcea536344a05c02fa617cc30e93d7b3",
+  "commit": "b20353d50f7a1b1621aeeb75628e491f7485f2a7",
   "version": "0.6.3",
   "firmware": "0.6.3",
   "fqbn": "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240,UploadSpeed=921600",

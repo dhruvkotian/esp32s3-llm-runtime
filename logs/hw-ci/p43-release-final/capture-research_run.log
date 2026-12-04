@@ -33,8 +33,8 @@ I (model) blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
 I (model)   cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
 I (model)   payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
 I (model)   sanity prompt=5 top32 crc=0xb2f5d2bd
-I (llm) exp/silu tables built in 33 us
-I (kv) rotary table 512 x 32 built in 311 us
+I (llm) exp/silu tables built in 48 us
+I (kv) rotary table 512 x 32 built in 582 us
 I (llm) dot_s8 backend: HOST_PORTABLE
 I (llm) int8 weights placed: 260608 B internal SRAM, 0 B PSRAM (slab yes)
 I (model) tokenizer: vocab=512 max_token_len=7
@@ -61,8 +61,8 @@ I (model) blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
 I (model)   cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
 I (model)   payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
 I (model)   sanity prompt=5 top32 crc=0xb2f5d2bd
-I (llm) exp/silu tables built in 17 us
-I (kv) rotary table 512 x 32 built in 310 us
+I (llm) exp/silu tables built in 26 us
+I (kv) rotary table 512 x 32 built in 390 us
 I (llm) dot_s8 backend: HOST_PORTABLE
 I (llm) int8 weights placed: 260608 B internal SRAM, 0 B PSRAM (slab yes)
 I (model) tokenizer: vocab=512 max_token_len=7

@@ -49,7 +49,7 @@ The tests and their expected results:
 | `affinity` | host | dense model, MoE sidecar | `all affinity checks passed` |
 | `research_run` | host | research weights (optional) | `t1A_vs_frozen=MATCH` |
 | `baseline` | host | `runtime.lock.json` | `PASS runtime baseline 0.6.3` |
-| `reliability` | host | dense model, MoE sidecar | `PASS reliability record is consistent` |
+| `reliability` | host | dense model, MoE sidecar | `overall: PASS` from the P4.2 aggregate |
 | `trained_moe` | artifact | trained 3.87M checkpoint and MOE1 sidecar (optional) | exact hashes and manifest |
 
 The `reliability` row invokes `tools/reliability_suite.py all`, which includes
@@ -94,6 +94,8 @@ is never cancelled by a newer run.
 - `logs/hw-ci/<run-id>/run.json`: machine-readable record.
 - `logs/hw-ci/<run-id>/summary.md`: the table shown in the job summary.
 - `logs/hw-ci/<run-id>/capture-<test>.log`: the raw UART or command capture.
+- `logs/hw-ci/<run-id>/reliability/`: the P4.2 aggregate record and captures
+  when the `qualification` suite runs.
 
 The workflow uploads `logs/hw-ci/` as a 90-day artifact even when the job
 fails, then validates the record and enforces the result. A `PASS` row must

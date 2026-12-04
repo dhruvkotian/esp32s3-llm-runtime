@@ -2,7 +2,7 @@
 LIFECYCLE begin
 DOT_S8_BACKEND=XTENSA_PIE_ASM
 loop_core=1 cpu_mhz=240
-[LlmRuntime] SD mounted in 48769 us
+[LlmRuntime] SD mounted in 48974 us
 Name: SK32G
 Type: SDHC
 Speed: 40.00 MHz (limit: 40.00 MHz)
@@ -31,7 +31,7 @@ int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
 tokenizer: vocab=512 max_token_len=7
 attn worker ready on core 0 (caller 1, policy auto)
 sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
-[LlmRuntime] loaded /sdcard/models/default.m8 in 273465 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] loaded /sdcard/models/default.m8 in 271759 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
 [LlmRuntime] psram free=6958628 largest=6946804, internal free=61128 largest=31732
 STEP load_ok          ok
 STEP gen_dense        ok
@@ -84,14 +84,14 @@ int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
 tokenizer: vocab=512 max_token_len=7
 attn worker ready on core 0 (caller 1, policy auto)
 sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
-[LlmRuntime] loaded /sdcard/models/default.m8 in 273133 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] loaded /sdcard/models/default.m8 in 271755 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
 [LlmRuntime] psram free=6958628 largest=5242868, internal free=58796 largest=31732
 STEP switch           ok
 STEP gen_after_switch ok
 STEP end1             ok
 STEP end2             ok
 STEP end_stable       ok
-[LlmRuntime] SD mounted in 60700 us
+[LlmRuntime] SD mounted in 59905 us
 Name: SK32G
 Type: SDHC
 Speed: 40.00 MHz (limit: 40.00 MHz)
@@ -111,7 +111,7 @@ int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
 tokenizer: vocab=512 max_token_len=7
 attn worker ready on core 0 (caller 1, policy auto)
 sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
-[LlmRuntime] loaded /sdcard/models/default.m8 in 270537 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] loaded /sdcard/models/default.m8 in 268732 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
 [LlmRuntime] psram free=6958628 largest=6946804, internal free=60912 largest=31732
 STEP reload           ok
 STEP gen_final        ok

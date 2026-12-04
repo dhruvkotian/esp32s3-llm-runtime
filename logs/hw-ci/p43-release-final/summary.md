@@ -2,7 +2,7 @@
 
 - Result: 7 PASS, 0 FAIL, 1 BLOCKED, 0 SKIPPED
 - Run: `p43-release-final`
-- Commit: `21e0b9b1bcea536344a05c02fa617cc30e93d7b3`
+- Commit: `b20353d50f7a1b1621aeeb75628e491f7485f2a7`
 - Firmware: `0.6.3`
 - Board: ESP32-S3 (QFN56) v0.2, MAC `3c:dc:75:6f:09:ac`, flash 16MB, PSRAM 8MB
 - Runtime baseline: 0.6.3 at `21e0b9b1bcea`, HEAD match yes
