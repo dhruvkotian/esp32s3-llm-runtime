@@ -1,0 +1,116 @@
+RELIABILITY_START scenario=C firmware=0.6.3 commit=5c1ea6fb5ea0bf8d46eb7131d7c66ad9371d38f4 board=esp32s3 cpu_mhz=240 reset=poweron model=/sdcard/models/default.m8 model_sha=a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306 moe_sha=5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe moe_v3_sha=800525d3cb4fa79944ec15ce0736bbafd89a7db06bf85488fa8b04f9a0d18ade
+RELIABILITY_READY scenario=C
+REL_MEM tag=start seq=0 heap=333224 heap_min=326112 heap_largest=278516 psram=8384788 psram_min=8355008 psram_largest=8257524 worker_stack=0 uptime_ms=2112
+[LlmRuntime] SD mounted in 49301 us
+Name: SK32G
+Type: SDHC
+Speed: 40.00 MHz (limit: 40.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+[LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
+[LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=327996 largest=278516
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+exp/silu tables built in 2578 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 253940 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+[LlmRuntime] loaded /sdcard/models/default.m8 in 273418 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=6958628 largest=6946804, internal free=47324 largest=31732
+REL_MEM tag=C_base seq=0 heap=38244 heap_min=38244 heap_largest=22516 psram=6958628 psram_min=6727760 psram_largest=6946804 worker_stack=7328 uptime_ms=2506
+REL_CPU loop_core=1 cpu_mhz=240
+attn worker ready on core 1 (caller 0, policy auto)
+REL_CHECK name=queue_saturation status=PASS
+REL_QUEUE accepted=4 rejected=1 high_water=4
+REL_CHECK name=queue_drained status=PASS
+REL_CHECK name=cancel_queued status=PASS
+REL_CANCEL stage=queued accepted=1 result=cancelled tokens=0
+REL_CHECK name=cancel_queued_idle status=PASS
+[LlmRuntime] generate: cancelled in tokenizer: cancelled (-117)
+REL_CHECK name=cancel_tokenize status=PASS
+REL_CANCEL stage=tokenize accepted=1 active=1 result=cancelled tokens=0
+REL_CHECK name=cancel_tokenize_idle status=PASS
+[LlmRuntime] generate: cancelled in tokenizer: cancelled (-117)
+REL_CHECK name=cancel_prefill status=PASS
+REL_CANCEL stage=prefill accepted=1 active=1 result=cancelled tokens=0
+REL_CHECK name=cancel_prefill_idle status=PASS
+[LlmRuntime] generateTokens: cancelled: cancelled (-117)
+REL_CHECK name=cancel_decode status=PASS
+REL_CANCEL stage=decode accepted=1 result=cancelled tokens=1
+REL_CHECK name=cancel_decode_idle status=PASS
+[LlmRuntime] generate: cancelled in tokenizer: cancelled (-117)
+[LlmRuntime] generate: cancelled in tokenizer: cancelled (-117)
+REL_CHECK name=shutdown_drains_pending status=PASS
+REL_CHECK name=shutdown_bounded status=PASS
+REL_SHUTDOWN accepted=4 drained=1 elapsed_ms=51
+[LlmRuntime] SD mounted in 49373 us
+Name: SK32G
+Type: SDHC
+Speed: 40.00 MHz (limit: 40.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+[LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
+[LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=327780 largest=278516
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 253940 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+[LlmRuntime] loaded /sdcard/models/default.m8 in 270366 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=6958628 largest=6946804, internal free=47108 largest=31732
+REL_CHECK name=service_rebegin status=PASS
+attn worker ready on core 1 (caller 0, policy auto)
+REL_CHECK name=service_after_shutdown status=PASS
+[LlmRuntime] SD mounted in 49431 us
+Name: SK32G
+Type: SDHC
+Speed: 40.00 MHz (limit: 40.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+[LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
+[LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=325184 largest=278516
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 249844 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+[LlmRuntime] loaded /sdcard/models/default.m8 in 270817 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=6958628 largest=6946804, internal free=44500 largest=31732
+attn worker timeout at layer 0 pos 0; single core
+attn worker ready on core 0 (caller 1, policy auto)
+REL_WORKER cycle=1 armed=1 generated=2 timeouts=1 rearmed=1 after=2 ready=1 elapsed_ms=3014
+attn worker timeout at layer 0 pos 4; single core
+attn worker ready on core 0 (caller 1, policy auto)
+REL_WORKER cycle=2 armed=1 generated=2 timeouts=2 rearmed=1 after=2 ready=1 elapsed_ms=3005
+attn worker timeout at layer 0 pos 4; single core
+attn worker ready on core 0 (caller 1, policy auto)
+REL_WORKER cycle=3 armed=1 generated=2 timeouts=3 rearmed=1 after=2 ready=1 elapsed_ms=3005
+attn worker timeout at layer 0 pos 4; single core
+attn worker ready on core 0 (caller 1, policy auto)
+REL_WORKER cycle=4 armed=1 generated=2 timeouts=4 rearmed=1 after=2 ready=1 elapsed_ms=3005
+attn worker timeout at layer 0 pos 4; single core
+attn worker ready on core 0 (caller 1, policy auto)
+REL_WORKER cycle=5 armed=1 generated=2 timeouts=5 rearmed=1 after=2 ready=1 elapsed_ms=3006
+REL_CHECK name=worker_timeout_recovery status=PASS
+REL_MEM tag=C_end seq=0 heap=42384 heap_min=33456 heap_largest=31732 psram=6958628 psram_min=6727760 psram_largest=6946804 worker_stack=0 uptime_ms=19728
+REL_SUMMARY scenario=C queue_accept=4 queue_reject=1 cancel_stages=4 worker_cycles=5 worker_recovered=5 checks=15 fails=0
+REL_FINAL heap_start=333224 heap_end=333008 heap_min=33396 psram_start=8384788 psram_end=8384788 psram_min=6727760 worker_stack_min=7328 uptime_ms=19743
+RELIABILITY_END scenario=C status=PASS checks=15 fails=0

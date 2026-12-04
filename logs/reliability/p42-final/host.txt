@@ -1,0 +1,16 @@
+HOST backend PASS
+HOST manifest PASS
+HOST version PASS
+HOST planner PASS
+HOST kv PASS
+HOST geometry PASS
+HOST dualcore PASS
+HOST task PASS
+HOST tokenizer PASS
+HOST serving PASS
+HOST storage PASS
+HOST model_tool PASS
+HOST bench_reports PASS
+HOST perf_suite PASS
+HOST compat_table PASS
+HOST_GROUP status=PASS

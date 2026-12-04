@@ -1,0 +1,33 @@
+RELIABILITY_START scenario=R firmware=0.6.3 commit=5c1ea6fb5ea0bf8d46eb7131d7c66ad9371d38f4 board=esp32s3 cpu_mhz=240 reset=poweron model=/sdcard/models/default.m8 model_sha=a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306 moe_sha=5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe moe_v3_sha=800525d3cb4fa79944ec15ce0736bbafd89a7db06bf85488fa8b04f9a0d18ade
+RELIABILITY_READY scenario=R
+REL_MEM tag=start seq=0 heap=342624 heap_min=335512 heap_largest=286708 psram=8384788 psram_min=8355008 psram_largest=8257524 worker_stack=0 uptime_ms=2312
+[LlmRuntime] SD mounted in 49770 us
+Name: SK32G
+Type: SDHC
+Speed: 40.00 MHz (limit: 40.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+[LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
+[LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=338132 largest=286708
+REL_CHECK name=recovery_marker_present status=PASS
+blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+  cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+  payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+  sanity prompt=5 top32 crc=0xb2f5d2bd
+exp/silu tables built in 2569 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 274656 B (largest block 262132 B), allocating biggest-first
+int8 weights placed: 227840 B internal SRAM, 32768 B PSRAM (slab no)
+tokenizer: vocab=512 max_token_len=7
+attn worker ready on core 0 (caller 1, policy auto)
+sanity ok: top32 crc=0xb2f5d2bd greedy=432,383,286,...
+[LlmRuntime] loaded /sdcard/models/default.m8 in 273165 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] psram free=6958628 largest=6946804, internal free=57448 largest=31732
+REL_CHECK name=recovery_load status=PASS
+REL_MEM tag=R_base seq=0 heap=57448 heap_min=57204 heap_largest=31732 psram=6958628 psram_min=6727760 psram_largest=6946804 worker_stack=0 uptime_ms=2726
+REL_CHECK name=recovery_generate status=PASS
+REL_MEM tag=R_end seq=0 heap=55332 heap_min=55224 heap_largest=31732 psram=6958628 psram_min=6727760 psram_largest=6946804 worker_stack=0 uptime_ms=2763
+REL_SUMMARY scenario=R marker=1 load=1 generated=4 checks=3 fails=0
+REL_FINAL heap_start=342624 heap_end=342624 heap_min=54692 psram_start=8384788 psram_end=8384788 psram_min=6727760 worker_stack_min=0 uptime_ms=2803
+RELIABILITY_END scenario=R status=PASS checks=3 fails=0

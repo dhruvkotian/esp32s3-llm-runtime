@@ -1,0 +1,109 @@
+{
+  "scenario": "R",
+  "status": "PASS",
+  "recorded_at": "2026-12-04T10:11:22Z",
+  "commit": "5c1ea6fb5ea0bf8d46eb7131d7c66ad9371d38f4",
+  "fqbn": "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240,UploadSpeed=921600",
+  "duration_s": 7200,
+  "start": {
+    "scenario": "R",
+    "firmware": "0.6.3",
+    "commit": "5c1ea6fb5ea0bf8d46eb7131d7c66ad9371d38f4",
+    "board": "esp32s3",
+    "cpu_mhz": "240",
+    "reset": "poweron",
+    "model": "/sdcard/models/default.m8",
+    "model_sha": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "moe_sha": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+    "moe_v3_sha": "800525d3cb4fa79944ec15ce0736bbafd89a7db06bf85488fa8b04f9a0d18ade"
+  },
+  "end": {
+    "scenario": "R",
+    "status": "PASS",
+    "checks": "3",
+    "fails": "0"
+  },
+  "final": {
+    "heap_start": 342624,
+    "heap_end": 342624,
+    "heap_min": 54692,
+    "psram_start": 8384788,
+    "psram_end": 8384788,
+    "psram_min": 6727760,
+    "worker_stack_min": 0,
+    "uptime_ms": 2803
+  },
+  "summary": {
+    "scenario": "R",
+    "marker": "1",
+    "load": "1",
+    "generated": "4",
+    "checks": "3",
+    "fails": "0"
+  },
+  "checks": [
+    {
+      "name": "recovery_marker_present",
+      "status": "PASS"
+    },
+    {
+      "name": "recovery_load",
+      "status": "PASS"
+    },
+    {
+      "name": "recovery_generate",
+      "status": "PASS"
+    }
+  ],
+  "memory": [
+    {
+      "tag": "start",
+      "seq": 0,
+      "heap": 342624,
+      "heap_min": 335512,
+      "heap_largest": 286708,
+      "psram": 8384788,
+      "psram_min": 8355008,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 2312
+    },
+    {
+      "tag": "R_base",
+      "seq": 0,
+      "heap": 57448,
+      "heap_min": 57204,
+      "heap_largest": 31732,
+      "psram": 6958628,
+      "psram_min": 6727760,
+      "psram_largest": 6946804,
+      "worker_stack": 0,
+      "uptime_ms": 2726
+    },
+    {
+      "tag": "R_end",
+      "seq": 0,
+      "heap": 55332,
+      "heap_min": 55224,
+      "heap_largest": 31732,
+      "psram": 6958628,
+      "psram_min": 6727760,
+      "psram_largest": 6946804,
+      "worker_stack": 0,
+      "uptime_ms": 2763
+    }
+  ],
+  "requests": [],
+  "cancels": [],
+  "workers": [],
+  "queue": [],
+  "shutdown": [],
+  "cycles": [],
+  "cpu": {},
+  "capture": {
+    "path": "logs/reliability/p42-final/capture-R.log",
+    "sha256": "8a5aee10697e34e95fdfcbd69e683adea5e963f6cea7a60dd5b3ad17ff6fa076",
+    "bytes": 2456
+  },
+  "problems": []
+}

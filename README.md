@@ -346,6 +346,7 @@ refused without touching the running one. See
 | [`docs/BENCHMARKING.md`](docs/BENCHMARKING.md) | Capture, report schema, reproduction |
 | [`docs/PERFORMANCE-SUITE.md`](docs/PERFORMANCE-SUITE.md) | P4.1 measurement boundaries and frozen baseline |
 | [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md) | P4.2 reliability contract, status vocabulary and run layout |
+| [`docs/RELIABILITY-RESULTS.md`](docs/RELIABILITY-RESULTS.md) | P4.2 board results, memory traces and run identity |
 | [`docs/SERVING.md`](docs/SERVING.md) | Single-worker queue, streaming, cancellation |
 | [`docs/MOE.md`](docs/MOE.md) | Sidecar format, routing, masks and cache stats |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layering, provenance and file layout |

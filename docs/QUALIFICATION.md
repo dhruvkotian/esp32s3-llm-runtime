@@ -1,6 +1,13 @@
 # Reliability qualification (P4.2)
 
-Status: P4.2 defines four hardware test groups, a host regression group and a
+Status: `PASS` for the available artifacts on the reference board. The
+aggregate record is `logs/reliability/p42-final/run.json`; groups A, B, C, D
+and R, the host regression group and the host fault-injection group all
+passed. The trained 3.87M MoE row is `BLOCKED` because its checkpoint and
+sidecar are not in this repository. The results are in
+`docs/RELIABILITY-RESULTS.md`.
+
+P4.2 defines four hardware test groups, a host regression group and a
 fault-injection group. A result is only a qualification when every required
 group has a terminal status and the record names the exact artifacts that were
 run.
@@ -176,6 +183,8 @@ missing artifact when they are absent.
 
 ## Related documents
 
+- `docs/RELIABILITY-RESULTS.md`: the P4.2 board record, memory traces and run
+  identity.
 - `docs/PERFORMANCE-SUITE.md`: P4.1 measurement boundaries and the frozen
   baseline.
 - `docs/SERVING.md`: the serving contract and cancellation semantics.

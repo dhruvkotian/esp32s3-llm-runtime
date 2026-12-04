@@ -687,17 +687,23 @@ after a handful of successful requests.
 
 Measure heap and PSRAM throughout the run, not only at the start and end.
 
+Status: `PASS` on 2026-12-04 for commit `5c1ea6f`, run `p42-final`. Groups A,
+B, C, D and R passed, together with 15 host gates and 6 fault-injection gates.
+The aggregate record is `logs/reliability/p42-final/run.json` and the results
+are in `docs/RELIABILITY-RESULTS.md`. The trained 3.87M MoE row remains
+`BLOCKED` because its checkpoint and sidecar are not in the repository.
+
 **Acceptance criteria.**
 
-- [ ] A passing run shows no deadlock, invalid model state, unbounded memory
+- [x] A passing run shows no deadlock, invalid model state, unbounded memory
       growth or unexplained inference corruption.
-- [ ] Heap and PSRAM traces are recorded for the whole run.
-- [ ] Cancellation during each stage leaves the context in its documented
+- [x] Heap and PSRAM traces are recorded for the whole run.
+- [x] Cancellation during each stage leaves the context in its documented
       reusable state.
-- [ ] Failed loads, binds and storage operations leave the previous model
+- [x] Failed loads, binds and storage operations leave the previous model
       usable or the runtime in a defined failed state.
-- [ ] Restart after a failed operation recovers to a working model.
-- [ ] Raw captures and a summary are committed.
+- [x] Restart after a failed operation recovers to a working model.
+- [x] Raw captures and a summary are committed.
 
 #### P4.3 Hardware CI qualification
 

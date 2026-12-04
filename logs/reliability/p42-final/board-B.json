@@ -1,0 +1,912 @@
+{
+  "scenario": "B",
+  "status": "PASS",
+  "recorded_at": "2026-12-04T10:10:23Z",
+  "commit": "5c1ea6fb5ea0bf8d46eb7131d7c66ad9371d38f4",
+  "fqbn": "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240,UploadSpeed=921600",
+  "duration_s": 7200,
+  "start": {
+    "scenario": "B",
+    "firmware": "0.6.3",
+    "commit": "5c1ea6fb5ea0bf8d46eb7131d7c66ad9371d38f4",
+    "board": "esp32s3",
+    "cpu_mhz": "240",
+    "reset": "poweron",
+    "model": "/sdcard/models/default.m8",
+    "model_sha": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "moe_sha": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+    "moe_v3_sha": "800525d3cb4fa79944ec15ce0736bbafd89a7db06bf85488fa8b04f9a0d18ade"
+  },
+  "end": {
+    "scenario": "B",
+    "status": "PASS",
+    "checks": "23",
+    "fails": "0"
+  },
+  "final": {
+    "heap_start": 342624,
+    "heap_end": 342408,
+    "heap_min": 42384,
+    "psram_start": 8384788,
+    "psram_end": 8384788,
+    "psram_min": 5579904,
+    "worker_stack_min": 0,
+    "uptime_ms": 46609
+  },
+  "summary": {
+    "scenario": "B",
+    "cycles": "100",
+    "moe_bind": "1",
+    "streamed": "1",
+    "failed_loads": "4",
+    "recovery_marker": "1",
+    "checks": "23",
+    "fails": "0"
+  },
+  "checks": [
+    {
+      "name": "state_model",
+      "status": "PASS"
+    },
+    {
+      "name": "moe_bind_resident",
+      "status": "PASS"
+    },
+    {
+      "name": "moe_rebind_streamed",
+      "status": "PASS"
+    },
+    {
+      "name": "moe_streamed_generate",
+      "status": "PASS"
+    },
+    {
+      "name": "moe_reopen_resident",
+      "status": "PASS"
+    },
+    {
+      "name": "moe_rebind_resident",
+      "status": "PASS"
+    },
+    {
+      "name": "moe_resident_generate",
+      "status": "PASS"
+    },
+    {
+      "name": "moe_missing_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "moe_failure_keeps_model",
+      "status": "PASS"
+    },
+    {
+      "name": "write_bad_model",
+      "status": "PASS"
+    },
+    {
+      "name": "corrupt_model_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "corrupt_model_keeps_previous",
+      "status": "PASS"
+    },
+    {
+      "name": "write_truncated_model",
+      "status": "PASS"
+    },
+    {
+      "name": "truncated_model_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "truncated_model_keeps_previous",
+      "status": "PASS"
+    },
+    {
+      "name": "missing_model_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "missing_model_keeps_previous",
+      "status": "PASS"
+    },
+    {
+      "name": "plan_refusal",
+      "status": "PASS"
+    },
+    {
+      "name": "plan_refusal_recovery",
+      "status": "PASS"
+    },
+    {
+      "name": "plan_refusal_generate",
+      "status": "PASS"
+    },
+    {
+      "name": "recovery_marker",
+      "status": "PASS"
+    },
+    {
+      "name": "lifecycle_100",
+      "status": "PASS"
+    },
+    {
+      "name": "lifecycle_final_load",
+      "status": "PASS"
+    }
+  ],
+  "memory": [
+    {
+      "tag": "start",
+      "seq": 0,
+      "heap": 342624,
+      "heap_min": 335512,
+      "heap_largest": 286708,
+      "psram": 8384788,
+      "psram_min": 8355008,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 2112
+    },
+    {
+      "tag": "B_base",
+      "seq": 0,
+      "heap": 57448,
+      "heap_min": 57204,
+      "heap_largest": 31732,
+      "psram": 6958628,
+      "psram_min": 6727760,
+      "psram_largest": 6946804,
+      "worker_stack": 0,
+      "uptime_ms": 2519
+    },
+    {
+      "tag": "B",
+      "seq": 10,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 10701
+    },
+    {
+      "tag": "B",
+      "seq": 20,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 14664
+    },
+    {
+      "tag": "B",
+      "seq": 30,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 18625
+    },
+    {
+      "tag": "B",
+      "seq": 40,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 22581
+    },
+    {
+      "tag": "B",
+      "seq": 50,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 26542
+    },
+    {
+      "tag": "B",
+      "seq": 60,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 30470
+    },
+    {
+      "tag": "B",
+      "seq": 70,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 34399
+    },
+    {
+      "tag": "B",
+      "seq": 80,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 38329
+    },
+    {
+      "tag": "B",
+      "seq": 90,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 42257
+    },
+    {
+      "tag": "B",
+      "seq": 100,
+      "heap": 339076,
+      "heap_min": 42384,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 5579904,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 46183
+    },
+    {
+      "tag": "B_end",
+      "seq": 0,
+      "heap": 57232,
+      "heap_min": 42384,
+      "heap_largest": 31732,
+      "psram": 6958628,
+      "psram_min": 5579904,
+      "psram_largest": 6946804,
+      "worker_stack": 0,
+      "uptime_ms": 46595
+    }
+  ],
+  "requests": [],
+  "cancels": [],
+  "workers": [],
+  "queue": [],
+  "shutdown": [],
+  "cycles": [
+    {
+      "n": "1",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "2",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "3",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "4",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "5",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "6",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "7",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "8",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "9",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "10",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "11",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "12",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "13",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "14",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "15",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "16",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "17",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "18",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "19",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "20",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "21",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "22",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "23",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "24",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "25",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "26",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "27",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "28",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "29",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "30",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "31",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "32",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "33",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "34",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "35",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "36",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "37",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "38",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "39",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "40",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "41",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "42",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "43",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "44",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "45",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "46",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "47",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "48",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "49",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "50",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "51",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "52",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "53",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "54",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "55",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "56",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "57",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "58",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "59",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "60",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "61",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "62",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "63",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "64",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "65",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "66",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "67",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "68",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "69",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "70",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "71",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "72",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "73",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "74",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "75",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "76",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "77",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "78",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "79",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "80",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "81",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "82",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "83",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "84",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "85",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "86",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "87",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "88",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "89",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "90",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "91",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "92",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "93",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "94",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "95",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "96",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "97",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "98",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "99",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    },
+    {
+      "n": "100",
+      "begin_load": "PASS",
+      "generated": "2",
+      "ok": "PASS"
+    }
+  ],
+  "cpu": {},
+  "capture": {
+    "path": "logs/reliability/p42-final/capture-B.log",
+    "sha256": "34700d08873f0de3a2acbf70138ab421df04f6d7d9a509ecd7a79e94a49adbea",
+    "bytes": 128772
+  },
+  "problems": []
+}

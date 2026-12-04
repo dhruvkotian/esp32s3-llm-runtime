@@ -1,0 +1,252 @@
+{
+  "scenario": "C",
+  "status": "PASS",
+  "recorded_at": "2026-12-04T10:11:00Z",
+  "commit": "5c1ea6fb5ea0bf8d46eb7131d7c66ad9371d38f4",
+  "fqbn": "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240,UploadSpeed=921600",
+  "duration_s": 7200,
+  "start": {
+    "scenario": "C",
+    "firmware": "0.6.3",
+    "commit": "5c1ea6fb5ea0bf8d46eb7131d7c66ad9371d38f4",
+    "board": "esp32s3",
+    "cpu_mhz": "240",
+    "reset": "poweron",
+    "model": "/sdcard/models/default.m8",
+    "model_sha": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "moe_sha": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+    "moe_v3_sha": "800525d3cb4fa79944ec15ce0736bbafd89a7db06bf85488fa8b04f9a0d18ade"
+  },
+  "end": {
+    "scenario": "C",
+    "status": "PASS",
+    "checks": "15",
+    "fails": "0"
+  },
+  "final": {
+    "heap_start": 333224,
+    "heap_end": 333008,
+    "heap_min": 33396,
+    "psram_start": 8384788,
+    "psram_end": 8384788,
+    "psram_min": 6727760,
+    "worker_stack_min": 7328,
+    "uptime_ms": 19743
+  },
+  "summary": {
+    "scenario": "C",
+    "queue_accept": "4",
+    "queue_reject": "1",
+    "cancel_stages": "4",
+    "worker_cycles": "5",
+    "worker_recovered": "5",
+    "checks": "15",
+    "fails": "0"
+  },
+  "checks": [
+    {
+      "name": "queue_saturation",
+      "status": "PASS"
+    },
+    {
+      "name": "queue_drained",
+      "status": "PASS"
+    },
+    {
+      "name": "cancel_queued",
+      "status": "PASS"
+    },
+    {
+      "name": "cancel_queued_idle",
+      "status": "PASS"
+    },
+    {
+      "name": "cancel_tokenize",
+      "status": "PASS"
+    },
+    {
+      "name": "cancel_tokenize_idle",
+      "status": "PASS"
+    },
+    {
+      "name": "cancel_prefill",
+      "status": "PASS"
+    },
+    {
+      "name": "cancel_prefill_idle",
+      "status": "PASS"
+    },
+    {
+      "name": "cancel_decode",
+      "status": "PASS"
+    },
+    {
+      "name": "cancel_decode_idle",
+      "status": "PASS"
+    },
+    {
+      "name": "shutdown_drains_pending",
+      "status": "PASS"
+    },
+    {
+      "name": "shutdown_bounded",
+      "status": "PASS"
+    },
+    {
+      "name": "service_rebegin",
+      "status": "PASS"
+    },
+    {
+      "name": "service_after_shutdown",
+      "status": "PASS"
+    },
+    {
+      "name": "worker_timeout_recovery",
+      "status": "PASS"
+    }
+  ],
+  "memory": [
+    {
+      "tag": "start",
+      "seq": 0,
+      "heap": 333224,
+      "heap_min": 326112,
+      "heap_largest": 278516,
+      "psram": 8384788,
+      "psram_min": 8355008,
+      "psram_largest": 8257524,
+      "worker_stack": 0,
+      "uptime_ms": 2112
+    },
+    {
+      "tag": "C_base",
+      "seq": 0,
+      "heap": 38244,
+      "heap_min": 38244,
+      "heap_largest": 22516,
+      "psram": 6958628,
+      "psram_min": 6727760,
+      "psram_largest": 6946804,
+      "worker_stack": 7328,
+      "uptime_ms": 2506
+    },
+    {
+      "tag": "C_end",
+      "seq": 0,
+      "heap": 42384,
+      "heap_min": 33456,
+      "heap_largest": 31732,
+      "psram": 6958628,
+      "psram_min": 6727760,
+      "psram_largest": 6946804,
+      "worker_stack": 0,
+      "uptime_ms": 19728
+    }
+  ],
+  "requests": [],
+  "cancels": [
+    {
+      "stage": "queued",
+      "accepted": "1",
+      "result": "cancelled",
+      "tokens": "0"
+    },
+    {
+      "stage": "tokenize",
+      "accepted": "1",
+      "active": "1",
+      "result": "cancelled",
+      "tokens": "0"
+    },
+    {
+      "stage": "prefill",
+      "accepted": "1",
+      "active": "1",
+      "result": "cancelled",
+      "tokens": "0"
+    },
+    {
+      "stage": "decode",
+      "accepted": "1",
+      "result": "cancelled",
+      "tokens": "1"
+    }
+  ],
+  "workers": [
+    {
+      "cycle": "1",
+      "armed": "1",
+      "generated": "2",
+      "timeouts": "1",
+      "rearmed": "1",
+      "after": "2",
+      "ready": "1",
+      "elapsed_ms": "3014"
+    },
+    {
+      "cycle": "2",
+      "armed": "1",
+      "generated": "2",
+      "timeouts": "2",
+      "rearmed": "1",
+      "after": "2",
+      "ready": "1",
+      "elapsed_ms": "3005"
+    },
+    {
+      "cycle": "3",
+      "armed": "1",
+      "generated": "2",
+      "timeouts": "3",
+      "rearmed": "1",
+      "after": "2",
+      "ready": "1",
+      "elapsed_ms": "3005"
+    },
+    {
+      "cycle": "4",
+      "armed": "1",
+      "generated": "2",
+      "timeouts": "4",
+      "rearmed": "1",
+      "after": "2",
+      "ready": "1",
+      "elapsed_ms": "3005"
+    },
+    {
+      "cycle": "5",
+      "armed": "1",
+      "generated": "2",
+      "timeouts": "5",
+      "rearmed": "1",
+      "after": "2",
+      "ready": "1",
+      "elapsed_ms": "3006"
+    }
+  ],
+  "queue": [
+    {
+      "accepted": "4",
+      "rejected": "1",
+      "high_water": "4"
+    }
+  ],
+  "shutdown": [
+    {
+      "accepted": "4",
+      "drained": "1",
+      "elapsed_ms": "51"
+    }
+  ],
+  "cycles": [],
+  "cpu": {
+    "loop_core": "1",
+    "cpu_mhz": "240"
+  },
+  "capture": {
+    "path": "logs/reliability/p42-final/capture-C.log",
+    "sha256": "894226836b570486f74088f5766ad4455cfc041f9e86228ba754c97767657e56",
+    "bytes": 7113
+  },
+  "problems": []
+}
