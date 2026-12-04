@@ -110,7 +110,8 @@ is not a controlled throughput comparison.
 ## Component Manager install
 
 The native component is also published to the ESP Component Registry as
-`dhruvkotian/esp32s3-llm-runtime`. A project can install it without a checkout:
+[`dhruvkotian/esp32s3-llm-runtime`](https://components.espressif.com/components/dhruvkotian/esp32s3-llm-runtime).
+A project can install it without a checkout:
 
 ```sh
 idf.py add-dependency "dhruvkotian/esp32s3-llm-runtime^0.6.3"

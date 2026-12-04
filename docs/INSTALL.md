@@ -78,8 +78,9 @@ underscores, dots and hyphens. `esp32s3-llm-runtime` is valid.
 ## Install as an ESP-IDF component
 
 The same repository is published to the ESP Component Registry as
-`dhruvkotian/esp32s3-llm-runtime`. This route is for a native ESP-IDF
-application and exposes Layer 1 (`rt_core.h`), not the Arduino adapter.
+[`dhruvkotian/esp32s3-llm-runtime`](https://components.espressif.com/components/dhruvkotian/esp32s3-llm-runtime).
+This route is for a native ESP-IDF application and exposes Layer 1
+(`rt_core.h`), not the Arduino adapter.
 
 Requirements: ESP-IDF 5.4.4 or newer and a project targeting `esp32s3`.
 

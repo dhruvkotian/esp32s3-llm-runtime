@@ -120,8 +120,9 @@ idf.py build
 ```
 
 The component exposes `rt_core.h`. The Arduino adapter, the serving queue and
-the statistics layer are not part of it. See
-[`examples/idf_component_manager`](examples/idf_component_manager) and
+the statistics layer are not part of it. It is published at
+[`dhruvkotian/esp32s3-llm-runtime`](https://components.espressif.com/components/dhruvkotian/esp32s3-llm-runtime).
+See [`examples/idf_component_manager`](examples/idf_component_manager) and
 [`docs/NATIVE-INTEGRATION.md`](docs/NATIVE-INTEGRATION.md).
 
 ## Minimal working example
