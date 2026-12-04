@@ -1,6 +1,6 @@
 SERVE_VALIDATION begin
 arduino_core=3.3.12 cpu_mhz=240 backend=XTENSA_PIE_ASM
-[LlmRuntime] SD mounted in 49171 us
+[LlmRuntime] SD mounted in 49174 us
 Name: SK32G
 Type: SDHC
 Speed: 40.00 MHz (limit: 40.00 MHz)
@@ -9,7 +9,7 @@ CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
 SSR: bus_width=1
 [LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
 [LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=339280 largest=286708
-[LlmRuntime] loaded /sdcard/models/default.m8 in 255917 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] loaded /sdcard/models/default.m8 in 256366 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
 [LlmRuntime] psram free=6958628 largest=6946804, internal free=57972 largest=31732
 SERVE caps ctx=512 maxTokens=512 queue=4 features=0x000000f8
 SERVE model loaded=1 kv_bytes=1058272 state=2
@@ -21,11 +21,11 @@ PASS  A4 every request produced at least one token
 PASS  A5 the service is idle after the queue drains
 PASS  A6 requests start in FIFO order, one at a time
 PASS  A7 each stream carries only its own request id
-SERVE queue id=1 submit_us=1254966 queue_us=105 ttft_us=12336 exec_us=77869
-SERVE queue id=2 submit_us=1255038 queue_us=77956 ttft_us=11807 exec_us=78594
-SERVE queue id=3 submit_us=1255088 queue_us=156547 ttft_us=23066 exec_us=95034
-SERVE queue id=4 submit_us=1255107 queue_us=251608 ttft_us=16095 exec_us=85212
-SERVE submit_max_us=70
+SERVE queue id=1 submit_us=1255452 queue_us=87 ttft_us=12322 exec_us=78031
+SERVE queue id=2 submit_us=1255498 queue_us=78128 ttft_us=11811 exec_us=78456
+SERVE queue id=3 submit_us=1255556 queue_us=157226 ttft_us=22458 exec_us=94352
+SERVE queue id=4 submit_us=1255574 queue_us=252483 ttft_us=15280 exec_us=84440
+SERVE submit_max_us=57
 PASS  A8 submit stays non-blocking (under 5 ms)
 TEST B cancellation and timeout
 PASS  B1 a queued request id can be cancelled
@@ -40,7 +40,7 @@ PASS  B8 cancellation keeps the tokens already delivered
 PASS  B9 the service returns to idle after a cancel
 PASS  B10 the model stays loaded after a cancel
 PASS  B11 the KV capacity stays allocated after a cancel
-SERVE cancel running tokens=1 latency_us=3262
+SERVE cancel running tokens=1 latency_us=3038
 PASS  B12 the request after a running cancel succeeds
 PASS  B13 a running cancel cleared the retained prefix
 PASS  B14 a sink returning false maps to cancelled
@@ -49,7 +49,7 @@ PASS  B15 the sink stop ends generation early
 PASS  B16 a timeout mid generation reports timeout
 PASS  B17 a timeout keeps the tokens already delivered
 PASS  B18 the timeout fires within one forward pass of the deadline
-SERVE timeout tokens=4 late_us=3642
+SERVE timeout tokens=4 late_us=3731
 PASS  B19 the request after a timeout succeeds
 PASS  B20 a timeout cleared the retained prefix
 TEST C streaming and output
@@ -59,7 +59,7 @@ PASS  C3 the streamed text is non-empty
 PASS  C4 a slow consumer still completes
 PASS  C5 a slow consumer loses no tokens
 PASS  C6 a slow consumer lengthens the request, so the sink blocks inference
-SERVE consumer fast_exec_us=55659 slow_exec_us=270683
+SERVE consumer fast_exec_us=56238 slow_exec_us=272531
 PASS  C7 a full output ring returns false and maps to cancelled
 PASS  C8 the bounded ring reported an overflow
 PASS  C9 the consumer drained the events already queued
@@ -93,7 +93,7 @@ PASS  D9 the service is idle after the mixed run
 PASS  D10 no internal heap leak across 100 requests
 PASS  D11 no PSRAM leak across 100 requests
 SERVE batch heap_delta=0 psram_delta=0
-[LlmRuntime] SD mounted in 49661 us
+[LlmRuntime] SD mounted in 49430 us
 Name: SK32G
 Type: SDHC
 Speed: 40.00 MHz (limit: 40.00 MHz)
@@ -102,9 +102,9 @@ CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
 SSR: bus_width=1
 [LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
 [LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=338600 largest=278516
-[LlmRuntime] loaded /sdcard/models/default.m8 in 252366 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] loaded /sdcard/models/default.m8 in 254228 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
 [LlmRuntime] psram free=6958628 largest=6946804, internal free=57864 largest=31732
-[LlmRuntime] SD mounted in 49410 us
+[LlmRuntime] SD mounted in 49418 us
 Name: SK32G
 Type: SDHC
 Speed: 40.00 MHz (limit: 40.00 MHz)
@@ -113,9 +113,9 @@ CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
 SSR: bus_width=1
 [LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
 [LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=338600 largest=278516
-[LlmRuntime] loaded /sdcard/models/default.m8 in 252563 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] loaded /sdcard/models/default.m8 in 254067 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
 [LlmRuntime] psram free=6958628 largest=6946804, internal free=57864 largest=31732
-[LlmRuntime] SD mounted in 49880 us
+[LlmRuntime] SD mounted in 49820 us
 Name: SK32G
 Type: SDHC
 Speed: 40.00 MHz (limit: 40.00 MHz)
@@ -124,7 +124,7 @@ CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
 SSR: bus_width=1
 [LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
 [LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=338600 largest=278516
-[LlmRuntime] loaded /sdcard/models/default.m8 in 252432 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] loaded /sdcard/models/default.m8 in 253735 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
 [LlmRuntime] psram free=6958628 largest=6946804, internal free=57864 largest=31732
 PASS  D12 three init and shutdown cycles each serve a request
 SERVE_VALIDATION checks=51 fails=0

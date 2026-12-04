@@ -1,8 +1,14 @@
 # Hardware CI (P4.3)
 
-Status: wired in `.github/workflows/hardware.yml`. The board suite is separate
-from host CI and runs on a self-hosted ESP32-S3 runner. A skipped or blocked
-test is reported as `SKIPPED` or `BLOCKED` and never counts as a pass.
+Status: `BLOCKED` for the scheduled GitHub run until a self-hosted runner is
+registered on the repository. The workflow, the runner tool, the baseline lock
+and the local `release` run are `PASS`; the run is 7 `PASS` and 1 `BLOCKED` for
+the absent trained 3.87M MoE artifact. The capture is committed under
+`logs/hw-ci/p43-release-final/`.
+
+The board suite is separate from host CI and runs on a self-hosted ESP32-S3
+runner. A skipped or blocked test is reported as `SKIPPED` or `BLOCKED` and
+never counts as a pass.
 
 Host CI keeps its current gates and does not depend on a board. The board job
 is the only place that flashes, mounts an SD card or opens a serial port.
@@ -14,6 +20,7 @@ Every run record names the revision, board, firmware and artifacts it used.
 | Field | Qualified value |
 |---|---|
 | Runtime revision | `21e0b9b1bcea536344a05c02fa617cc30e93d7b3`, tag `p4.3-runtime-baseline` |
+| Run revision | `9ac1a864d78041615523f9f3fcf8c2dab2d5026f`, the tooling commit that produced the archived release run |
 | Firmware | `0.6.3` (`src/rt_version.h`) |
 | Board | ESP32-S3 (QFN56) revision v0.2, MAC `3c:dc:75:6f:09:ac` |
 | Flash / PSRAM | 16 MB flash, 8 MB octal PSRAM (`PSRAM=opi`) |

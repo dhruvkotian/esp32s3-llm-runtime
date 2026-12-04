@@ -1,5 +1,5 @@
 MINIMAL begin
-[LlmRuntime] SD mounted in 60188 us
+[LlmRuntime] SD mounted in 60165 us
 Name: SK32G
 Type: SDHC
 Speed: 40.00 MHz (limit: 40.00 MHz)
@@ -8,8 +8,8 @@ CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
 SSR: bus_width=1
 [LlmRuntime] dot_s8 backend: XTENSA_PIE_ASM
 [LlmRuntime] ready: psram=8388608 free=8355008 largest=8257524, internal free=342908 largest=286708
-[LlmRuntime] loaded /sdcard/models/default.m8 in 255511 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+[LlmRuntime] loaded /sdcard/models/default.m8 in 256813 us: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
 [LlmRuntime] psram free=6958628 largest=6946804, internal free=61612 largest=31732
 , there was a little girl named Lily. She loved to play outside in the park. One day, she saw
-MINIMAL generated=32 ttft_us=10644 gen_us=93089 tok_s=343.76
+MINIMAL generated=32 ttft_us=10640 gen_us=93084 tok_s=343.78
 MINIMAL_DONE
