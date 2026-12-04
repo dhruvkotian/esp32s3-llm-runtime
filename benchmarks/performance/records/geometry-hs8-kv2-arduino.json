@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "record_type": "performance",
+  "suite": "p4.1-performance",
+  "config": "geometry-hs8-kv2-arduino",
+  "generated_at": "2026-12-03T12:28:52Z",
+  "runs": 5,
+  "status": "PASS",
+  "config_snapshot": {
+    "purpose": "Geometry regression, head size 8, Arduino backend",
+    "backend": "arduino",
+    "model": "Deterministic attention fixture, head size 8, 2 KV heads",
+    "model_path": "/sdcard/models/geometry-hs8-kv2.m8",
+    "model_sha256": null,
+    "head_size": 8,
+    "kv_heads": 2,
+    "context": 128,
+    "prompt": "Once upon a time",
+    "max_tokens": 32,
+    "warm_tokens": 16,
+    "fixture": true
+  },
+  "environment": {
+    "board": "esp32s3",
+    "cpu_mhz": "240",
+    "firmware": "0.6.3",
+    "arduino_core": "3.3.12",
+    "idf": "5.4.4",
+    "context": "128",
+    "model_sha256": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+    "prompt_tokens": 17,
+    "generated_tokens": 32
+  },
+  "metrics": {
+    "load_us": {
+      "median": 52255,
+      "min": 52242,
+      "max": 54789,
+      "spread_pct": 4.874174720122476,
+      "samples": 5
+    },
+    "cold_ttft_us": {
+      "median": 9492,
+      "min": 9418,
+      "max": 9509,
+      "spread_pct": 0.9587020648967551,
+      "samples": 5
+    },
+    "cold_prefill_us": {
+      "median": 9492,
+      "min": 9418,
+      "max": 9509,
+      "spread_pct": 0.9587020648967551,
+      "samples": 5
+    },
+    "cold_prefill_tok_s": {
+      "median": 1790.9818794774546,
+      "min": 1787.7799978967294,
+      "max": 1805.0541516245487,
+      "spread_pct": 0.9645074540262422,
+      "samples": 5
+    },
+    "cold_tok_s": {
+      "median": 1140.167,
+      "min": 1137.406,
+      "max": 1141.426,
+      "spread_pct": 0.35257992908056296,
+      "samples": 5
+    },
+    "warm_ttft_us": {
+      "median": 1018,
+      "min": 1014,
+      "max": 1030,
+      "spread_pct": 1.5717092337917484,
+      "samples": 5
+    },
+    "warm_tok_s": {
+      "median": 1211.534,
+      "min": 1208.411,
+      "max": 1215.855,
+      "spread_pct": 0.6144276594796315,
+      "samples": 5
+    },
+    "sustained_tok_s": {
+      "median": 1140.167,
+      "min": 1137.406,
+      "max": 1141.426,
+      "spread_pct": 0.35257992908056296,
+      "samples": 5
+    },
+    "internal_peak_bytes": {
+      "median": 116412,
+      "min": 107720,
+      "max": 116412,
+      "spread_pct": 7.466584200941484,
+      "samples": 5
+    },
+    "psram_peak_bytes": {
+      "median": 233836,
+      "min": 175464,
+      "max": 233836,
+      "spread_pct": 24.962794437126874,
+      "samples": 5
+    },
+    "pos_32_us_per_token": {
+      "median": 865,
+      "min": 856,
+      "max": 867,
+      "spread_pct": 1.2716763005780347,
+      "samples": 5
+    },
+    "pos_32_tok_s": {
+      "median": 1156.069,
+      "min": 1153.403,
+      "max": 1168.224,
+      "spread_pct": 1.2820169038353173,
+      "samples": 5
+    }
+  },
+  "captures": [
+    {
+      "path": "logs/perf/geometry-hs8-kv2-arduino_2026-12-03.log",
+      "sha256": "8c6f822d951ef39361f893ae8223271a359f1e99c7892f106c4be66976342ec4",
+      "runs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ]
+}

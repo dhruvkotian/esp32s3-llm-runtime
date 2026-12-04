@@ -1,0 +1,67 @@
+PERF_START
+PERF_BEGIN run=1 config=stories260k-dense-arduino backend=arduino
+PERF_LOAD run=1 us=275343
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=512 psram_total=8388608 model_sha256=a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306
+PERF_COLD run=1 ttft_us=10612 prefill_us=10612 prefill_tokens=5 tokens=256 decode_us=1433799 tok_s=177.849
+PERF_POS run=1 position=16 us=3089 tok_s=323.729
+PERF_POS run=1 position=32 us=3355 tok_s=298.063
+PERF_POS run=1 position=64 us=4059 tok_s=246.366
+PERF_POS run=1 position=128 us=5498 tok_s=181.884
+PERF_POS run=1 position=192 us=6942 tok_s=144.051
+PERF_WARM run=1 ttft_us=2494 prefill_us=2494 prefill_tokens=1 tokens=32 decode_us=92469 tok_s=335.247 reused=4
+PERF_SUSTAINED run=1 tokens=255 us=1433799 tok_s=177.849
+PERF_MEM internal_total=379920 internal_free=55492 internal_min_free=55328 psram_total=8388608 psram_free=6958628 psram_min_free=6727760
+PERF_END run=1 status=OK
+PERF_BEGIN run=2 config=stories260k-dense-arduino backend=arduino
+PERF_LOAD run=2 us=272695
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=512 psram_total=8388608 model_sha256=a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306
+PERF_COLD run=2 ttft_us=10573 prefill_us=10573 prefill_tokens=5 tokens=256 decode_us=1434253 tok_s=177.793
+PERF_POS run=2 position=16 us=3069 tok_s=325.839
+PERF_POS run=2 position=32 us=3370 tok_s=296.736
+PERF_POS run=2 position=64 us=4075 tok_s=245.399
+PERF_POS run=2 position=128 us=5589 tok_s=178.923
+PERF_POS run=2 position=192 us=6964 tok_s=143.596
+PERF_WARM run=2 ttft_us=2486 prefill_us=2486 prefill_tokens=1 tokens=32 decode_us=92446 tok_s=335.331 reused=4
+PERF_SUSTAINED run=2 tokens=255 us=1434253 tok_s=177.793
+PERF_MEM internal_total=379920 internal_free=55488 internal_min_free=46988 psram_total=8388608 psram_free=6958628 psram_min_free=6432844
+PERF_END run=2 status=OK
+PERF_BEGIN run=3 config=stories260k-dense-arduino backend=arduino
+PERF_LOAD run=3 us=273318
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=512 psram_total=8388608 model_sha256=a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306
+PERF_COLD run=3 ttft_us=10618 prefill_us=10618 prefill_tokens=5 tokens=256 decode_us=1433901 tok_s=177.837
+PERF_POS run=3 position=16 us=3092 tok_s=323.415
+PERF_POS run=3 position=32 us=3362 tok_s=297.442
+PERF_POS run=3 position=64 us=4060 tok_s=246.305
+PERF_POS run=3 position=128 us=5584 tok_s=179.083
+PERF_POS run=3 position=192 us=6957 tok_s=143.740
+PERF_WARM run=3 ttft_us=2512 prefill_us=2512 prefill_tokens=1 tokens=32 decode_us=92450 tok_s=335.316 reused=4
+PERF_SUSTAINED run=3 tokens=255 us=1433901 tok_s=177.837
+PERF_MEM internal_total=379920 internal_free=55488 internal_min_free=46988 psram_total=8388608 psram_free=6958628 psram_min_free=6432844
+PERF_END run=3 status=OK
+PERF_BEGIN run=4 config=stories260k-dense-arduino backend=arduino
+PERF_LOAD run=4 us=272121
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=512 psram_total=8388608 model_sha256=a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306
+PERF_COLD run=4 ttft_us=10581 prefill_us=10581 prefill_tokens=5 tokens=256 decode_us=1434253 tok_s=177.793
+PERF_POS run=4 position=16 us=3067 tok_s=326.052
+PERF_POS run=4 position=32 us=3377 tok_s=296.121
+PERF_POS run=4 position=64 us=4075 tok_s=245.399
+PERF_POS run=4 position=128 us=5589 tok_s=178.923
+PERF_POS run=4 position=192 us=6964 tok_s=143.596
+PERF_WARM run=4 ttft_us=2491 prefill_us=2491 prefill_tokens=1 tokens=32 decode_us=92491 tok_s=335.168 reused=4
+PERF_SUSTAINED run=4 tokens=255 us=1434253 tok_s=177.793
+PERF_MEM internal_total=379920 internal_free=55488 internal_min_free=46988 psram_total=8388608 psram_free=6958628 psram_min_free=6432844
+PERF_END run=4 status=OK
+PERF_BEGIN run=5 config=stories260k-dense-arduino backend=arduino
+PERF_LOAD run=5 us=272723
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=512 psram_total=8388608 model_sha256=a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306
+PERF_COLD run=5 ttft_us=10598 prefill_us=10598 prefill_tokens=5 tokens=256 decode_us=1433702 tok_s=177.861
+PERF_POS run=5 position=16 us=3092 tok_s=323.415
+PERF_POS run=5 position=32 us=3348 tok_s=298.686
+PERF_POS run=5 position=64 us=4080 tok_s=245.098
+PERF_POS run=5 position=128 us=5519 tok_s=181.192
+PERF_POS run=5 position=192 us=6938 tok_s=144.134
+PERF_WARM run=5 ttft_us=2489 prefill_us=2489 prefill_tokens=1 tokens=32 decode_us=92288 tok_s=335.905 reused=4
+PERF_SUSTAINED run=5 tokens=255 us=1433702 tok_s=177.861
+PERF_MEM internal_total=379920 internal_free=55488 internal_min_free=46988 psram_total=8388608 psram_free=6958628 psram_min_free=6432844
+PERF_END run=5 status=OK
+PERF_DONE

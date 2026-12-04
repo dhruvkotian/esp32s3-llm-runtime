@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "record_type": "performance",
+  "suite": "p4.1-performance",
+  "config": "geometry-hs16-kv2-idf",
+  "generated_at": "2026-12-03T12:22:26Z",
+  "runs": 5,
+  "status": "PASS",
+  "config_snapshot": {
+    "purpose": "Geometry regression, head size 16",
+    "backend": "idf",
+    "model": "Deterministic attention fixture, head size 16, 2 KV heads",
+    "model_path": "/sdcard/models/geometry-hs16-kv2.m8",
+    "model_sha256": null,
+    "head_size": 16,
+    "kv_heads": 2,
+    "context": 128,
+    "prompt": "Once upon a time",
+    "max_tokens": 32,
+    "warm_tokens": 16,
+    "fixture": true
+  },
+  "environment": {
+    "board": "esp32s3",
+    "cpu_mhz": "240",
+    "firmware": "0.6.3",
+    "arduino_core": "none",
+    "idf": "5.4.4",
+    "context": "128",
+    "model_sha256": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+    "prompt_tokens": 17,
+    "generated_tokens": 32
+  },
+  "metrics": {
+    "load_us": {
+      "median": 167459,
+      "min": 167428,
+      "max": 170271,
+      "spread_pct": 1.6977289963513456,
+      "samples": 5
+    },
+    "cold_ttft_us": {
+      "median": 17849,
+      "min": 17844,
+      "max": 17861,
+      "spread_pct": 0.09524343100453807,
+      "samples": 5
+    },
+    "cold_prefill_us": {
+      "median": 17849,
+      "min": 17844,
+      "max": 17861,
+      "spread_pct": 0.09524343100453807,
+      "samples": 5
+    },
+    "cold_prefill_tok_s": {
+      "median": 952.4343100453807,
+      "min": 951.7944124069201,
+      "max": 952.7011880744228,
+      "spread_pct": 0.09520611111327473,
+      "samples": 5
+    },
+    "cold_tok_s": {
+      "median": 894.842,
+      "min": 894.816,
+      "max": 894.893,
+      "spread_pct": 0.0086048710275108,
+      "samples": 5
+    },
+    "warm_ttft_us": {
+      "median": 1308,
+      "min": 1295,
+      "max": 1310,
+      "spread_pct": 1.146788990825688,
+      "samples": 5
+    },
+    "warm_tok_s": {
+      "median": 932.546,
+      "min": 931.561,
+      "max": 935.104,
+      "spread_pct": 0.37992763895829335,
+      "samples": 5
+    },
+    "sustained_tok_s": {
+      "median": 894.842,
+      "min": 894.816,
+      "max": 894.893,
+      "spread_pct": 0.0086048710275108,
+      "samples": 5
+    },
+    "internal_peak_bytes": {
+      "median": 221240,
+      "min": 221240,
+      "max": 221240,
+      "spread_pct": 0.0,
+      "samples": 5
+    },
+    "psram_peak_bytes": {
+      "median": 331816,
+      "min": 331816,
+      "max": 331816,
+      "spread_pct": 0.0,
+      "samples": 5
+    },
+    "pos_32_us_per_token": {
+      "median": 1088,
+      "min": 1086,
+      "max": 1095,
+      "spread_pct": 0.8272058823529412,
+      "samples": 5
+    },
+    "pos_32_tok_s": {
+      "median": 919.118,
+      "min": 913.242,
+      "max": 920.81,
+      "spread_pct": 0.823398083815134,
+      "samples": 5
+    }
+  },
+  "captures": [
+    {
+      "path": "logs/perf/geometry-hs16-kv2-idf_2026-12-03.log",
+      "sha256": "1f1125100c9672a377614d8c4701e490beefa48acbd3b92c697046e2e3f809f1",
+      "runs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "suite": "p4.1-performance",
+  "description": "Repeatable performance regression records for the ESP32-S3 LLM runtime.",
+  "generated_at": "2026-12-03",
+  "prompt": "Once upon a time",
+  "runs_per_configuration": 5,
+  "record_directory": "benchmarks/performance/records",
+  "regression": {
+    "allowed_drop_fraction": 0.1,
+    "rule": "A throughput median below the baseline median by more than the allowance, with every candidate run worse than every baseline run, is a regression. The same test applies in reverse to latency. Separately, a drop outside the baseline spread is reported as an investigation item.",
+    "note": "Do not compare early-position decode with sustained decode, or one backend with another, as if they were interchangeable."
+  },
+  "metrics": {
+    "load_us": {
+      "unit": "us",
+      "direction": "lower"
+    },
+    "cold_ttft_us": {
+      "unit": "us",
+      "direction": "lower"
+    },
+    "cold_prefill_us": {
+      "unit": "us",
+      "direction": "lower"
+    },
+    "cold_prefill_tok_s": {
+      "unit": "tok/s",
+      "direction": "higher"
+    },
+    "cold_tok_s": {
+      "unit": "tok/s",
+      "direction": "higher"
+    },
+    "warm_ttft_us": {
+      "unit": "us",
+      "direction": "lower"
+    },
+    "warm_tok_s": {
+      "unit": "tok/s",
+      "direction": "higher"
+    },
+    "sustained_tok_s": {
+      "unit": "tok/s",
+      "direction": "higher"
+    },
+    "internal_peak_bytes": {
+      "unit": "bytes",
+      "direction": "lower"
+    },
+    "psram_peak_bytes": {
+      "unit": "bytes",
+      "direction": "lower"
+    }
+  },
+  "configurations": [
+    {
+      "id": "stories260k-dense-arduino",
+      "purpose": "Canonical dense baseline",
+      "backend": "arduino",
+      "model": "stories260K dense INT8",
+      "model_path": "/sdcard/models/default.m8",
+      "model_sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+      "head_size": 8,
+      "kv_heads": 4,
+      "context": 512,
+      "prompt": "Once upon a time",
+      "max_tokens": 256,
+      "warm_tokens": 32,
+      "status": "measured",
+      "record": "benchmarks/performance/records/stories260k-dense-arduino.json"
+    },
+    {
+      "id": "stories260k-dense-idf",
+      "purpose": "Native ESP-IDF integration",
+      "backend": "idf",
+      "model": "stories260K dense INT8",
+      "model_path": "/sdcard/models/default.m8",
+      "model_sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+      "head_size": 8,
+      "kv_heads": 4,
+      "context": 512,
+      "prompt": "Once upon a time",
+      "max_tokens": 256,
+      "warm_tokens": 32,
+      "status": "measured",
+      "record": "benchmarks/performance/records/stories260k-dense-idf.json"
+    },
+    {
+      "id": "moe-3.87m-trained-idf",
+      "purpose": "Real trained expert execution",
+      "backend": "idf",
+      "model": "Trained 3.87M MoE (.m8 + MOE1 v3 sidecar)",
+      "model_path": "/sdcard/models/trained-3.87m.m8",
+      "model_sha256": null,
+      "head_size": null,
+      "kv_heads": null,
+      "context": null,
+      "prompt": "Once upon a time",
+      "max_tokens": 128,
+      "warm_tokens": 32,
+      "status": "blocked",
+      "record": null,
+      "reason": "The trained 3.87M checkpoint and sidecar are not present in this repository."
+    },
+    {
+      "id": "geometry-hs8-kv2-idf",
+      "purpose": "Geometry regression, head size 8",
+      "backend": "idf",
+      "model": "Deterministic attention fixture, head size 8, 2 KV heads",
+      "model_path": "/sdcard/models/geometry-hs8-kv2.m8",
+      "model_sha256": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+      "fixture": true,
+      "fixture_command": "host/make_geometry_model.py OUT --head-size 8 --kv-heads 2 --target 258",
+      "head_size": 8,
+      "kv_heads": 2,
+      "context": 128,
+      "prompt": "Once upon a time",
+      "max_tokens": 32,
+      "warm_tokens": 16,
+      "status": "measured",
+      "record": "benchmarks/performance/records/geometry-hs8-kv2-idf.json"
+    },
+    {
+      "id": "geometry-hs16-kv2-idf",
+      "purpose": "Geometry regression, head size 16",
+      "backend": "idf",
+      "model": "Deterministic attention fixture, head size 16, 2 KV heads",
+      "model_path": "/sdcard/models/geometry-hs16-kv2.m8",
+      "model_sha256": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+      "fixture": true,
+      "fixture_command": "host/make_geometry_model.py OUT --head-size 16 --kv-heads 2 --target 258",
+      "head_size": 16,
+      "kv_heads": 2,
+      "context": 128,
+      "prompt": "Once upon a time",
+      "max_tokens": 32,
+      "warm_tokens": 16,
+      "status": "measured",
+      "record": "benchmarks/performance/records/geometry-hs16-kv2-idf.json"
+    },
+    {
+      "id": "geometry-hs32-kv2-idf",
+      "purpose": "Geometry regression, head size 32",
+      "backend": "idf",
+      "model": "Deterministic attention fixture, head size 32, 2 KV heads",
+      "model_path": "/sdcard/models/geometry-hs32-kv2.m8",
+      "model_sha256": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+      "fixture": true,
+      "fixture_command": "host/make_geometry_model.py OUT --head-size 32 --kv-heads 2 --target 258",
+      "head_size": 32,
+      "kv_heads": 2,
+      "context": 128,
+      "prompt": "Once upon a time",
+      "max_tokens": 32,
+      "warm_tokens": 16,
+      "status": "measured",
+      "record": "benchmarks/performance/records/geometry-hs32-kv2-idf.json"
+    },
+    {
+      "id": "geometry-hs8-kv2-arduino",
+      "purpose": "Geometry regression, head size 8, Arduino backend",
+      "backend": "arduino",
+      "model": "Deterministic attention fixture, head size 8, 2 KV heads",
+      "model_path": "/sdcard/models/geometry-hs8-kv2.m8",
+      "model_sha256": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+      "fixture": true,
+      "fixture_command": "host/make_geometry_model.py OUT --head-size 8 --kv-heads 2 --target 258",
+      "head_size": 8,
+      "kv_heads": 2,
+      "context": 128,
+      "prompt": "Once upon a time",
+      "max_tokens": 32,
+      "warm_tokens": 16,
+      "status": "measured",
+      "record": "benchmarks/performance/records/geometry-hs8-kv2-arduino.json"
+    },
+    {
+      "id": "geometry-hs16-kv2-arduino",
+      "purpose": "Geometry regression, head size 16, Arduino backend",
+      "backend": "arduino",
+      "model": "Deterministic attention fixture, head size 16, 2 KV heads",
+      "model_path": "/sdcard/models/geometry-hs16-kv2.m8",
+      "model_sha256": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+      "fixture": true,
+      "fixture_command": "host/make_geometry_model.py OUT --head-size 16 --kv-heads 2 --target 258",
+      "head_size": 16,
+      "kv_heads": 2,
+      "context": 128,
+      "prompt": "Once upon a time",
+      "max_tokens": 32,
+      "warm_tokens": 16,
+      "status": "measured",
+      "record": "benchmarks/performance/records/geometry-hs16-kv2-arduino.json"
+    },
+    {
+      "id": "geometry-hs32-kv2-arduino",
+      "purpose": "Geometry regression, head size 32, Arduino backend",
+      "backend": "arduino",
+      "model": "Deterministic attention fixture, head size 32, 2 KV heads",
+      "model_path": "/sdcard/models/geometry-hs32-kv2.m8",
+      "model_sha256": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+      "fixture": true,
+      "fixture_command": "host/make_geometry_model.py OUT --head-size 32 --kv-heads 2 --target 258",
+      "head_size": 32,
+      "kv_heads": 2,
+      "context": 128,
+      "prompt": "Once upon a time",
+      "max_tokens": 32,
+      "warm_tokens": 16,
+      "status": "measured",
+      "record": "benchmarks/performance/records/geometry-hs32-kv2-arduino.json"
+    }
+  ]
+}

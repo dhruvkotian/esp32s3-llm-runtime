@@ -1,0 +1,149 @@
+XBŠ²Ê²Jb½…‘5
+I (101) esp_image: segment 2: paddr=00020020 vaddr=42000020 size=34818h (215064) map
+I (142) esp_image: segment 3: paddr=00054840 vaddr=3fc939a0 size=02fb4h ( 12212) load
+I (144) esp_image: segment 4: paddr=000577fc vaddr=40374000 size=0f2ach ( 62124) load
+I (159) esp_image: segment 5: paddr=00066ab0 vaddr=50000000 size=0001ch (    28) load
+I (165) boot: Loaded app from partition at offset 0x10000
+I (165) boot: Disabling RNG early entropy source...
+I (177) octal_psram: vendor id    : 0x0d (AP)
+I (177) octal_psram: dev id       : 0x02 (generation 3)
+I (177) octal_psram: density      : 0x03 (64 Mbit)
+I (179) octal_psram: good-die     : 0x01 (Pass)
+I (183) octal_psram: Latency      : 0x01 (Fixed)
+I (188) octal_psram: VCC          : 0x01 (3V)
+I (192) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (197) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (202) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (206) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (211) octal_psram: DriveStrength: 0x00 (1/1)
+I (216) MSPI Timing: PSRAM timing tuning index: 5
+I (220) esp_psram: Found 8MB PSRAM device
+I (224) esp_psram: Speed: 80MHz
+I (227) cpu_start: Multicore app
+I (643) esp_psram: SPI SRAM memory test OK
+I (651) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (652) cpu_start: Pro cpu start user code
+I (652) cpu_start: cpu freq: 240000000 Hz
+I (653) app_init: Application information:
+I (657) app_init: Project name:     idf_perf
+I (661) app_init: App version:      v0.6.3-1-g940d5e5-dirty
+I (666) app_init: Compile time:     Dec  3 2026 17:45:09
+I (671) app_init: ELF file SHA256:  d17893ce5...
+I (676) app_init: ESP-IDF:          v5.4.4
+I (679) efuse_init: Min chip rev:     v0.0
+I (683) efuse_init: Max chip rev:     v0.99 
+I (687) efuse_init: Chip rev:         v0.2
+I (691) heap_init: Initializing. RAM available for dynamic allocation:
+I (697) heap_init: At 3FC9A320 len 0004F3F0 (316 KiB): RAM
+I (703) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (708) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (713) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (718) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+I (725) spi_flash: detected chip: boya
+I (728) spi_flash: flash io: dio
+I (731) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (738) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (744) main_task: Started on CPU0
+I (747) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (755) main_task: Calling app_main()
+PERF_START config=geometry-hs8-kv2-idf backend=idf firmware=0.6.3
+I (4758) gpio: GPIO[39]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (4761) gpio: GPIO[38]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (4769) gpio: GPIO[40]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+blob ok: 57344 B, name="geometry" build="geometry-fixture"
+  cfg dim=64 hidden=16 layers=2 heads=8 kv=2 vocab=259 seq=128 ctx=128
+  payload q=43200 scales=3084 norms=1280 tokenizer=3624 @ 47564
+  sanity prompt=0 top0 crc=0x00000000
+exp/silu tables built in 2552 us
+rotary table 128 x 32 built in 14539 us
+dot_s8 backend: XTENSA_PIE_ASM
+int8 weights placed: 43200 B internal SRAM, 0 B PSRAM (slab yes)
+tokenizer: vocab=259 max_token_len=6
+blob has no sanity fingerprint
+PERF_BEGIN run=1 config=geometry-hs8-kv2-idf backend=idf
+PERF_LOAD run=1 us=82958
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=none idf=5.4.4 context=128 psram_total=8388608 model_sha256=a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15
+attn worker ready on core 1 (caller 0, policy auto)
+PERF_COLD run=1 ttft_us=10881 prefill_us=10881 prefill_tokens=17 tokens=32 decode_us=18901 tok_s=1640.125
+PERF_POS run=1 position=32 us=599 tok_s=1669.449
+PERF_WARM run=1 ttft_us=837 prefill_us=837 prefill_tokens=1 tokens=16 decode_us=8553 tok_s=1753.771
+PERF_SUSTAINED run=1 tokens=31 us=18901 tok_s=1640.125
+PERF_MEM internal_total=420603 internal_free=290779 internal_min_free=290691 psram_total=8388608 psram_free=8218876 psram_min_free=8217816
+PERF_END run=1 status=OK
+blob ok: 57344 B, name="geometry" build="geometry-fixture"
+  cfg dim=64 hidden=16 layers=2 heads=8 kv=2 vocab=259 seq=128 ctx=128
+  payload q=43200 scales=3084 norms=1280 tokenizer=3624 @ 47564
+  sanity prompt=0 top0 crc=0x00000000
+rotary table 128 x 32 built in 14564 us
+dot_s8 backend: XTENSA_PIE_ASM
+int8 weights placed: 43200 B internal SRAM, 0 B PSRAM (slab yes)
+tokenizer: vocab=259 max_token_len=6
+blob has no sanity fingerprint
+PERF_BEGIN run=2 config=geometry-hs8-kv2-idf backend=idf
+PERF_LOAD run=2 us=80107
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=none idf=5.4.4 context=128 psram_total=8388608 model_sha256=a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15
+attn worker ready on core 1 (caller 0, policy auto)
+PERF_COLD run=2 ttft_us=10867 prefill_us=10867 prefill_tokens=17 tokens=32 decode_us=18911 tok_s=1639.258
+PERF_POS run=2 position=32 us=602 tok_s=1661.130
+PERF_WARM run=2 ttft_us=840 prefill_us=840 prefill_tokens=1 tokens=16 decode_us=8561 tok_s=1752.132
+PERF_SUSTAINED run=2 tokens=31 us=18911 tok_s=1639.258
+PERF_MEM internal_total=420603 internal_free=290779 internal_min_free=290691 psram_total=8388608 psram_free=8218876 psram_min_free=8217816
+PERF_END run=2 status=OK
+blob ok: 57344 B, name="geometry" build="geometry-fixture"
+  cfg dim=64 hidden=16 layers=2 heads=8 kv=2 vocab=259 seq=128 ctx=128
+  payload q=43200 scales=3084 norms=1280 tokenizer=3624 @ 47564
+  sanity prompt=0 top0 crc=0x00000000
+rotary table 128 x 32 built in 14559 us
+dot_s8 backend: XTENSA_PIE_ASM
+int8 weights placed: 43200 B internal SRAM, 0 B PSRAM (slab yes)
+tokenizer: vocab=259 max_token_len=6
+blob has no sanity fingerprint
+PERF_BEGIN run=3 config=geometry-hs8-kv2-idf backend=idf
+PERF_LOAD run=3 us=80109
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=none idf=5.4.4 context=128 psram_total=8388608 model_sha256=a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15
+attn worker ready on core 1 (caller 0, policy auto)
+PERF_COLD run=3 ttft_us=10877 prefill_us=10877 prefill_tokens=17 tokens=32 decode_us=18901 tok_s=1640.125
+PERF_POS run=3 position=32 us=599 tok_s=1669.449
+PERF_WARM run=3 ttft_us=845 prefill_us=845 prefill_tokens=1 tokens=16 decode_us=8568 tok_s=1750.700
+PERF_SUSTAINED run=3 tokens=31 us=18901 tok_s=1640.125
+PERF_MEM internal_total=420603 internal_free=290779 internal_min_free=290691 psram_total=8388608 psram_free=8218876 psram_min_free=8217816
+PERF_END run=3 status=OK
+blob ok: 57344 B, name="geometry" build="geometry-fixture"
+  cfg dim=64 hidden=16 layers=2 heads=8 kv=2 vocab=259 seq=128 ctx=128
+  payload q=43200 scales=3084 norms=1280 tokenizer=3624 @ 47564
+  sanity prompt=0 top0 crc=0x00000000
+rotary table 128 x 32 built in 14564 us
+dot_s8 backend: XTENSA_PIE_ASM
+int8 weights placed: 43200 B internal SRAM, 0 B PSRAM (slab yes)
+tokenizer: vocab=259 max_token_len=6
+blob has no sanity fingerprint
+PERF_BEGIN run=4 config=geometry-hs8-kv2-idf backend=idf
+PERF_LOAD run=4 us=80105
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=none idf=5.4.4 context=128 psram_total=8388608 model_sha256=a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15
+attn worker ready on core 1 (caller 0, policy auto)
+PERF_COLD run=4 ttft_us=10898 prefill_us=10898 prefill_tokens=17 tokens=32 decode_us=18948 tok_s=1636.057
+PERF_POS run=4 position=32 us=601 tok_s=1663.894
+PERF_WARM run=4 ttft_us=848 prefill_us=848 prefill_tokens=1 tokens=16 decode_us=8561 tok_s=1752.132
+PERF_SUSTAINED run=4 tokens=31 us=18948 tok_s=1636.057
+PERF_MEM internal_total=420603 internal_free=290779 internal_min_free=290691 psram_total=8388608 psram_free=8218876 psram_min_free=8217816
+PERF_END run=4 status=OK
+blob ok: 57344 B, name="geometry" build="geometry-fixture"
+  cfg dim=64 hidden=16 layers=2 heads=8 kv=2 vocab=259 seq=128 ctx=128
+  payload q=43200 scales=3084 norms=1280 tokenizer=3624 @ 47564
+  sanity prompt=0 top0 crc=0x00000000
+rotary table 128 x 32 built in 14559 us
+dot_s8 backend: XTENSA_PIE_ASM
+int8 weights placed: 43200 B internal SRAM, 0 B PSRAM (slab yes)
+tokenizer: vocab=259 max_token_len=6
+blob has no sanity fingerprint
+PERF_BEGIN run=5 config=geometry-hs8-kv2-idf backend=idf
+PERF_LOAD run=5 us=80103
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=none idf=5.4.4 context=128 psram_total=8388608 model_sha256=a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15
+attn worker ready on core 1 (caller 0, policy auto)
+PERF_COLD run=5 ttft_us=10890 prefill_us=10890 prefill_tokens=17 tokens=32 decode_us=18940 tok_s=1636.748
+PERF_POS run=5 position=32 us=599 tok_s=1669.449
+PERF_WARM run=5 ttft_us=846 prefill_us=846 prefill_tokens=1 tokens=16 decode_us=8556 tok_s=1753.156
+PERF_SUSTAINED run=5 tokens=31 us=18940 tok_s=1636.748
+PERF_MEM internal_total=420603 internal_free=290779 internal_min_free=290691 psram_total=8388608 psram_free=8218876 psram_min_free=8217816
+PERF_END run=5 status=OK
+PERF_DONE

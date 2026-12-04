@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "record_type": "performance",
+  "suite": "p4.1-performance",
+  "config": "stories260k-dense-arduino",
+  "generated_at": "2026-12-03T12:28:31Z",
+  "runs": 5,
+  "status": "PASS",
+  "config_snapshot": {
+    "purpose": "Canonical dense baseline",
+    "backend": "arduino",
+    "model": "stories260K dense INT8",
+    "model_path": "/sdcard/models/default.m8",
+    "model_sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "head_size": 8,
+    "kv_heads": 4,
+    "context": 512,
+    "prompt": "Once upon a time",
+    "max_tokens": 256,
+    "warm_tokens": 32,
+    "fixture": null
+  },
+  "environment": {
+    "board": "esp32s3",
+    "cpu_mhz": "240",
+    "firmware": "0.6.3",
+    "arduino_core": "3.3.12",
+    "idf": "5.4.4",
+    "context": "512",
+    "model_sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "prompt_tokens": 5,
+    "generated_tokens": 256
+  },
+  "metrics": {
+    "load_us": {
+      "median": 272723,
+      "min": 272121,
+      "max": 275343,
+      "spread_pct": 1.1814185088899727,
+      "samples": 5
+    },
+    "cold_ttft_us": {
+      "median": 10598,
+      "min": 10573,
+      "max": 10618,
+      "spread_pct": 0.42460841668239296,
+      "samples": 5
+    },
+    "cold_prefill_us": {
+      "median": 10598,
+      "min": 10573,
+      "max": 10618,
+      "spread_pct": 0.42460841668239296,
+      "samples": 5
+    },
+    "cold_prefill_tok_s": {
+      "median": 471.7871296471032,
+      "min": 470.8984742889433,
+      "max": 472.9026766291497,
+      "spread_pct": 0.4248107280301496,
+      "samples": 5
+    },
+    "cold_tok_s": {
+      "median": 177.837,
+      "min": 177.793,
+      "max": 177.861,
+      "spread_pct": 0.03823726221201641,
+      "samples": 5
+    },
+    "warm_ttft_us": {
+      "median": 2491,
+      "min": 2486,
+      "max": 2512,
+      "spread_pct": 1.0437575270975512,
+      "samples": 5
+    },
+    "warm_tok_s": {
+      "median": 335.316,
+      "min": 335.168,
+      "max": 335.905,
+      "spread_pct": 0.2197926731799158,
+      "samples": 5
+    },
+    "sustained_tok_s": {
+      "median": 177.837,
+      "min": 177.793,
+      "max": 177.861,
+      "spread_pct": 0.03823726221201641,
+      "samples": 5
+    },
+    "internal_peak_bytes": {
+      "median": 332932,
+      "min": 324592,
+      "max": 332932,
+      "spread_pct": 2.5050160393113305,
+      "samples": 5
+    },
+    "psram_peak_bytes": {
+      "median": 1955764,
+      "min": 1660848,
+      "max": 1955764,
+      "spread_pct": 15.079324499274962,
+      "samples": 5
+    },
+    "pos_16_us_per_token": {
+      "median": 3089,
+      "min": 3067,
+      "max": 3092,
+      "spread_pct": 0.809323405632891,
+      "samples": 5
+    },
+    "pos_16_tok_s": {
+      "median": 323.729,
+      "min": 323.415,
+      "max": 326.052,
+      "spread_pct": 0.8145702115040669,
+      "samples": 5
+    },
+    "pos_32_us_per_token": {
+      "median": 3362,
+      "min": 3348,
+      "max": 3377,
+      "spread_pct": 0.8625817965496728,
+      "samples": 5
+    },
+    "pos_32_tok_s": {
+      "median": 297.442,
+      "min": 296.121,
+      "max": 298.686,
+      "spread_pct": 0.8623529965505873,
+      "samples": 5
+    },
+    "pos_64_us_per_token": {
+      "median": 4075,
+      "min": 4059,
+      "max": 4080,
+      "spread_pct": 0.5153374233128835,
+      "samples": 5
+    },
+    "pos_64_tok_s": {
+      "median": 245.399,
+      "min": 245.098,
+      "max": 246.366,
+      "spread_pct": 0.5167095220436924,
+      "samples": 5
+    },
+    "pos_128_us_per_token": {
+      "median": 5584,
+      "min": 5498,
+      "max": 5589,
+      "spread_pct": 1.6296561604584525,
+      "samples": 5
+    },
+    "pos_128_tok_s": {
+      "median": 179.083,
+      "min": 178.923,
+      "max": 181.884,
+      "spread_pct": 1.6534232730074796,
+      "samples": 5
+    },
+    "pos_192_us_per_token": {
+      "median": 6957,
+      "min": 6938,
+      "max": 6964,
+      "spread_pct": 0.3737243064539313,
+      "samples": 5
+    },
+    "pos_192_tok_s": {
+      "median": 143.74,
+      "min": 143.596,
+      "max": 144.134,
+      "spread_pct": 0.37428690691525146,
+      "samples": 5
+    }
+  },
+  "captures": [
+    {
+      "path": "logs/perf/stories260k-dense-arduino_2026-12-03.log",
+      "sha256": "f094d9c978f70809fba551e1bc76cdbd395844993f9c1f5b4707f6781d670d4c",
+      "runs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ]
+}

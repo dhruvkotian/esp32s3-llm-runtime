@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "record_type": "performance",
+  "suite": "p4.1-performance",
+  "config": "stories260k-dense-idf",
+  "generated_at": "2026-12-03T12:17:57Z",
+  "runs": 5,
+  "status": "PASS",
+  "config_snapshot": {
+    "purpose": "Native ESP-IDF integration",
+    "backend": "idf",
+    "model": "stories260K dense INT8",
+    "model_path": "/sdcard/models/default.m8",
+    "model_sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "head_size": 8,
+    "kv_heads": 4,
+    "context": 512,
+    "prompt": "Once upon a time",
+    "max_tokens": 256,
+    "warm_tokens": 32,
+    "fixture": null
+  },
+  "environment": {
+    "board": "esp32s3",
+    "cpu_mhz": "240",
+    "firmware": "0.6.3",
+    "arduino_core": "none",
+    "idf": "5.4.4",
+    "context": "512",
+    "model_sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306",
+    "prompt_tokens": 5,
+    "generated_tokens": 256
+  },
+  "metrics": {
+    "load_us": {
+      "median": 410696,
+      "min": 410628,
+      "max": 413507,
+      "spread_pct": 0.7010051230106941,
+      "samples": 5
+    },
+    "cold_ttft_us": {
+      "median": 8459,
+      "min": 8451,
+      "max": 8470,
+      "spread_pct": 0.22461283839697363,
+      "samples": 5
+    },
+    "cold_prefill_us": {
+      "median": 8459,
+      "min": 8451,
+      "max": 8470,
+      "spread_pct": 0.22461283839697363,
+      "samples": 5
+    },
+    "cold_prefill_tok_s": {
+      "median": 591.0864168341411,
+      "min": 590.318772136954,
+      "max": 591.6459590580996,
+      "spread_pct": 0.2245334833194216,
+      "samples": 5
+    },
+    "cold_tok_s": {
+      "median": 226.935,
+      "min": 226.922,
+      "max": 226.94,
+      "spread_pct": 0.007931786634939821,
+      "samples": 5
+    },
+    "warm_ttft_us": {
+      "median": 2041,
+      "min": 2039,
+      "max": 2044,
+      "spread_pct": 0.2449779519843214,
+      "samples": 5
+    },
+    "warm_tok_s": {
+      "median": 444.19,
+      "min": 444.05,
+      "max": 444.349,
+      "spread_pct": 0.06731353699992755,
+      "samples": 5
+    },
+    "sustained_tok_s": {
+      "median": 226.935,
+      "min": 226.922,
+      "max": 226.94,
+      "spread_pct": 0.007931786634939821,
+      "samples": 5
+    },
+    "internal_peak_bytes": {
+      "median": 351260,
+      "min": 351248,
+      "max": 351260,
+      "spread_pct": 0.0034162728463246594,
+      "samples": 5
+    },
+    "psram_peak_bytes": {
+      "median": 1636804,
+      "min": 1636804,
+      "max": 1636804,
+      "spread_pct": 0.0,
+      "samples": 5
+    },
+    "pos_16_us_per_token": {
+      "median": 2377,
+      "min": 2373,
+      "max": 2383,
+      "spread_pct": 0.4206983592763988,
+      "samples": 5
+    },
+    "pos_16_tok_s": {
+      "median": 420.698,
+      "min": 419.639,
+      "max": 421.408,
+      "spread_pct": 0.4204916590998782,
+      "samples": 5
+    },
+    "pos_32_us_per_token": {
+      "median": 2573,
+      "min": 2571,
+      "max": 2579,
+      "spread_pct": 0.3109211037699184,
+      "samples": 5
+    },
+    "pos_32_tok_s": {
+      "median": 388.651,
+      "min": 387.747,
+      "max": 388.954,
+      "spread_pct": 0.3105614034184895,
+      "samples": 5
+    },
+    "pos_64_us_per_token": {
+      "median": 3142,
+      "min": 3129,
+      "max": 3152,
+      "spread_pct": 0.732017823042648,
+      "samples": 5
+    },
+    "pos_64_tok_s": {
+      "median": 318.269,
+      "min": 317.259,
+      "max": 319.591,
+      "spread_pct": 0.7327135222091984,
+      "samples": 5
+    },
+    "pos_128_us_per_token": {
+      "median": 4293,
+      "min": 4280,
+      "max": 4300,
+      "spread_pct": 0.46587467971115776,
+      "samples": 5
+    },
+    "pos_128_tok_s": {
+      "median": 232.937,
+      "min": 232.558,
+      "max": 233.645,
+      "spread_pct": 0.4666497808420377,
+      "samples": 5
+    },
+    "pos_192_us_per_token": {
+      "median": 5488,
+      "min": 5466,
+      "max": 5530,
+      "spread_pct": 1.1661807580174928,
+      "samples": 5
+    },
+    "pos_192_tok_s": {
+      "median": 182.216,
+      "min": 180.832,
+      "max": 182.949,
+      "spread_pct": 1.1618079641743968,
+      "samples": 5
+    }
+  },
+  "captures": [
+    {
+      "path": "logs/perf/stories260k-dense-idf_2026-12-03.log",
+      "sha256": "07b26bc36e5d27a104e4bb9143cf4e4ee1d175c2fce48840c269090abfb66794",
+      "runs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ]
+}

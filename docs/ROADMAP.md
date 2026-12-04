@@ -620,11 +620,9 @@ repeatable suite with a committed configuration manifest.
 
 | Configuration | Purpose |
 |---|---|
-| stories260K dense INT8 | Canonical dense baseline |
-| Trained 3.87M MoE | Real trained expert execution |
-| Head dimensions 8, 16, 32 | Geometry regression |
-| Arduino backend | Existing public runtime |
-| ESP-IDF backend | Native integration |
+| stories260K dense INT8, Arduino and ESP-IDF | Canonical dense baseline on both backends |
+| Trained 3.87M MoE, ESP-IDF | Blocked: the checkpoint and sidecar are not in this repository |
+| Head dimensions 8, 16 and 32, Arduino and ESP-IDF | Geometry regression across both backends |
 
 For each supported configuration record:
 
@@ -643,14 +641,24 @@ measurement is never substituted for a sustained rate.
 
 **Acceptance criteria.**
 
-- [ ] A committed manifest lists the configurations, the model artifacts and
+- [x] A committed manifest lists the configurations, the model artifacts and
       the measurement boundaries.
-- [ ] Every release publishes a record for each configuration it claims to
+- [x] Every release publishes a record for each configuration it claims to
       support.
-- [ ] Each record reports median, range and variability from repeated runs.
-- [ ] A regression outside the recorded variability is investigated before
+- [x] Each record reports median, range and variability from repeated runs.
+- [x] A regression outside the recorded variability is investigated before
       publication, or the change is explained in the release notes.
-- [ ] Reports identify hardware, compiler, firmware, backend and context.
+- [x] Reports identify hardware, compiler, firmware, backend and context.
+
+**Status.** P4.1 is complete for the available artifacts. The manifest is
+`benchmarks/performance/manifest.json`, the eight measured records are under
+`benchmarks/performance/records/`, and the raw captures are under `logs/perf/`.
+`docs/PERFORMANCE-SUITE.md` defines every measurement boundary and records the
+first baseline. The trained MoE row stays blocked until the checkpoint and
+sidecar exist, so no release claims it. The dense baseline shows why the
+boundaries matter: on the Arduino backend the short warm run reports 335 tok/s
+while the sustained decode reports 178 tok/s, and position 16 reports 324 tok/s
+while position 192 reports 144 tok/s. The record keeps those fields separate.
 
 #### P4.2 Long-running reliability
 
@@ -738,6 +746,8 @@ CI starts with v0.1.x and is part of the contract, not a v0.5.0 feature.
 | Host regression on the committed second model | every push | wired; inspect, generate and atomic switch |
 | `check-model-tool` | every push | wired; Python and firmware inspectors agree, SD and flash deploy |
 | `check-bench-reports` | every push | wired; schema and evidence checks on the committed reports |
+| `check-perf-suite` | every push | wired; performance manifest, parser, aggregate rule and committed records |
+| Board performance capture | scheduled, self-hosted | P4.1 records; not host CI, needs the board and models |
 | `arduino-lint` | every push | wired; Library Manager compliance, 0 errors |
 | Reproducible release archive | every push | wired; builds twice, compares, verifies `SHA256SUMS` |
 | `check-affinity` and `make run` | self-hosted runner | need the stories260K research weights; P4.3 automation target |

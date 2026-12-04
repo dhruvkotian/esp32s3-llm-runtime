@@ -89,6 +89,14 @@ check-storage:
 check-tools:
 	python3 ../tools/bench_summary.py --self-test
 
+# P4.1 performance pipeline. The board programs are not run here; this gate
+# covers the manifest, the capture parser, the aggregate statistics, the
+# regression rule and the committed records.
+check-perf-suite:
+	python3 ../tools/perf_suite.py self-test
+	python3 ../tools/perf_suite.py validate \
+	    --manifest ../benchmarks/performance/manifest.json
+
 # The committed reports are generated from the raw captures. Validate the
 # schema and the required evidence, and re-run the parser self-test.
 check-bench-reports:

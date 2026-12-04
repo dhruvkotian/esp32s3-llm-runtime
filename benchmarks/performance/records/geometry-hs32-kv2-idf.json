@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "record_type": "performance",
+  "suite": "p4.1-performance",
+  "config": "geometry-hs32-kv2-idf",
+  "generated_at": "2026-12-03T12:25:38Z",
+  "runs": 5,
+  "status": "PASS",
+  "config_snapshot": {
+    "purpose": "Geometry regression, head size 32",
+    "backend": "idf",
+    "model": "Deterministic attention fixture, head size 32, 2 KV heads",
+    "model_path": "/sdcard/models/geometry-hs32-kv2.m8",
+    "model_sha256": null,
+    "head_size": 32,
+    "kv_heads": 2,
+    "context": 128,
+    "prompt": "Once upon a time",
+    "max_tokens": 32,
+    "warm_tokens": 16,
+    "fixture": true
+  },
+  "environment": {
+    "board": "esp32s3",
+    "cpu_mhz": "240",
+    "firmware": "0.6.3",
+    "arduino_core": "none",
+    "idf": "5.4.4",
+    "context": "128",
+    "model_sha256": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+    "prompt_tokens": 17,
+    "generated_tokens": 32
+  },
+  "metrics": {
+    "load_us": {
+      "median": 303123,
+      "min": 303074,
+      "max": 305915,
+      "spread_pct": 0.9372432972753635,
+      "samples": 5
+    },
+    "cold_ttft_us": {
+      "median": 38794,
+      "min": 38774,
+      "max": 38835,
+      "spread_pct": 0.15724081043460328,
+      "samples": 5
+    },
+    "cold_prefill_us": {
+      "median": 38794,
+      "min": 38774,
+      "max": 38835,
+      "spread_pct": 0.15724081043460328,
+      "samples": 5
+    },
+    "cold_prefill_tok_s": {
+      "median": 438.21209465381247,
+      "min": 437.749452813184,
+      "max": 438.43812864290504,
+      "spread_pct": 0.15715582434234016,
+      "samples": 5
+    },
+    "cold_tok_s": {
+      "median": 417.987,
+      "min": 417.773,
+      "max": 418.1,
+      "spread_pct": 0.07823209812745328,
+      "samples": 5
+    },
+    "warm_ttft_us": {
+      "median": 2570,
+      "min": 2560,
+      "max": 2585,
+      "spread_pct": 0.9727626459143969,
+      "samples": 5
+    },
+    "warm_tok_s": {
+      "median": 424.64,
+      "min": 424.448,
+      "max": 425.001,
+      "spread_pct": 0.1302279577995472,
+      "samples": 5
+    },
+    "sustained_tok_s": {
+      "median": 417.987,
+      "min": 417.773,
+      "max": 418.1,
+      "spread_pct": 0.07823209812745328,
+      "samples": 5
+    },
+    "internal_peak_bytes": {
+      "median": 271584,
+      "min": 271584,
+      "max": 271584,
+      "spread_pct": 0.0,
+      "samples": 5
+    },
+    "psram_peak_bytes": {
+      "median": 755568,
+      "min": 755568,
+      "max": 755568,
+      "spread_pct": 0.0,
+      "samples": 5
+    },
+    "pos_32_us_per_token": {
+      "median": 2341,
+      "min": 2332,
+      "max": 2346,
+      "spread_pct": 0.598035027765912,
+      "samples": 5
+    },
+    "pos_32_tok_s": {
+      "median": 427.168,
+      "min": 426.257,
+      "max": 428.816,
+      "spread_pct": 0.5990617274702152,
+      "samples": 5
+    }
+  },
+  "captures": [
+    {
+      "path": "logs/perf/geometry-hs32-kv2-idf_2026-12-03.log",
+      "sha256": "d4c474c75a8fb942cc6d00aceb6f8f2a127cac3a5799fb47cea10d2a6cfe4a7a",
+      "runs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ]
+}

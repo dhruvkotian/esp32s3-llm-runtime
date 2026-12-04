@@ -1,0 +1,39 @@
+menu "Performance suite"
+
+config PERF_CONFIG_ID
+    string "Configuration id"
+    default "stories260k-dense-idf"
+    help
+        Matches the id in benchmarks/performance/manifest.json.
+
+config PERF_MODEL_PATH
+    string "Model path"
+    default "/sdcard/models/default.m8"
+
+config PERF_MODEL_SHA256
+    string "Model SHA-256"
+    default "unknown"
+    help
+        The hash of the file installed on the card. The runner fills this in
+        from the manifest or from the generated fixture.
+
+config PERF_MAX_TOKENS
+    int "Cold decode tokens"
+    default 256
+    range 2 512
+
+config PERF_WARM_TOKENS
+    int "Warm decode tokens"
+    default 32
+    range 2 512
+
+config PERF_CONTEXT
+    int "Requested context (0 = the model's own)"
+    default 0
+    range 0 8192
+
+config PERF_MOE_PATH
+    string "MoE sidecar path (empty = dense)"
+    default ""
+
+endmenu

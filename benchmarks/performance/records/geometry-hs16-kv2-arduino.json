@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "record_type": "performance",
+  "suite": "p4.1-performance",
+  "config": "geometry-hs16-kv2-arduino",
+  "generated_at": "2026-12-03T12:29:16Z",
+  "runs": 5,
+  "status": "PASS",
+  "config_snapshot": {
+    "purpose": "Geometry regression, head size 16, Arduino backend",
+    "backend": "arduino",
+    "model": "Deterministic attention fixture, head size 16, 2 KV heads",
+    "model_path": "/sdcard/models/geometry-hs16-kv2.m8",
+    "model_sha256": null,
+    "head_size": 16,
+    "kv_heads": 2,
+    "context": 128,
+    "prompt": "Once upon a time",
+    "max_tokens": 32,
+    "warm_tokens": 16,
+    "fixture": true
+  },
+  "environment": {
+    "board": "esp32s3",
+    "cpu_mhz": "240",
+    "firmware": "0.6.3",
+    "arduino_core": "3.3.12",
+    "idf": "5.4.4",
+    "context": "128",
+    "model_sha256": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+    "prompt_tokens": 17,
+    "generated_tokens": 32
+  },
+  "metrics": {
+    "load_us": {
+      "median": 103552,
+      "min": 103337,
+      "max": 105955,
+      "spread_pct": 2.528198393077874,
+      "samples": 5
+    },
+    "cold_ttft_us": {
+      "median": 18652,
+      "min": 18619,
+      "max": 18666,
+      "spread_pct": 0.2519837014797341,
+      "samples": 5
+    },
+    "cold_prefill_us": {
+      "median": 18652,
+      "min": 18619,
+      "max": 18666,
+      "spread_pct": 0.2519837014797341,
+      "samples": 5
+    },
+    "cold_prefill_tok_s": {
+      "median": 911.4304096075488,
+      "min": 910.7468123861566,
+      "max": 913.0458134164026,
+      "spread_pct": 0.2522409836243918,
+      "samples": 5
+    },
+    "cold_tok_s": {
+      "median": 638.057,
+      "min": 637.913,
+      "max": 638.714,
+      "spread_pct": 0.12553737362023212,
+      "samples": 5
+    },
+    "warm_ttft_us": {
+      "median": 1684,
+      "min": 1656,
+      "max": 1689,
+      "spread_pct": 1.9596199524940616,
+      "samples": 5
+    },
+    "warm_tok_s": {
+      "median": 662.603,
+      "min": 662.076,
+      "max": 663.218,
+      "spread_pct": 0.17235056285587888,
+      "samples": 5
+    },
+    "sustained_tok_s": {
+      "median": 638.057,
+      "min": 637.913,
+      "max": 638.714,
+      "spread_pct": 0.12553737362023212,
+      "samples": 5
+    },
+    "internal_peak_bytes": {
+      "median": 207696,
+      "min": 199216,
+      "max": 207696,
+      "spread_pct": 4.082890378245128,
+      "samples": 5
+    },
+    "psram_peak_bytes": {
+      "median": 489100,
+      "min": 341640,
+      "max": 489100,
+      "spread_pct": 30.149253731343283,
+      "samples": 5
+    },
+    "pos_32_us_per_token": {
+      "median": 1532,
+      "min": 1524,
+      "max": 1543,
+      "spread_pct": 1.2402088772845952,
+      "samples": 5
+    },
+    "pos_32_tok_s": {
+      "median": 652.742,
+      "min": 648.088,
+      "max": 656.168,
+      "spread_pct": 1.2378550790358276,
+      "samples": 5
+    }
+  },
+  "captures": [
+    {
+      "path": "logs/perf/geometry-hs16-kv2-arduino_2026-12-03.log",
+      "sha256": "997daadc501b2d08eebd421755b3da7d071e5a29c6d549d9afc0dd4d5a70e0da",
+      "runs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ]
+}

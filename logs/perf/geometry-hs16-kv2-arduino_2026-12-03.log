@@ -1,0 +1,47 @@
+PERF_START
+PERF_BEGIN run=1 config=geometry-hs16-kv2-arduino backend=arduino
+PERF_LOAD run=1 us=105955
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=128 psram_total=8388608 model_sha256=7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a
+PERF_COLD run=1 ttft_us=18653 prefill_us=18653 prefill_tokens=17 tokens=32 decode_us=48561 tok_s=638.372
+PERF_POS run=1 position=32 us=1532 tok_s=652.742
+PERF_WARM run=1 ttft_us=1684 prefill_us=1684 prefill_tokens=1 tokens=16 decode_us=22617 tok_s=663.218 reused=16
+PERF_SUSTAINED run=1 tokens=31 us=48561 tok_s=638.372
+PERF_MEM internal_total=379920 internal_free=180836 internal_min_free=180704 psram_total=8388608 psram_free=8048028 psram_min_free=8046968
+PERF_END run=1 status=OK
+PERF_BEGIN run=2 config=geometry-hs16-kv2-arduino backend=arduino
+PERF_LOAD run=2 us=103337
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=128 psram_total=8388608 model_sha256=7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a
+PERF_COLD run=2 ttft_us=18666 prefill_us=18666 prefill_tokens=17 tokens=32 decode_us=48596 tok_s=637.913
+PERF_POS run=2 position=32 us=1543 tok_s=648.088
+PERF_WARM run=2 ttft_us=1656 prefill_us=1656 prefill_tokens=1 tokens=16 decode_us=22656 tok_s=662.076 reused=16
+PERF_SUSTAINED run=2 tokens=31 us=48596 tok_s=637.913
+PERF_MEM internal_total=379920 internal_free=180836 internal_min_free=172384 psram_total=8388608 psram_free=8048028 psram_min_free=7899508
+PERF_END run=2 status=OK
+PERF_BEGIN run=3 config=geometry-hs16-kv2-arduino backend=arduino
+PERF_LOAD run=3 us=103565
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=128 psram_total=8388608 model_sha256=7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a
+PERF_COLD run=3 ttft_us=18652 prefill_us=18652 prefill_tokens=17 tokens=32 decode_us=48535 tok_s=638.714
+PERF_POS run=3 position=32 us=1532 tok_s=652.742
+PERF_WARM run=3 ttft_us=1670 prefill_us=1670 prefill_tokens=1 tokens=16 decode_us=22628 tok_s=662.896 reused=16
+PERF_SUSTAINED run=3 tokens=31 us=48535 tok_s=638.714
+PERF_MEM internal_total=379920 internal_free=180836 internal_min_free=172224 psram_total=8388608 psram_free=8048028 psram_min_free=7899508
+PERF_END run=3 status=OK
+PERF_BEGIN run=4 config=geometry-hs16-kv2-arduino backend=arduino
+PERF_LOAD run=4 us=103552
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=128 psram_total=8388608 model_sha256=7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a
+PERF_COLD run=4 ttft_us=18626 prefill_us=18626 prefill_tokens=17 tokens=32 decode_us=48588 tok_s=638.018
+PERF_POS run=4 position=32 us=1530 tok_s=653.595
+PERF_WARM run=4 ttft_us=1689 prefill_us=1689 prefill_tokens=1 tokens=16 decode_us=22641 tok_s=662.515 reused=16
+PERF_SUSTAINED run=4 tokens=31 us=48588 tok_s=638.018
+PERF_MEM internal_total=379920 internal_free=180836 internal_min_free=172224 psram_total=8388608 psram_free=8048028 psram_min_free=7899508
+PERF_END run=4 status=OK
+PERF_BEGIN run=5 config=geometry-hs16-kv2-arduino backend=arduino
+PERF_LOAD run=5 us=103501
+PERF_META board=esp32s3 cpu_mhz=240 firmware=0.6.3 arduino_core=3.3.12 idf=5.4.4 context=128 psram_total=8388608 model_sha256=7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a
+PERF_COLD run=5 ttft_us=18619 prefill_us=18619 prefill_tokens=17 tokens=32 decode_us=48585 tok_s=638.057
+PERF_POS run=5 position=32 us=1524 tok_s=656.168
+PERF_WARM run=5 ttft_us=1687 prefill_us=1687 prefill_tokens=1 tokens=16 decode_us=22638 tok_s=662.603 reused=16
+PERF_SUSTAINED run=5 tokens=31 us=48585 tok_s=638.057
+PERF_MEM internal_total=379920 internal_free=180836 internal_min_free=172224 psram_total=8388608 psram_free=8048028 psram_min_free=7899508
+PERF_END run=5 status=OK
+PERF_DONE
