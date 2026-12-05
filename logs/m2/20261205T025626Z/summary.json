@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "phase": "M2",
+  "captured_utc": "2026-12-05T02:56:26Z",
+  "board": {
+    "target": "esp32s3",
+    "revision": "v0.2",
+    "cpu_mhz": 240,
+    "psram_mb": 8,
+    "flash_mb": 16
+  },
+  "app": "examples/stream_exec",
+  "model": "models/synthetic48-q8.m8",
+  "prompt": "Once upon a time",
+  "max_tokens": 16,
+  "runs_captured": 3,
+  "baseline": {
+    "tokens": [
+      356,
+      272,
+      293,
+      415,
+      404,
+      295,
+      265,
+      272,
+      295,
+      423,
+      426,
+      410,
+      459,
+      363,
+      328,
+      432
+    ],
+    "elapsed_us": 29070,
+    "tokens_per_s": 550.4
+  },
+  "dma": {
+    "largest_before": 262144,
+    "largest_after": 258048,
+    "internal_free_before": 359955,
+    "internal_free_after": 359563,
+    "tiles": [
+      {
+        "requested": 4096,
+        "actual": 4128,
+        "aligned16": true,
+        "internal": true,
+        "ctr_round_trip": true
+      },
+      {
+        "requested": 8192,
+        "actual": 8224,
+        "aligned16": true,
+        "internal": true,
+        "ctr_round_trip": true
+      },
+      {
+        "requested": 16384,
+        "actual": 16416,
+        "aligned16": true,
+        "internal": true,
+        "ctr_round_trip": true
+      },
+      {
+        "requested": 32768,
+        "actual": 32800,
+        "aligned16": true,
+        "internal": true,
+        "ctr_round_trip": true
+      }
+    ],
+    "status": "PASS"
+  },
+  "runs": [
+    {
+      "tile_kib": 4,
+      "tile_bytes": 4096,
+      "tokens_match": true,
+      "elapsed_us": 1330179,
+      "tokens_per_s": 12.03,
+      "ms_per_token": 83.136,
+      "peak_plaintext_bytes": 6128,
+      "integrated_byte_us": 2990795776,
+      "decrypted_bytes": 6052368,
+      "distinct_bytes": 135168,
+      "tiles": 2436,
+      "max_residency_us": 782,
+      "mean_residency_us": 396
+    },
+    {
+      "tile_kib": 8,
+      "tile_bytes": 8192,
+      "tokens_match": true,
+      "elapsed_us": 1168461,
+      "tokens_per_s": 13.69,
+      "ms_per_token": 73.029,
+      "peak_plaintext_bytes": 10208,
+      "integrated_byte_us": 4277549824,
+      "decrypted_bytes": 7109088,
+      "distinct_bytes": 135168,
+      "tiles": 1806,
+      "max_residency_us": 859,
+      "mean_residency_us": 454
+    },
+    {
+      "tile_kib": 16,
+      "tile_bytes": 16384,
+      "tokens_match": true,
+      "elapsed_us": 1102381,
+      "tokens_per_s": 14.51,
+      "ms_per_token": 68.899,
+      "peak_plaintext_bytes": 18416,
+      "integrated_byte_us": 5727817424,
+      "decrypted_bytes": 8045712,
+      "distinct_bytes": 135168,
+      "tiles": 1428,
+      "max_residency_us": 976,
+      "mean_residency_us": 525
+    },
+    {
+      "tile_kib": 32,
+      "tile_bytes": 32768,
+      "tokens_match": true,
+      "elapsed_us": 1179887,
+      "tokens_per_s": 13.56,
+      "ms_per_token": 73.743,
+      "peak_plaintext_bytes": 26624,
+      "integrated_byte_us": 9044188160,
+      "decrypted_bytes": 10235904,
+      "distinct_bytes": 135168,
+      "tiles": 1260,
+      "max_residency_us": 1136,
+      "mean_residency_us": 624
+    }
+  ],
+  "tamper": {
+    "status": "PASS",
+    "detail": "corrupted ciphertext rejected by tile authentication before execution"
+  },
+  "energy": {
+    "status": "BLOCKED",
+    "detail": "no current-sense instrument on the board; see docs/ENERGY.md"
+  },
+  "status": "PASS"
+}

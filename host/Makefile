@@ -33,7 +33,7 @@ SECOND_MOE ?= -
 
 CORE := ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
         ../src/core/kv_cache.c ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
-        ../src/rt_envelope.c
+        ../src/rt_envelope.c ../src/core/rt_tile_matmul.c
 HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
 
 .PHONY: all models run check-backend check-affinity check-manifest \
@@ -42,7 +42,8 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-geometry check-dualcore check-task check-tokenizer \
         check-moe-transaction check-serving check-runtime-baseline \
         check-model-tool check-bench-reports check-compat-table \
-        check-model-package check-model-artifact check-secure-loader atomicity clean
+        check-model-package check-model-artifact check-secure-loader \
+        check-stream-loader atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -111,6 +112,12 @@ check-model-artifact:
 # hardware acceptance tests are covered by examples/secure_loader.
 check-secure-loader:
 	./check_secure.sh
+
+# M2 bounded tile execution. Checks the DMA/in-place CTR probe, the tile
+# matmul seam against the dense kernel, streamed-vs-dense greedy agreement,
+# tamper rejection and the exposure counters. Same test-only backend.
+check-stream-loader:
+	./check_stream.sh
 
 # P4.1 performance pipeline. The board programs are not run here; this gate
 # covers the manifest, the capture parser, the aggregate statistics, the

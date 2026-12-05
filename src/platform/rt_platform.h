@@ -26,6 +26,10 @@ enum {
     RT_MEM_SPIRAM = 1u << 1,
     RT_MEM_8BIT = 1u << 2,
     RT_MEM_32BIT = 1u << 3,
+    // DMA-capable memory. On the ESP32-S3 this is internal DRAM that the
+    // AES/DMA engine can address directly; PSRAM is excluded. The host
+    // backend ignores it because the host has one pool.
+    RT_MEM_DMA = 1u << 4,
 };
 
 void *rt_alloc(size_t bytes, unsigned flags);

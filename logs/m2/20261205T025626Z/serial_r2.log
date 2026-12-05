@@ -1,0 +1,129 @@
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x2b (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2810,len:0x1564
+load:0x403c8700,len:0x4
+load:0x403c8704,len:0xd24
+load:0x403cb700,len:0x2ed4
+entry 0x403c8928
+I (27) boot: ESP-IDF v5.4.4 2nd stage bootloader
+I (27) boot: compile time Dec  5 2026 08:12:55
+I (27) boot: Multicore bootloader
+I (27) boot: chip revision: v0.2
+I (30) boot: efuse block revision: v1.3
+I (34) boot.esp32s3: Boot SPI Speed : 80MHz
+I (37) boot.esp32s3: SPI Mode       : DIO
+I (41) boot.esp32s3: SPI Flash Size : 16MB
+I (45) boot: Enabling RNG early entropy source...
+I (49) boot: Partition Table:
+I (52) boot: ## Label            Usage          Type ST Offset   Length
+I (58) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (65) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (71) boot:  2 factory          factory app      00 00 00010000 00100000
+I (78) boot: End of partition table
+I (81) esp_image: segment 0: paddr=00010020 vaddr=3c050020 size=12758h ( 75608) map
+I (102) esp_image: segment 1: paddr=00022780 vaddr=3fc93300 size=0369ch ( 13980) load
+I (105) esp_image: segment 2: paddr=00025e24 vaddr=40374000 size=0a1f4h ( 41460) load
+I (115) esp_image: segment 3: paddr=00030020 vaddr=42000020 size=407ach (264108) map
+I (162) esp_image: segment 4: paddr=000707d4 vaddr=4037e1f4 size=05004h ( 20484) load
+I (167) esp_image: segment 5: paddr=000757e0 vaddr=50000000 size=0001ch (    28) load
+I (173) boot: Loaded app from partition at offset 0x10000
+I (173) boot: Disabling RNG early entropy source...
+I (187) octal_psram: vendor id    : 0x0d (AP)
+I (187) octal_psram: dev id       : 0x02 (generation 3)
+I (187) octal_psram: density      : 0x03 (64 Mbit)
+I (189) octal_psram: good-die     : 0x01 (Pass)
+I (194) octal_psram: Latency      : 0x01 (Fixed)
+I (198) octal_psram: VCC          : 0x01 (3V)
+I (202) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (207) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (212) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (216) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (222) octal_psram: DriveStrength: 0x00 (1/1)
+I (226) MSPI Timing: PSRAM timing tuning index: 5
+I (230) esp_psram: Found 8MB PSRAM device
+I (234) esp_psram: Speed: 80MHz
+I (237) cpu_start: Multicore app
+I (653) esp_psram: SPI SRAM memory test OK
+I (661) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (662) cpu_start: Pro cpu start user code
+I (662) cpu_start: cpu freq: 240000000 Hz
+I (663) app_init: Application information:
+I (667) app_init: Project name:     stream_exec
+I (672) app_init: App version:      p4.3-runtime-baseline-m1c-2-ga4
+I (678) app_init: Compile time:     Dec  5 2026 08:12:36
+I (683) app_init: ELF file SHA256:  f6e7e5c69...
+I (687) app_init: ESP-IDF:          v5.4.4
+I (691) efuse_init: Min chip rev:     v0.0
+I (695) efuse_init: Max chip rev:     v0.99
+I (699) efuse_init: Chip rev:         v0.2
+I (702) heap_init: Initializing. RAM available for dynamic allocation:
+I (709) heap_init: At 3FC99460 len 000502B0 (320 KiB): RAM
+I (714) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (719) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (724) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (730) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+I (737) spi_flash: detected chip: boya
+I (739) spi_flash: flash io: dio
+I (743) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (749) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (756) main_task: Started on CPU0
+I (759) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (767) main_task: Calling app_main()
+STREAM_EXEC ready
+I (772) gpio: GPIO[39]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0
+I (780) gpio: GPIO[38]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0
+I (788) gpio: GPIO[40]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0
+INFO  dma largest before=262144 after=258048 internal free before=359955 after=359563
+INFO  tile 4096 alloc=1 actual=4128 align16=1 internal=1 ctr=1
+INFO  tile 8192 alloc=1 actual=8224 align16=1 internal=1 ctr=1
+INFO  tile 16384 alloc=1 actual=16416 align16=1 internal=1 ctr=1
+INFO  tile 32768 alloc=1 actual=32800 align16=1 internal=1 ctr=1
+PASS  DMA probe 4/8/16/32 KiB in-place AES-CTR
+blob ok: 147456 B, name="Synthetic 48 q8" build="train_tiny fixture48 val0.6878"
+  cfg dim=48 hidden=128 layers=4 heads=4 kv=2 vocab=512 seq=256 ctx=256
+  payload q=125952 scales=9216 norms=1728 tokenizer=6227 @ 136896
+  sanity prompt=0 top0 crc=0x00000000
+exp/silu tables built in 2545 us
+rotary table 256 x 24 built in 28326 us
+dot_s8 backend: XTENSA_PIE_ASM
+int8 weights placed: 125952 B internal SRAM, 0 B PSRAM (slab yes)
+tokenizer: vocab=512 max_token_len=7
+blob has no sanity fingerprint
+attn worker ready on core 1 (caller 0, policy auto)
+INFO  baseline: us=28993 tok_per_s=551.86
+INFO  baseline tokens:356,272,293,415,404,295,265,272,295,423,426,410,459,363,328,432
+rotary table 256 x 24 built in 28350 us
+streaming model ready: dim=48 hidden=128 layers=4 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/stream4k: 16 greedy tokens match the dense baseline
+INFO  /sdcard/stream4k: tile=4096 us=1330179 tok_per_s=12.03 ms_per_token=83.136
+INFO  /sdcard/stream4k: exposure peak=6128 B integrated=2990417920 B.us decrypted=6052368 B distinct=135168 B tiles=2436 max_residency_us=782 mean_residency_us=396
+INFO  /sdcard/stream4k: internal free 314151 -> 309703, psram free 7866368 -> 7866368
+rotary table 256 x 24 built in 28350 us
+streaming model ready: dim=48 hidden=128 layers=4 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/stream8k: 16 greedy tokens match the dense baseline
+INFO  /sdcard/stream8k: tile=8192 us=1168614 tok_per_s=13.69 ms_per_token=73.038
+INFO  /sdcard/stream8k: exposure peak=10208 B integrated=4277549824 B.us decrypted=7109088 B distinct=135168 B tiles=1806 max_residency_us=859 mean_residency_us=454
+INFO  /sdcard/stream8k: internal free 301927 -> 297479, psram free 7866496 -> 7866496
+rotary table 256 x 24 built in 28346 us
+streaming model ready: dim=48 hidden=128 layers=4 tile=16384 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/stream16k: 16 greedy tokens match the dense baseline
+INFO  /sdcard/stream16k: tile=16384 us=1102381 tok_per_s=14.51 ms_per_token=68.899
+INFO  /sdcard/stream16k: exposure peak=18416 B integrated=5727817424 B.us decrypted=8045712 B distinct=135168 B tiles=1428 max_residency_us=993 mean_residency_us=525
+INFO  /sdcard/stream16k: internal free 277351 -> 272903, psram free 7866496 -> 7866496
+rotary table 256 x 24 built in 28347 us
+streaming model ready: dim=48 hidden=128 layers=4 tile=32768 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/stream32k: 16 greedy tokens match the dense baseline
+INFO  /sdcard/stream32k: tile=32768 us=1179954 tok_per_s=13.56 ms_per_token=73.747
+INFO  /sdcard/stream32k: exposure peak=26624 B integrated=9044188160 B.us decrypted=10235904 B distinct=135168 B tiles=1260 max_residency_us=1124 mean_residency_us=624
+INFO  /sdcard/stream32k: internal free 228199 -> 223751, psram free 7866496 -> 7866496
+PASS  tamper: rejected before execution (tile authentication failed)
+INFO  energy: BLOCKED, no current-sense instrument (docs/ENERGY.md)
+PASS  0 failure(s)
+STREAM_EXEC_DONE

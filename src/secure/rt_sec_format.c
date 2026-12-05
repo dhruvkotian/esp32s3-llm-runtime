@@ -393,6 +393,15 @@ int rt_sec_tile_record(const rt_sec_entry_t *entry, uint32_t tile_index,
     return RT_SEC_OK;
 }
 
+void rt_sec_tile_counter(uint32_t tile_index, uint8_t out[16])
+{
+    uint64_t v = tile_index;
+    for (int i = 0; i < 8; i++) {
+        out[i] = (uint8_t)(v >> (56 - 8 * i));
+    }
+    memset(out + 8, 0, 8);
+}
+
 // -------------------------------------------------------------- sha256 -----
 
 static uint32_t ror32(uint32_t x, int n)

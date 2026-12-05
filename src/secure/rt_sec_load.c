@@ -13,14 +13,6 @@ static void wipe(void *p, size_t bytes)
     }
 }
 
-static void counter_block(uint64_t tile_index, uint8_t out[16])
-{
-    for (int i = 0; i < 8; i++) {
-        out[i] = (uint8_t)(tile_index >> (56 - 8 * i));
-    }
-    memset(out + 8, 0, 8);
-}
-
 int rt_sec_entry_verify(const rt_sec_package_t *pkg,
                         const rt_sec_keys_t *keys,
                         const rt_sec_crypto_ops_t *ops,
@@ -89,7 +81,7 @@ int rt_sec_entry_verify(const rt_sec_package_t *pkg,
                 goto fail;
             }
             uint8_t counter[16];
-            counter_block(t, counter);
+            rt_sec_tile_counter(t, counter);
             rc = ops->aes256_ctr(keys->k_enc, counter, tile_buf, plain_len);
             wipe(counter, sizeof(counter));
             if (rc != 0) {
@@ -126,6 +118,35 @@ fail:
     }
     wipe(tile_buf, tile_cap);
     return rc;
+}
+
+int rt_sec_verify_package_root(const rt_sec_package_t *pkg,
+                               const rt_sec_keys_t *keys,
+                               const rt_sec_crypto_ops_t *ops,
+                               const rt_sec_payload_t *payload,
+                               uint8_t *tile_buf, size_t tile_cap)
+{
+    if (!pkg || !keys || !ops || !payload || !tile_buf) {
+        return RT_SEC_ERR_ARG;
+    }
+    rt_sec_sha256_t package;
+    rt_sec_sha256_init(&package);
+    for (uint32_t i = 0; i < pkg->entry_count; i++) {
+        uint8_t root[32];
+        int rc = rt_sec_entry_verify(pkg, keys, ops, payload, i, tile_buf,
+                                     tile_cap, NULL, root);
+        if (rc != RT_SEC_OK) {
+            wipe(root, sizeof(root));
+            return rc;
+        }
+        rt_sec_sha256_update(&package, root, sizeof(root));
+        wipe(root, sizeof(root));
+    }
+    uint8_t computed[32];
+    rt_sec_sha256_final(&package, computed);
+    bool ok = rt_sec_ct_equal(computed, pkg->package_root, sizeof(computed));
+    wipe(computed, sizeof(computed));
+    return ok ? RT_SEC_OK : RT_SEC_ERR_PACKAGE_ROOT;
 }
 
 int rt_sec_reconstruct(const rt_sec_package_t *pkg,

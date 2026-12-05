@@ -17,6 +17,7 @@ idf_component_register(
         "src/core/moe.c"
         "src/core/kv_cache.c"
         "src/core/tokenizer.c"
+        "src/core/rt_tile_matmul.c"
         "src/core/dot_s8.S"
         "src/rt_core.c"
         "src/rt_manifest.c"
@@ -26,6 +27,9 @@ idf_component_register(
         "src/secure/rt_sec_payload.c"
         "src/secure/rt_sec_verify.c"
         "src/secure/rt_sec_load.c"
+        "src/secure/rt_sec_stream.c"
+        "src/secure/rt_sec_model.c"
+        "src/secure/rt_sec_dma.c"
         "src/secure/rt_sec_crypto_mbedtls.c"
         "src/platform/rt_platform_espidf.c"
     INCLUDE_DIRS

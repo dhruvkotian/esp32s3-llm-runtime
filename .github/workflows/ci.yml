@@ -83,6 +83,10 @@ jobs:
         working-directory: host
         run: make check-secure-loader
 
+      - name: Bounded tile execution host gate
+        working-directory: host
+        run: make check-stream-loader
+
       - name: Performance suite pipeline
         working-directory: host
         run: make check-perf-suite

@@ -48,6 +48,8 @@ def main() -> int:
     ap.add_argument("out", type=pathlib.Path)
     ap.add_argument("--moe", type=pathlib.Path)
     ap.add_argument("--model-version", type=int, default=1)
+    ap.add_argument("--tile-size", type=int, default=mp.DEFAULT_TILE,
+                    help="ciphertext tile size in bytes (multiple of 16)")
     args = ap.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -57,7 +59,7 @@ def main() -> int:
     nonce = os.urandom(mp.NONCE_BYTES)
     manifest = ma.pack_artifact(
         args.out, args.model, args.moe, dek, nonce, publisher, device_pub,
-        args.model_version, int(time.time()), None)
+        args.model_version, int(time.time()), None, tile_size=args.tile_size)
     (args.out / "original.m8").write_bytes(args.model.read_bytes())
     if args.moe:
         (args.out / "original.moe").write_bytes(args.moe.read_bytes())

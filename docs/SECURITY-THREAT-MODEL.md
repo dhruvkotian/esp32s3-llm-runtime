@@ -190,13 +190,16 @@ Derived metrics:
 | `P_peak` | Maximum logical bytes resident at any instant |
 | `E` | Integral of logical bytes over time, in byte-milliseconds |
 | `E_token` | `E` normalized per generated token |
-| Tile residency | Median, p95 and maximum time a tile stays accessible |
+| Tile residency | Maximum and mean time a tile stays accessible. Median and p95 need per-tile sample storage and are not instrumented in M2 |
 | Distinct bytes | Union of model bytes ever exposed, capped at model size |
 | Total decrypted bytes | Sum of every decryption, including repeats |
 
 Tiled execution decrypts the same bytes many times per token. Total decrypted
 bytes measures crypto work; distinct bytes measures exposure. Conflating them
 hides the trade-off.
+
+The M2 implementation and the measured 4/8/16/32 KiB curve are in
+[`docs/BOUNDED-TILE-EXECUTION.md`](BOUNDED-TILE-EXECUTION.md).
 
 ## Claims-to-evidence table
 

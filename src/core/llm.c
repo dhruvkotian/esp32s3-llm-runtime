@@ -12,6 +12,7 @@
 #include "llm.h"
 #include "bench_cfg.h"
 #include "dot_s8_backend.h"
+#include "rt_tile_matmul.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -341,6 +342,17 @@ static void quant_vec(const float *x, int8_t *qx, int n, int stride, float *scal
 // Matmul against an already-quantized activation (m->qx, scale xs).
 static void mm_q_pre(llm_t *m, float *out, const qmat_t *W, int row0, int nrows, float xs)
 {
+    if (W->source) {
+        int rc = rt_tile_matmul(m->qx, W->stride, W->source,
+                                (uint32_t)row0, (uint32_t)nrows, xs, out);
+        if (rc != 0) {
+            m->stream_error = rc;
+            for (int r = 0; r < nrows; r++) {
+                out[r] = 0.0f;
+            }
+        }
+        return;
+    }
     const int8_t *w = W->q + (size_t)row0 * W->stride;
     const float *sc = W->scale + row0;
     if (W->stride == 64) {
@@ -353,6 +365,46 @@ static void mm_q_pre(llm_t *m, float *out, const qmat_t *W, int row0, int nrows,
         int32_t d = dot_s8_i(w + (size_t)r * W->stride, m->qx, W->stride);
         out[r] = (float)d * xs * sc[r];
     }
+}
+
+// Dequantize one embedding row straight from the authenticated tile into `x`.
+// The tile is released before returning, so the raw int8 row never outlives
+// the tile buffer. The dense path reads the resident row directly.
+static int qmat_embed_row(const qmat_t *W, uint32_t row, float *x, int dim)
+{
+    if (!W->source) {
+        if (!W->q || !W->scale || row >= (uint32_t)W->rows) {
+            return -1;
+        }
+        const int8_t *r = W->q + (size_t)row * W->stride;
+        float s = W->scale[row];
+        for (int i = 0; i < dim; i++) {
+            x[i] = (float)r[i] * s;
+        }
+        return 0;
+    }
+    uint32_t per = W->source->rows_per_tile;
+    if (per == 0 || row >= W->source->rows) {
+        return -1;
+    }
+    uint32_t tile = row / per;
+    rt_tile_rows_t rows = {0};
+    int rc = W->source->fetch((rt_tile_source_t *)W->source, tile, &rows);
+    if (rc != 0) {
+        return rc;
+    }
+    uint32_t from = row - tile * per;
+    if (!rows.q || !rows.scale || from >= rows.rows) {
+        W->source->release((rt_tile_source_t *)W->source);
+        return -1;
+    }
+    const int8_t *r = rows.q + (size_t)from * W->stride;
+    float s = rows.scale[from];
+    for (int i = 0; i < dim; i++) {
+        x[i] = (float)r[i] * s;
+    }
+    W->source->release((rt_tile_source_t *)W->source);
+    return 0;
 }
 
 // Exported form of the generic row loop above. The expert-access benchmark
@@ -798,6 +850,9 @@ void llm_int8_report(const llm_t *m)
                             &m->wo, &m->w1, &m->w2, &m->w3 };
     for (int i = 0; i < 8; i++) {
         size_t n = (size_t)all[i]->rows * all[i]->stride;
+        if (!all[i]->q) {
+            continue;
+        }
         if (rt_ptr_internal(all[i]->q)) {
             in_sram += n;
         } else {
@@ -1507,12 +1562,20 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
     // A previous pass may have reported a failed expert fetch. Each pass starts
     // with a clean error; the hook sets it again if the source fails.
     m->moe_error = 0;
+    m->stream_error = 0;
 
     if (q8) {
-        const int8_t *row = m->tok_emb.q + (size_t)token * m->tok_emb.stride;
-        float s = m->tok_emb.scale[token];
-        for (int i = 0; i < dim; i++) {
-            m->x[i] = (float)row[i] * s;
+        if (m->tok_emb.source) {
+            if (qmat_embed_row(&m->tok_emb, (uint32_t)token, m->x, dim) != 0) {
+                m->stream_error = -1;
+                return -4;
+            }
+        } else {
+            const int8_t *row = m->tok_emb.q + (size_t)token * m->tok_emb.stride;
+            float s = m->tok_emb.scale[token];
+            for (int i = 0; i < dim; i++) {
+                m->x[i] = (float)row[i] * s;
+            }
         }
     } else {
         memcpy(m->x, m->f_tok_emb + (size_t)token * dim, (size_t)dim * sizeof(float));
@@ -1727,6 +1790,9 @@ static int forward_impl(llm_t *m, int token, int pos, float *logits, bool q8)
     // The position is fully written: every layer's K/V, the hot mirror and the
     // int8 copies. Publish it only now, so a failed pass cannot leave a
     // half-written position visible as valid.
+    if (m->stream_error != 0) {
+        return -4;
+    }
     if (kv_cache_commit(&m->kv, pos) != 0) {
         return -3;
     }

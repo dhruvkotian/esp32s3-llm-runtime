@@ -17,6 +17,10 @@ examples/secure_loader/sdkconfig
 examples/secure_loader/sdkconfig.old
 examples/secure_loader/dependencies.lock
 examples/secure_loader/managed_components/
+examples/stream_exec/sdkconfig
+examples/stream_exec/sdkconfig.old
+examples/stream_exec/dependencies.lock
+examples/stream_exec/managed_components/
 
 # Host build models (derived; regenerate with `make -C host models`)
 host/models/

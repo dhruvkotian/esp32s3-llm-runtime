@@ -33,6 +33,9 @@ static uint32_t caps_from_flags(unsigned flags) {
   if (flags & RT_MEM_32BIT) {
     caps |= MALLOC_CAP_32BIT;
   }
+  if (flags & RT_MEM_DMA) {
+    caps |= MALLOC_CAP_DMA;
+  }
   return caps;
 }
 

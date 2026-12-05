@@ -1,0 +1,355 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Authenticated tile streaming. See rt_sec_stream.h.
+
+#include "secure/rt_sec_stream.h"
+
+#include <string.h>
+
+#include "platform/rt_platform.h"
+
+static void wipe(void *p, size_t bytes)
+{
+    volatile uint8_t *v = (volatile uint8_t *)p;
+    while (bytes--) {
+        *v++ = 0;
+    }
+}
+
+void rt_sec_exposure_init(rt_sec_exposure_t *e)
+{
+    if (e) {
+        memset(e, 0, sizeof(*e));
+    }
+}
+
+void rt_sec_exposure_enter(rt_sec_exposure_t *e, size_t bytes)
+{
+    if (!e) {
+        return;
+    }
+    e->resident_bytes += bytes;
+    if (e->resident_bytes > e->peak_bytes) {
+        e->peak_bytes = e->resident_bytes;
+    }
+}
+
+void rt_sec_exposure_leave(rt_sec_exposure_t *e, size_t bytes, int64_t held_us)
+{
+    if (!e) {
+        return;
+    }
+    if (held_us > 0) {
+        e->integrated_byte_us += (uint64_t)bytes * (uint64_t)held_us;
+        e->total_residency_us += (uint64_t)held_us;
+        if ((uint64_t)held_us > e->max_residency_us) {
+            e->max_residency_us = (uint64_t)held_us;
+        }
+    }
+    if (e->resident_bytes >= bytes) {
+        e->resident_bytes -= bytes;
+    } else {
+        e->resident_bytes = 0;
+    }
+}
+
+void rt_sec_exposure_decrypt(rt_sec_exposure_t *e, size_t bytes, bool distinct)
+{
+    if (!e) {
+        return;
+    }
+    e->decrypted_bytes += bytes;
+    e->tiles++;
+    if (distinct) {
+        e->distinct_bytes += bytes;
+    }
+}
+
+static bool bit_test(const uint8_t *bits, uint32_t index)
+{
+    return (bits[index >> 3] & (uint8_t)(1u << (index & 7))) != 0;
+}
+
+static void bit_set(uint8_t *bits, uint32_t index)
+{
+    bits[index >> 3] |= (uint8_t)(1u << (index & 7));
+}
+
+int rt_sec_tile_reader_open(rt_sec_tile_reader_t *r,
+                            const rt_sec_package_t *pkg,
+                            const rt_sec_keys_t *keys,
+                            const rt_sec_crypto_ops_t *ops,
+                            const rt_sec_payload_t *payload,
+                            uint32_t entry_index, uint8_t *buf, size_t cap,
+                            rt_sec_exposure_t *exp)
+{
+    if (!r || !pkg || !keys || !keys->ready || !ops || !payload || !buf ||
+        entry_index >= pkg->entry_count) {
+        return RT_SEC_ERR_ARG;
+    }
+    const rt_sec_entry_t *entry = &pkg->entries[entry_index];
+    if (cap < (size_t)entry->tile_bytes + RT_SEC_TAG_BYTES ||
+        entry->row_stride == 0) {
+        return RT_SEC_ERR_BOUNDS;
+    }
+    memset(r, 0, sizeof(*r));
+    r->pkg = pkg;
+    r->keys = keys;
+    r->ops = ops;
+    r->payload = payload;
+    r->entry_index = entry_index;
+    r->tile_count = entry->tile_count;
+    r->rows_per_tile = entry->tile_bytes / entry->row_stride;
+    if (r->rows_per_tile == 0) {
+        r->rows_per_tile = 1;
+    }
+    r->row_stride = entry->row_stride;
+    r->buf = buf;
+    r->cap = cap;
+    r->cur_tile = RT_SEC_NO_TILE;
+    r->cursor_tile = RT_SEC_NO_TILE;
+    r->exp = exp;
+    r->seen_bytes = (entry->tile_count + 7u) / 8u;
+    r->seen = rt_alloc(r->seen_bytes ? r->seen_bytes : 1,
+                       RT_MEM_INTERNAL | RT_MEM_8BIT);
+    if (!r->seen) {
+        memset(r, 0, sizeof(*r));
+        return RT_SEC_ERR_NOMEM;
+    }
+    memset(r->seen, 0, r->seen_bytes);
+    return RT_SEC_OK;
+}
+
+void rt_sec_tile_reader_release(rt_sec_tile_reader_t *r)
+{
+    if (!r || r->cur_tile == RT_SEC_NO_TILE) {
+        return;
+    }
+    int64_t now = rt_now_us();
+    rt_sec_exposure_leave(r->exp, r->cur_len, now - r->cur_start_us);
+    wipe(r->buf, r->cur_len);
+    r->cur_len = 0;
+    r->cur_tile = RT_SEC_NO_TILE;
+}
+
+int rt_sec_tile_reader_fetch(rt_sec_tile_reader_t *r, uint32_t tile_index,
+                             rt_sec_tile_view_t *view)
+{
+    if (!r || !view || !r->buf || !r->seen || tile_index >= r->tile_count) {
+        return RT_SEC_ERR_ARG;
+    }
+    memset(view, 0, sizeof(*view));
+    rt_sec_tile_reader_release(r);
+
+    const rt_sec_entry_t *entry = &r->pkg->entries[r->entry_index];
+    uint64_t offset = 0;
+    uint32_t plain_len = 0;
+    int rc;
+    if (tile_index == r->cursor_tile) {
+        offset = r->cursor_off;
+        rc = rt_sec_tile_meta(entry, tile_index, NULL, NULL, &plain_len);
+    } else {
+        rc = rt_sec_tile_record(entry, tile_index, &offset, &plain_len);
+    }
+    if (rc != RT_SEC_OK) {
+        return rc;
+    }
+    if ((size_t)plain_len + RT_SEC_TAG_BYTES > r->cap) {
+        return RT_SEC_ERR_BOUNDS;
+    }
+    rc = rt_sec_payload_read(r->payload, offset, r->buf,
+                             (size_t)plain_len + RT_SEC_TAG_BYTES);
+    if (rc != RT_SEC_OK) {
+        wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
+        return rc;
+    }
+
+    uint8_t aad[RT_SEC_AAD_BYTES];
+    rc = rt_sec_tile_aad(r->pkg, entry, tile_index, aad);
+    if (rc != RT_SEC_OK) {
+        wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
+        return rc;
+    }
+    uint8_t mac[32];
+    rc = r->ops->hmac_sha256(r->keys->k_mac, sizeof(r->keys->k_mac), aad,
+                             sizeof(aad), r->buf, plain_len, mac);
+    if (rc != 0) {
+        wipe(mac, sizeof(mac));
+        wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
+        return RT_SEC_ERR_KEY;
+    }
+    bool ok = rt_sec_ct_equal(mac, r->buf + plain_len, RT_SEC_TAG_BYTES);
+    wipe(mac, sizeof(mac));
+    if (!ok) {
+        // The fail-closed boundary: the tag is checked before decryption.
+        wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
+        return RT_SEC_ERR_TAG;
+    }
+
+    uint32_t row_start = 0, row_count = 0, meta_len = 0;
+    rc = rt_sec_tile_meta(entry, tile_index, &row_start, &row_count, &meta_len);
+    if (rc != RT_SEC_OK || meta_len != plain_len) {
+        wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
+        return RT_SEC_ERR_BOUNDS;
+    }
+
+    bool distinct = !bit_test(r->seen, tile_index);
+    if (distinct) {
+        bit_set(r->seen, tile_index);
+    }
+    // The tag has passed, so decryption is about to create plaintext. Account
+    // the residency window from here to the wipe in release(), not from after
+    // decryption, so the exposure integral includes the decrypt itself.
+    r->cur_start_us = rt_now_us();
+    rt_sec_exposure_enter(r->exp, plain_len);
+
+    uint8_t counter[16];
+    rt_sec_tile_counter(tile_index, counter);
+    rc = r->ops->aes256_ctr(r->keys->k_enc, counter, r->buf, plain_len);
+    wipe(counter, sizeof(counter));
+    if (rc != 0) {
+        rt_sec_exposure_leave(r->exp, plain_len,
+                              rt_now_us() - r->cur_start_us);
+        wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
+        return RT_SEC_ERR_KEY;
+    }
+
+    // Advance the sequential cursor. The next tile, if any, starts right after
+    // this tile's ciphertext and tag.
+    if (tile_index + 1 < r->tile_count) {
+        r->cursor_tile = tile_index + 1;
+        r->cursor_off = offset + plain_len + RT_SEC_TAG_BYTES;
+    } else {
+        r->cursor_tile = RT_SEC_NO_TILE;
+        r->cursor_off = 0;
+    }
+    r->cur_tile = tile_index;
+    r->cur_len = plain_len;
+    rt_sec_exposure_decrypt(r->exp, plain_len, distinct);
+
+    view->plain = r->buf;
+    view->rows = row_count;
+    view->row_start = row_start;
+    view->row_stride = entry->row_stride;
+    return RT_SEC_OK;
+}
+
+void rt_sec_tile_reader_close(rt_sec_tile_reader_t *r)
+{
+    if (!r) {
+        return;
+    }
+    rt_sec_tile_reader_release(r);
+    if (r->seen) {
+        wipe(r->seen, r->seen_bytes);
+        rt_free(r->seen);
+    }
+    memset(r, 0, sizeof(*r));
+    r->cur_tile = RT_SEC_NO_TILE;
+}
+
+// ------------------------------------------------------- qmat source -------
+
+static int qmat_fetch(rt_tile_source_t *api, uint32_t tile_index,
+                      rt_tile_rows_t *out)
+{
+    rt_sec_qmat_source_t *s = (rt_sec_qmat_source_t *)api->ctx;
+    if (!s || !out || !s->live) {
+        return RT_SEC_ERR_ARG;
+    }
+    memset(out, 0, sizeof(*out));
+    rt_sec_tile_reader_release(&s->q8);
+    rt_sec_tile_reader_release(&s->scale);
+
+    rt_sec_tile_view_t qv;
+    int rc = rt_sec_tile_reader_fetch(&s->q8, tile_index, &qv);
+    if (rc != RT_SEC_OK) {
+        return rc;
+    }
+    uint32_t row_start = qv.row_start;
+    uint32_t scale_tile = row_start / s->scale_rows_per_tile;
+    uint32_t scale_from = row_start % s->scale_rows_per_tile;
+    rt_sec_tile_view_t sv;
+    rc = rt_sec_tile_reader_fetch(&s->scale, scale_tile, &sv);
+    if (rc != RT_SEC_OK) {
+        rt_sec_tile_reader_release(&s->q8);
+        return rc;
+    }
+    if (!sv.plain || scale_from + qv.rows > sv.rows) {
+        rt_sec_tile_reader_release(&s->q8);
+        rt_sec_tile_reader_release(&s->scale);
+        return RT_SEC_ERR_BOUNDS;
+    }
+    out->q = (const int8_t *)qv.plain;
+    out->scale = (const float *)sv.plain + scale_from;
+    out->rows = qv.rows;
+    return 0;
+}
+
+static void qmat_release(rt_tile_source_t *api)
+{
+    rt_sec_qmat_source_t *s = (rt_sec_qmat_source_t *)api->ctx;
+    if (!s) {
+        return;
+    }
+    rt_sec_tile_reader_release(&s->q8);
+    rt_sec_tile_reader_release(&s->scale);
+}
+
+int rt_sec_qmat_source_open(rt_sec_qmat_source_t *s,
+                            const rt_sec_package_t *pkg,
+                            const rt_sec_keys_t *keys,
+                            const rt_sec_crypto_ops_t *ops,
+                            const rt_sec_payload_t *payload,
+                            uint32_t q8_entry, uint32_t scale_entry,
+                            uint8_t *q8_buf, size_t q8_cap,
+                            uint8_t *scale_buf, size_t scale_cap,
+                            rt_sec_exposure_t *exp)
+{
+    if (!s || !pkg || q8_entry >= pkg->entry_count ||
+        scale_entry >= pkg->entry_count) {
+        return RT_SEC_ERR_ARG;
+    }
+    memset(s, 0, sizeof(*s));
+    const rt_sec_entry_t *qe = &pkg->entries[q8_entry];
+    const rt_sec_entry_t *se = &pkg->entries[scale_entry];
+    int rc = rt_sec_tile_reader_open(&s->q8, pkg, keys, ops, payload,
+                                     q8_entry, q8_buf, q8_cap, exp);
+    if (rc != RT_SEC_OK) {
+        return rc;
+    }
+    rc = rt_sec_tile_reader_open(&s->scale, pkg, keys, ops, payload,
+                                 scale_entry, scale_buf, scale_cap, exp);
+    if (rc != RT_SEC_OK) {
+        rt_sec_tile_reader_close(&s->q8);
+        return rc;
+    }
+    s->rows = qe->rows;
+    s->cols = qe->cols;
+    s->stride = qe->row_stride;
+    s->q8_rows_per_tile = s->q8.rows_per_tile;
+    s->scale_rows_per_tile = s->scale.rows_per_tile;
+    if (s->scale_rows_per_tile == 0) {
+        rt_sec_qmat_source_close(s);
+        return RT_SEC_ERR_FORMAT;
+    }
+    s->live = true;
+    s->api.rows = s->rows;
+    s->api.cols = s->cols;
+    s->api.stride = s->stride;
+    s->api.rows_per_tile = s->q8_rows_per_tile;
+    s->api.fetch = qmat_fetch;
+    s->api.release = qmat_release;
+    s->api.ctx = s;
+    (void)se;
+    return RT_SEC_OK;
+}
+
+void rt_sec_qmat_source_close(rt_sec_qmat_source_t *s)
+{
+    if (!s) {
+        return;
+    }
+    rt_sec_tile_reader_close(&s->q8);
+    rt_sec_tile_reader_close(&s->scale);
+    memset(s, 0, sizeof(*s));
+}

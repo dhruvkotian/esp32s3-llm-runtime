@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "kv_cache.h"
+#include "rt_tile_source.h"
 
 // Per-row int8 quantized matrix. Rows are padded to a 16-byte stride so the
 // 128-bit loads in dot_s8.S are always aligned.
@@ -15,6 +16,9 @@ typedef struct {
     int rows;
     int cols;
     int stride;
+    // When non-NULL, q/scale are not resident: rows come from this source one
+    // authenticated tile at a time. The dense path leaves this NULL.
+    const rt_tile_source_t *source;
 } qmat_t;
 
 typedef struct llm_t {
@@ -92,6 +96,10 @@ typedef struct llm_t {
     // short streamed read or a per-expert CRC mismatch. forward_impl() stops
     // before the kernels see a partial block and returns an error.
     int moe_error;
+    // Nonzero when a streaming weight source failed authentication or could
+    // not supply a tile. The kernel never consumes the failed tile; the pass
+    // returns an error before the position is committed.
+    int stream_error;
     // Bit l set = layer l runs the MoE hook. Zero when no sidecar is bound.
     // moe_bind() sets the bits the sidecar declares and moe_set_layer_enabled()
     // changes one bit, so a model can mix dense and MoE layers. Layers with

@@ -174,6 +174,10 @@ int rt_sec_tile_aad(const rt_sec_package_t *pkg, const rt_sec_entry_t *entry,
 int rt_sec_tile_record(const rt_sec_entry_t *entry, uint32_t tile_index,
                        uint64_t *payload_offset, uint32_t *plaintext_len);
 
+// The 16-byte initial AES-CTR counter for a tile: tile_index big-endian in
+// the high 64 bits, block_index zero in the low 64 bits.
+void rt_sec_tile_counter(uint32_t tile_index, uint8_t out[16]);
+
 // ---- SHA-256 --------------------------------------------------------------
 //
 // A small incremental SHA-256 used for entry roots, the package root and the

@@ -379,6 +379,7 @@ package format are separate from the shipped runtime and do not change the
 | [`docs/MODEL-PACKAGE-FORMAT.md`](docs/MODEL-PACKAGE-FORMAT.md) | Authenticated encrypted package format, roots and vectors (design) |
 | [`docs/MODEL-ARTIFACT-INVENTORY.md`](docs/MODEL-ARTIFACT-INVENTORY.md) | Real `.m8` and `MOE1` byte mapping, M1b frozen reference |
 | [`docs/CONFIDENTIAL-LOADER.md`](docs/CONFIDENTIAL-LOADER.md) | M1c device loader, verification order, host and hardware evidence |
+| [`docs/BOUNDED-TILE-EXECUTION.md`](docs/BOUNDED-TILE-EXECUTION.md) | M2 authenticated tile streaming, exposure metrics and the hardware curve |
 
 ## Licence
 

@@ -99,13 +99,15 @@ def main() -> int:
     ap.add_argument("out", type=pathlib.Path)
     ap.add_argument("--moe", type=pathlib.Path)
     ap.add_argument("--model-version", type=int, default=1)
+    ap.add_argument("--tile-size", type=int, default=mp.DEFAULT_TILE,
+                    help="ciphertext tile size in bytes (multiple of 16)")
     args = ap.parse_args()
 
     install()
     args.out.mkdir(parents=True, exist_ok=True)
     manifest = ma.pack_artifact(
         args.out, args.model, args.moe, DEK, NONCE, None, None,
-        args.model_version, 0, None)
+        args.model_version, 0, None, tile_size=args.tile_size)
     (args.out / "publisher_pub.pem").write_text("TESTPUB\n")
     (args.out / "device_key.pem").write_text("TESTPRIV\n")
     (args.out / "original.m8").write_bytes(args.model.read_bytes())

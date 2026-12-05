@@ -35,7 +35,7 @@ mkdir -p build
     -DRT_HOST_BUILD=1 -DRT_SKIP_SANITY=1 \
     -I../src -I../src/core -I../src/platform \
     -o build/envelope_probe envelope_probe.c \
-    ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
+    ../src/core/llm.c ../src/core/rt_tile_matmul.c ../src/core/model_lib.c ../src/core/moe.c \
     ../src/core/kv_cache.c ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
     ../src/rt_envelope.c \
     dot_s8_host.c rt_platform_posix.c -lm -lpthread || exit 1

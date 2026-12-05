@@ -147,6 +147,23 @@ tags; it does not need to read the other experts. A future revision may add a
 group root over the six region roots, but version 2 does not require one
 because each region root is already signed.
 
+## Streaming consumption
+
+Revision 2 supports two consumers with the same bytes:
+
+- The M1c reconstructor authenticates every entry, decrypts the entries for one
+  `artifact_id` in manifest order and concatenates them into the original
+  artifact.
+- The M2 streaming loader authenticates the whole package root at open time,
+  then fetches one tile at a time from a typed entry and feeds it to the int8
+  kernel. It never reconstructs a weight matrix.
+
+Tiles within an entry are ordered by `tile_index`, and tile `t` covers rows
+`[t * rows_per_tile, (t + 1) * rows_per_tile)`. Both consumers use the same AAD,
+counter and tag, so a tile that verifies for one verifies for the other. The
+M2 design and measurements are in
+[`docs/BOUNDED-TILE-EXECUTION.md`](BOUNDED-TILE-EXECUTION.md).
+
 ## Key derivation
 
 The DEK is 32 bytes. Two independent keys are derived per package:

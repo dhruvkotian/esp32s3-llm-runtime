@@ -439,6 +439,20 @@ int model_stage_file(const char *path, model_stage_t *st)
     return rc;
 }
 
+int model_stage_header(const uint8_t *hdr, size_t hdr_bytes, model_stage_t *st)
+{
+    if (!hdr || !st || hdr_bytes < M8_HEADER_BYTES) {
+        return MODEL_ERR_SIZE;
+    }
+    memset(st, 0, sizeof(*st));
+    st->blob = (uint8_t *)hdr;  // borrowed; the caller keeps it alive
+    st->payload = NULL;
+    st->payload_bytes = rd32(hdr + OFF_PAYLOAD_BYTES);
+    st->file_bytes = M8_HEADER_BYTES + st->payload_bytes;
+    snprintf(st->path, sizeof(st->path), "secure:header");
+    return parse_header_impl(st, false, false);
+}
+
 int model_stage_adopt(uint8_t *blob, size_t bytes, const char *identity,
                       model_stage_t *st)
 {

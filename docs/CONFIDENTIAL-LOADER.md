@@ -259,7 +259,10 @@ The app prints only `PASS`, `FAIL` or `SKIPPED` per case and ends with
 
 - Full-model plaintext reconstruction into PSRAM is the M1c baseline. M2
   replaces it with internal-memory tile execution and measures peak, integral
-  byte-ms, cumulative distinct bytes and per-tile residency.
+  byte-ms, cumulative distinct bytes and per-tile residency. The M2 result and
+  the 4/8/16/32 KiB curve are in
+  [`docs/BOUNDED-TILE-EXECUTION.md`](BOUNDED-TILE-EXECUTION.md). The M1c
+  baseline tag `p4.3-runtime-baseline-m1c` is preserved.
 - The shared package DEK is wrapped per device. Per-expert envelopes and
   selective decryption of sparse experts are M3.
 - Production key storage, eFuse provisioning and the eFuse-anchored freshness

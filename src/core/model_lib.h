@@ -96,6 +96,14 @@ int model_stage_adopt(uint8_t *blob, size_t bytes, const char *identity,
 // the card is missing or the file is not there.
 int model_stage_partition(const char *label, model_stage_t *st);
 
+// Parse and validate a 4 KiB .m8 header and its tensor table without the
+// payload. Used by the streaming loader, which reconstructs only the header,
+// tokenizer and norms and leaves the weight matrices encrypted. The header
+// buffer is borrowed and must outlive `st`; do not call model_stage_free() on
+// a stage produced by this function. The payload SHA-256 is not checked here
+// because the package signature and per-tile tags cover the payload instead.
+int model_stage_header(const uint8_t *hdr, size_t hdr_bytes, model_stage_t *st);
+
 // Write a validated stage back to a FATFS path. Used once to seed the card
 // from the flash partition; not part of the normal boot path.
 int model_stage_save(const model_stage_t *st, const char *path);
