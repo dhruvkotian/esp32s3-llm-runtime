@@ -25,6 +25,7 @@ is the regression and benchmark harnesses that produced the captures in
 | [`hardening_validation`](hardening_validation/) | Worker timeout, recovery cycles, failed MoE replacement, cancellation and leak checks | `HARDENING_DONE` |
 | [`geometry_validation`](geometry_validation/) | Attention geometry matrix on nine deterministic fixtures | `GEOMETRY_DONE` |
 | [`idf_minimal`](idf_minimal/) | Native ESP-IDF application using the same Layer 1 engine | `IDF_MINIMAL_DONE` |
+| [`moe_stream_exec`](moe_stream_exec/) | Native ESP-IDF M3 acceptance app: selective encrypted MoE experts on hardware | `MOE_STREAM_EXEC_DONE` |
 | [`sd_install`](sd_install/) | Receive a file over USB serial and write it to the card | none |
 
 ## Build and run
@@ -72,6 +73,27 @@ python3 tools/run_idf_minimal.py --port /dev/ttyACM0
 
 The full native build instructions are in
 [`../docs/NATIVE-INTEGRATION.md`](../docs/NATIVE-INTEGRATION.md).
+
+`moe_stream_exec` is the M3 hardware acceptance app. It needs a synthetic
+`.m8`/`MOE1` pair at `/sdcard/m3/base.m8` and `/sdcard/m3/base.moe`, plus one
+revision 2 package per tile size at `/sdcard/m3/pkg8k` and
+`/sdcard/m3/pkg4k`. The host builder writes the real RSA-3072 package:
+
+```sh
+python3 host/make_test_model.py /tmp/m3/base.m8 /tmp/m3/base.moe \
+  --dim 48 --hidden 128 --layers 4 --heads 4 --kv-heads 2 \
+  --seq 256 --ctx 256 --pattern 1 \
+  --moe-version 3 --moe-experts 2 --moe-pattern 1
+python3 host/make_device_package.py /tmp/m3/base.m8 /tmp/m3/pkg8k \
+  --moe /tmp/m3/base.moe --tile-size 8192
+```
+
+Install the files with `tools/sd_install.py`, then flash and read the log with
+`idf.py`. The app prints only `PASS`, `FAIL`, `BLOCKED` or `SKIPPED` per case
+and ends with `MOE_STREAM_EXEC_DONE`. The fixtures are synthetic; this
+validates the selective execution path on the S3, not real MoE quality. The
+capture and its evidence limits are in
+[`../docs/ENCRYPTED-MOE.md`](../docs/ENCRYPTED-MOE.md).
 
 `--library .` is only for a checkout. With the Library Manager install, copy
 the sketch out of the installed library and drop the flag:
