@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "name": "p4.3-runtime-baseline",
-  "frozen_at": "2026-12-04",
-  "commit": "21e0b9b1bcea536344a05c02fa617cc30e93d7b3",
-  "tag": "p4.3-runtime-baseline",
+  "frozen_at": "2026-12-05",
+  "commit": "48b06ea40188607661388fc5451ac1add85287b4",
+  "tag": "p4.3-runtime-baseline-m1c",
   "version": "0.6.3",
-  "tree_sha256": "f09dd0f61a444236b45d82a958be100f11b48b20bf6447bad4a8bc2e3db5176f",
-  "file_count": 34,
+  "tree_sha256": "c19bd50803760d6a988d4f3e407f7dd23a2d980ee3bcf30cc1f87b3eec4a0da3",
+  "file_count": 44,
   "files": [
     {
       "path": "library.json",
@@ -70,11 +70,11 @@
     },
     {
       "path": "src/core/model_lib.c",
-      "sha256": "0163bf01ab0da40f736ca82d0c06257d85d259f30285373320ebdd1d22c39913"
+      "sha256": "ae267556323a39da03ed6dc8e7ee692f4279d1dc57600c4797622e0867f294fa"
     },
     {
       "path": "src/core/model_lib.h",
-      "sha256": "f44fcfe899d77cfad267352b9e2554e47a586d98ae13bc0849e465a5a98d8f87"
+      "sha256": "cdf3265364313d9a7cea6c8c483f6009ebf97caea50aac9cdf72c5f72d39e565"
     },
     {
       "path": "src/core/moe.c",
@@ -102,11 +102,11 @@
     },
     {
       "path": "src/rt_core.c",
-      "sha256": "d585d424377a315c8003a02e015185213bfdaa4f3c28037555ff9586c258adb7"
+      "sha256": "dae616551e697a5df6d88b5a25586d5ef6aaf18367a10cc8731df603347f0a02"
     },
     {
       "path": "src/rt_core.h",
-      "sha256": "2b74c0cc357afdcdf5617ec29d0b8316e0bc1e982ce819be38dc30e8fb47b21f"
+      "sha256": "26892717c8b27a77eaf6c20bef4c99295362d69cd582d7b6fe0cb28b0ff75ce8"
     },
     {
       "path": "src/rt_envelope.c",
@@ -143,6 +143,46 @@
     {
       "path": "src/rt_version.h",
       "sha256": "bc4fde348eb3287201b3defae39ed091c7e7124c1ce18bc4d401a9f9f04d7365"
+    },
+    {
+      "path": "src/secure/rt_sec_crypto.h",
+      "sha256": "f7111479a5bda9dd4a997e3bb7bfa358d38926bdada2b2875c129a3d46c1fa3c"
+    },
+    {
+      "path": "src/secure/rt_sec_crypto_mbedtls.c",
+      "sha256": "c3f72072029653788bb870fce46344046fcfd2a40aa5257b179b5f720a1b200e"
+    },
+    {
+      "path": "src/secure/rt_sec_format.c",
+      "sha256": "d034f7584d754d5f97f04a71ffe1bd821911824786b5e7f9b8caad9916c5aed4"
+    },
+    {
+      "path": "src/secure/rt_sec_format.h",
+      "sha256": "c36ea48dd39040445c465ed01cad45b7714de7c7f2a7aa1c72285ad760e129ad"
+    },
+    {
+      "path": "src/secure/rt_sec_load.c",
+      "sha256": "d2936df19fd4090e8793996b4d84ac945f58d31e2c55904404241284ceec3c47"
+    },
+    {
+      "path": "src/secure/rt_sec_load.h",
+      "sha256": "29695d9c1059d6b05430f0f6e7c4cfa5413aff75eba19ce3351762a5372c5d04"
+    },
+    {
+      "path": "src/secure/rt_sec_payload.c",
+      "sha256": "6dc2884e4f5861f7e7176d7211dcf38d4fd808c9d4354d0ebf8737e0f3341b4c"
+    },
+    {
+      "path": "src/secure/rt_sec_payload.h",
+      "sha256": "e4e8f740dcc2ae8e1fbe4df317fbf4e8e914898d6edee130a4edd294d7b4cfd7"
+    },
+    {
+      "path": "src/secure/rt_sec_verify.c",
+      "sha256": "eb83a18ad4e8519fd27a6908cb54cfce6cfc45299e99d9395cbc8fa727bc87e0"
+    },
+    {
+      "path": "src/secure/rt_sec_verify.h",
+      "sha256": "299f876e18919a60d9c7227504f23739ceaf30adc1fb6456bc8a02c86ad16ba2"
     }
   ],
   "note": "P4.3 runtime baseline. Do not edit these files for a qualified revision. A change is a new baseline, not a silent edit."

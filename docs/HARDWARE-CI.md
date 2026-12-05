@@ -106,8 +106,10 @@ python3 tools/hardware_ci.py validate --record logs/hw-ci/<run-id>/run.json
 ## Runtime baseline
 
 `runtime.lock.json` freezes the qualified runtime sources, `library.properties`
-and `library.json`. The tag `p4.3-runtime-baseline` points at the frozen
-revision.
+and `library.json`. The tag `p4.3-runtime-baseline` marks the original P4.3
+freeze. M1c added `src/secure/` and extended the in-memory load path, so the
+lock was re-frozen at the M1c revision and the tag
+`p4.3-runtime-baseline-m1c` marks that revision.
 
 ```sh
 python3 tools/runtime_baseline.py check --lock runtime.lock.json
@@ -119,6 +121,11 @@ does not touch a locked file still matches. A change to a locked file fails the
 check, which means a new baseline revision and a new qualification run, not a
 silent edit. Examples, tools, docs and the optional research weights are not
 locked.
+
+The M1c re-freeze is qualified by the host gate set, the secure loader
+acceptance run in [`docs/CONFIDENTIAL-LOADER.md`](CONFIDENTIAL-LOADER.md), and
+the release suite in `logs/hw-ci/20261205T022134Z` (7 PASS, 1 optional
+BLOCKED for the absent trained MoE artifact, on the reference board).
 
 ## Status rules
 

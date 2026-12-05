@@ -1,0 +1,370 @@
+{
+  "schema_version": 1,
+  "record_type": "hardware-ci",
+  "suite": "p4.3-hardware-ci",
+  "run_id": "20261205T022134Z",
+  "generated_at": "2026-12-05T02:23:44Z",
+  "commit": "48b06ea40188607661388fc5451ac1add85287b4",
+  "firmware": "0.6.3",
+  "version": "0.6.3",
+  "fqbn": "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240,UploadSpeed=921600",
+  "board": {
+    "port": "/dev/ttyACM0",
+    "chip": "ESP32-S3 (QFN56)",
+    "revision": "v0.2",
+    "mac": "3c:dc:75:6f:09:ac",
+    "flash_size": "16MB",
+    "psram": "8MB",
+    "features": "WiFi, BLE, Embedded PSRAM 8MB (AP_3v3)",
+    "reset": "unknown"
+  },
+  "tools": {
+    "arduino_cli": "arduino-cli  Version: 1.5.1 Commit: 01f3d4f2ba7c2eaafb5dc710c8a1903af7762fea Date:",
+    "arduino_core": "3.3.12",
+    "esptool": "esptool.py v4.12.0",
+    "python": "3.12.9",
+    "platform": "Linux-7.3.6-arch1-1-x86_64-with-glibc2.44"
+  },
+  "runtime_baseline": {
+    "lock": "runtime.lock.json",
+    "present": true,
+    "status": "PASS",
+    "matches_head": true,
+    "commit": "48b06ea40188607661388fc5451ac1add85287b4",
+    "tag": "p4.3-runtime-baseline-m1c",
+    "version": "0.6.3",
+    "tree_sha256": "c19bd50803760d6a988d4f3e407f7dd23a2d980ee3bcf30cc1f87b3eec4a0da3",
+    "file_count": 44
+  },
+  "preflight_problems": [],
+  "preflight_warnings": [],
+  "install_error": null,
+  "tests": [
+    {
+      "id": "device",
+      "title": "Minimal generation on the reference board",
+      "kind": "board",
+      "required": true,
+      "expected": "MINIMAL generated=32",
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 17.8,
+      "capture": "logs/hw-ci/20261205T022134Z/capture-device.log",
+      "capture_sha256": "a16d95379d4b4d3415f04ff28004d9ecb02f32a76b7a4738b26f4d9cc7b1a655",
+      "artifacts": [
+        {
+          "path": "host/models/default.m8",
+          "kind": "file",
+          "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+        }
+      ],
+      "actual": {
+        "generated": 32
+      },
+      "install_hashes": {
+        "/sdcard/models/moe.bin": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+        "/sdcard/models/geometry-hs8-kv8.m8": "87c1638a5516d11d5b20bd58f7314b849d9452b8e733320601ce45dffd28d307",
+        "/sdcard/models/geometry-hs8-kv2.m8": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+        "/sdcard/models/geometry-hs8-kv1.m8": "798cdaed33b9c7a6d33f5885ff4eba95a9fab029393bf1eac3c587544a201a6c",
+        "/sdcard/models/geometry-hs16-kv8.m8": "6b6cb0419127d83e0ee3f8a4e10c6d9b19e872917c9a381a2b71d06b6819eda2",
+        "/sdcard/models/geometry-hs16-kv2.m8": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+        "/sdcard/models/geometry-hs16-kv1.m8": "106ebebef9627def915ae6998226bfd3a586936bebb51de6df9a1e135d988d05",
+        "/sdcard/models/geometry-hs32-kv8.m8": "47aeb1540f92fdf77e6b6a4780add2a81bc0a8b8ffd43b1332886c66af6d49c1",
+        "/sdcard/models/geometry-hs32-kv2.m8": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+        "/sdcard/models/geometry-hs32-kv1.m8": "1a3864d06b9e9131d9b53ef41fef92a2366d7aea0909e1bc7d1c7ac7dd8ca0b3",
+        "/sdcard/models/default.m8": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+      }
+    },
+    {
+      "id": "lifecycle",
+      "title": "Runtime lifecycle, failed loads, MoE bind and re-begin",
+      "kind": "board",
+      "required": true,
+      "expected": "LIFECYCLE pass=1 fails=0",
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 14.8,
+      "capture": "logs/hw-ci/20261205T022134Z/capture-lifecycle.log",
+      "capture_sha256": "23a7e4ca4e8c120229f9c34a58ae1695f1eb61579bf48057e64baf9b5ff53a0e",
+      "artifacts": [
+        {
+          "path": "host/models/default.m8",
+          "kind": "file",
+          "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+        },
+        {
+          "path": "host/models/moe.bin",
+          "kind": "file",
+          "sha256": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe"
+        }
+      ],
+      "actual": {
+        "pass": 1,
+        "fails": 0
+      },
+      "install_hashes": {
+        "/sdcard/models/moe.bin": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+        "/sdcard/models/geometry-hs8-kv8.m8": "87c1638a5516d11d5b20bd58f7314b849d9452b8e733320601ce45dffd28d307",
+        "/sdcard/models/geometry-hs8-kv2.m8": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+        "/sdcard/models/geometry-hs8-kv1.m8": "798cdaed33b9c7a6d33f5885ff4eba95a9fab029393bf1eac3c587544a201a6c",
+        "/sdcard/models/geometry-hs16-kv8.m8": "6b6cb0419127d83e0ee3f8a4e10c6d9b19e872917c9a381a2b71d06b6819eda2",
+        "/sdcard/models/geometry-hs16-kv2.m8": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+        "/sdcard/models/geometry-hs16-kv1.m8": "106ebebef9627def915ae6998226bfd3a586936bebb51de6df9a1e135d988d05",
+        "/sdcard/models/geometry-hs32-kv8.m8": "47aeb1540f92fdf77e6b6a4780add2a81bc0a8b8ffd43b1332886c66af6d49c1",
+        "/sdcard/models/geometry-hs32-kv2.m8": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+        "/sdcard/models/geometry-hs32-kv1.m8": "1a3864d06b9e9131d9b53ef41fef92a2366d7aea0909e1bc7d1c7ac7dd8ca0b3",
+        "/sdcard/models/default.m8": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+      }
+    },
+    {
+      "id": "serving",
+      "title": "Serving acceptance: queue, cancel, timeout, streaming",
+      "kind": "board",
+      "required": true,
+      "expected": "SERVE_VALIDATION pass=1 fails=0",
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 24.6,
+      "capture": "logs/hw-ci/20261205T022134Z/capture-serving.log",
+      "capture_sha256": "00be7d82700e4076d13176acd19c28584f4c2be5433deb4b0c0e8ae6334fb1b8",
+      "artifacts": [
+        {
+          "path": "host/models/default.m8",
+          "kind": "file",
+          "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+        }
+      ],
+      "actual": {
+        "pass": 1,
+        "fails": 0,
+        "checks": 51
+      },
+      "install_hashes": {
+        "/sdcard/models/moe.bin": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+        "/sdcard/models/geometry-hs8-kv8.m8": "87c1638a5516d11d5b20bd58f7314b849d9452b8e733320601ce45dffd28d307",
+        "/sdcard/models/geometry-hs8-kv2.m8": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+        "/sdcard/models/geometry-hs8-kv1.m8": "798cdaed33b9c7a6d33f5885ff4eba95a9fab029393bf1eac3c587544a201a6c",
+        "/sdcard/models/geometry-hs16-kv8.m8": "6b6cb0419127d83e0ee3f8a4e10c6d9b19e872917c9a381a2b71d06b6819eda2",
+        "/sdcard/models/geometry-hs16-kv2.m8": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+        "/sdcard/models/geometry-hs16-kv1.m8": "106ebebef9627def915ae6998226bfd3a586936bebb51de6df9a1e135d988d05",
+        "/sdcard/models/geometry-hs32-kv8.m8": "47aeb1540f92fdf77e6b6a4780add2a81bc0a8b8ffd43b1332886c66af6d49c1",
+        "/sdcard/models/geometry-hs32-kv2.m8": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+        "/sdcard/models/geometry-hs32-kv1.m8": "1a3864d06b9e9131d9b53ef41fef92a2366d7aea0909e1bc7d1c7ac7dd8ca0b3",
+        "/sdcard/models/default.m8": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+      }
+    },
+    {
+      "id": "placement",
+      "title": "Attention geometry placement across nine cells",
+      "kind": "board",
+      "required": true,
+      "expected": "GEOMETRY pass=1 fails=0",
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 24.6,
+      "capture": "logs/hw-ci/20261205T022134Z/capture-placement.log",
+      "capture_sha256": "b4098bccc2e62066474dbcfda853ec8acb41b41ae4c1ba6a03c82332643eb6b3",
+      "artifacts": [
+        {
+          "path": "/var/tmp/hw-ci/geometry/geometry-hs8-kv8.m8",
+          "kind": "file",
+          "sha256": "87c1638a5516d11d5b20bd58f7314b849d9452b8e733320601ce45dffd28d307"
+        },
+        {
+          "path": "/var/tmp/hw-ci/geometry/geometry-hs8-kv2.m8",
+          "kind": "file",
+          "sha256": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15"
+        },
+        {
+          "path": "/var/tmp/hw-ci/geometry/geometry-hs8-kv1.m8",
+          "kind": "file",
+          "sha256": "798cdaed33b9c7a6d33f5885ff4eba95a9fab029393bf1eac3c587544a201a6c"
+        },
+        {
+          "path": "/var/tmp/hw-ci/geometry/geometry-hs16-kv8.m8",
+          "kind": "file",
+          "sha256": "6b6cb0419127d83e0ee3f8a4e10c6d9b19e872917c9a381a2b71d06b6819eda2"
+        },
+        {
+          "path": "/var/tmp/hw-ci/geometry/geometry-hs16-kv2.m8",
+          "kind": "file",
+          "sha256": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a"
+        },
+        {
+          "path": "/var/tmp/hw-ci/geometry/geometry-hs16-kv1.m8",
+          "kind": "file",
+          "sha256": "106ebebef9627def915ae6998226bfd3a586936bebb51de6df9a1e135d988d05"
+        },
+        {
+          "path": "/var/tmp/hw-ci/geometry/geometry-hs32-kv8.m8",
+          "kind": "file",
+          "sha256": "47aeb1540f92fdf77e6b6a4780add2a81bc0a8b8ffd43b1332886c66af6d49c1"
+        },
+        {
+          "path": "/var/tmp/hw-ci/geometry/geometry-hs32-kv2.m8",
+          "kind": "file",
+          "sha256": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d"
+        },
+        {
+          "path": "/var/tmp/hw-ci/geometry/geometry-hs32-kv1.m8",
+          "kind": "file",
+          "sha256": "1a3864d06b9e9131d9b53ef41fef92a2366d7aea0909e1bc7d1c7ac7dd8ca0b3"
+        }
+      ],
+      "actual": {
+        "pass": 1,
+        "fails": 0,
+        "checks": 297
+      },
+      "install_hashes": {
+        "/sdcard/models/moe.bin": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+        "/sdcard/models/geometry-hs8-kv8.m8": "87c1638a5516d11d5b20bd58f7314b849d9452b8e733320601ce45dffd28d307",
+        "/sdcard/models/geometry-hs8-kv2.m8": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+        "/sdcard/models/geometry-hs8-kv1.m8": "798cdaed33b9c7a6d33f5885ff4eba95a9fab029393bf1eac3c587544a201a6c",
+        "/sdcard/models/geometry-hs16-kv8.m8": "6b6cb0419127d83e0ee3f8a4e10c6d9b19e872917c9a381a2b71d06b6819eda2",
+        "/sdcard/models/geometry-hs16-kv2.m8": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+        "/sdcard/models/geometry-hs16-kv1.m8": "106ebebef9627def915ae6998226bfd3a586936bebb51de6df9a1e135d988d05",
+        "/sdcard/models/geometry-hs32-kv8.m8": "47aeb1540f92fdf77e6b6a4780add2a81bc0a8b8ffd43b1332886c66af6d49c1",
+        "/sdcard/models/geometry-hs32-kv2.m8": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+        "/sdcard/models/geometry-hs32-kv1.m8": "1a3864d06b9e9131d9b53ef41fef92a2366d7aea0909e1bc7d1c7ac7dd8ca0b3",
+        "/sdcard/models/default.m8": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+      }
+    },
+    {
+      "id": "affinity",
+      "title": "Worker affinity determinism with the committed host model",
+      "kind": "host",
+      "required": true,
+      "expected": "all affinity checks passed",
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.1,
+      "capture": "logs/hw-ci/20261205T022134Z/capture-affinity.log",
+      "capture_sha256": "0777cbc32f8c8c53fc96dc217397d68b39a38edc9fcc04d9b285c57fea7f9b45",
+      "artifacts": [
+        {
+          "path": "host/models/default.m8",
+          "kind": "file",
+          "sha256": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+        },
+        {
+          "path": "host/models/moe.bin",
+          "kind": "file",
+          "sha256": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe"
+        }
+      ],
+      "actual": {
+        "affinity": true
+      },
+      "install_hashes": {
+        "/sdcard/models/moe.bin": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+        "/sdcard/models/geometry-hs8-kv8.m8": "87c1638a5516d11d5b20bd58f7314b849d9452b8e733320601ce45dffd28d307",
+        "/sdcard/models/geometry-hs8-kv2.m8": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+        "/sdcard/models/geometry-hs8-kv1.m8": "798cdaed33b9c7a6d33f5885ff4eba95a9fab029393bf1eac3c587544a201a6c",
+        "/sdcard/models/geometry-hs16-kv8.m8": "6b6cb0419127d83e0ee3f8a4e10c6d9b19e872917c9a381a2b71d06b6819eda2",
+        "/sdcard/models/geometry-hs16-kv2.m8": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+        "/sdcard/models/geometry-hs16-kv1.m8": "106ebebef9627def915ae6998226bfd3a586936bebb51de6df9a1e135d988d05",
+        "/sdcard/models/geometry-hs32-kv8.m8": "47aeb1540f92fdf77e6b6a4780add2a81bc0a8b8ffd43b1332886c66af6d49c1",
+        "/sdcard/models/geometry-hs32-kv2.m8": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+        "/sdcard/models/geometry-hs32-kv1.m8": "1a3864d06b9e9131d9b53ef41fef92a2366d7aea0909e1bc7d1c7ac7dd8ca0b3",
+        "/sdcard/models/default.m8": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+      }
+    },
+    {
+      "id": "research_run",
+      "title": "Research-weight host regression (make run)",
+      "kind": "host",
+      "required": false,
+      "expected": "t1A_vs_frozen=MATCH",
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.3,
+      "capture": "logs/hw-ci/20261205T022134Z/capture-research_run.log",
+      "capture_sha256": "9457e58783f2eedab356f2a339381af21e28d05036842e0a9dd99abaa206f6c9",
+      "artifacts": [
+        {
+          "path": "/home/dhruvk/esp/esp32s3-int8-transformer",
+          "kind": "tree"
+        }
+      ],
+      "actual": {
+        "generated": 24,
+        "match": true
+      },
+      "install_hashes": {
+        "/sdcard/models/moe.bin": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+        "/sdcard/models/geometry-hs8-kv8.m8": "87c1638a5516d11d5b20bd58f7314b849d9452b8e733320601ce45dffd28d307",
+        "/sdcard/models/geometry-hs8-kv2.m8": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+        "/sdcard/models/geometry-hs8-kv1.m8": "798cdaed33b9c7a6d33f5885ff4eba95a9fab029393bf1eac3c587544a201a6c",
+        "/sdcard/models/geometry-hs16-kv8.m8": "6b6cb0419127d83e0ee3f8a4e10c6d9b19e872917c9a381a2b71d06b6819eda2",
+        "/sdcard/models/geometry-hs16-kv2.m8": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+        "/sdcard/models/geometry-hs16-kv1.m8": "106ebebef9627def915ae6998226bfd3a586936bebb51de6df9a1e135d988d05",
+        "/sdcard/models/geometry-hs32-kv8.m8": "47aeb1540f92fdf77e6b6a4780add2a81bc0a8b8ffd43b1332886c66af6d49c1",
+        "/sdcard/models/geometry-hs32-kv2.m8": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+        "/sdcard/models/geometry-hs32-kv1.m8": "1a3864d06b9e9131d9b53ef41fef92a2366d7aea0909e1bc7d1c7ac7dd8ca0b3",
+        "/sdcard/models/default.m8": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+      }
+    },
+    {
+      "id": "baseline",
+      "title": "Frozen runtime baseline content lock",
+      "kind": "host",
+      "required": true,
+      "expected": "PASS runtime baseline 0.6.3",
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.1,
+      "capture": "logs/hw-ci/20261205T022134Z/capture-baseline.log",
+      "capture_sha256": "b8a4c6c4f0680069e475b95bf516e8ff12e9ff04741ee4c09cc5dbf0ab7e57bf",
+      "artifacts": [],
+      "actual": {},
+      "install_hashes": {
+        "/sdcard/models/moe.bin": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+        "/sdcard/models/geometry-hs8-kv8.m8": "87c1638a5516d11d5b20bd58f7314b849d9452b8e733320601ce45dffd28d307",
+        "/sdcard/models/geometry-hs8-kv2.m8": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+        "/sdcard/models/geometry-hs8-kv1.m8": "798cdaed33b9c7a6d33f5885ff4eba95a9fab029393bf1eac3c587544a201a6c",
+        "/sdcard/models/geometry-hs16-kv8.m8": "6b6cb0419127d83e0ee3f8a4e10c6d9b19e872917c9a381a2b71d06b6819eda2",
+        "/sdcard/models/geometry-hs16-kv2.m8": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+        "/sdcard/models/geometry-hs16-kv1.m8": "106ebebef9627def915ae6998226bfd3a586936bebb51de6df9a1e135d988d05",
+        "/sdcard/models/geometry-hs32-kv8.m8": "47aeb1540f92fdf77e6b6a4780add2a81bc0a8b8ffd43b1332886c66af6d49c1",
+        "/sdcard/models/geometry-hs32-kv2.m8": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+        "/sdcard/models/geometry-hs32-kv1.m8": "1a3864d06b9e9131d9b53ef41fef92a2366d7aea0909e1bc7d1c7ac7dd8ca0b3",
+        "/sdcard/models/default.m8": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+      }
+    },
+    {
+      "id": "trained_moe",
+      "title": "Trained 3.87M MoE checkpoint and sidecar",
+      "kind": "artifact",
+      "required": false,
+      "expected": "exact checkpoint, MOE1 sidecar, manifest and runtime revision",
+      "status": "BLOCKED",
+      "reason": "missing artifact: trained_moe",
+      "duration_s": 0,
+      "capture": null,
+      "capture_sha256": null,
+      "artifacts": [],
+      "actual": {},
+      "install_hashes": {
+        "/sdcard/models/moe.bin": "5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe",
+        "/sdcard/models/geometry-hs8-kv8.m8": "87c1638a5516d11d5b20bd58f7314b849d9452b8e733320601ce45dffd28d307",
+        "/sdcard/models/geometry-hs8-kv2.m8": "a30d722789f8903f7cc43b69c1e45e3ab7c8f305abce9216c1ec8e6eb58f4f15",
+        "/sdcard/models/geometry-hs8-kv1.m8": "798cdaed33b9c7a6d33f5885ff4eba95a9fab029393bf1eac3c587544a201a6c",
+        "/sdcard/models/geometry-hs16-kv8.m8": "6b6cb0419127d83e0ee3f8a4e10c6d9b19e872917c9a381a2b71d06b6819eda2",
+        "/sdcard/models/geometry-hs16-kv2.m8": "7a033a90978217280ea374e0331d719373ff5ff28503f0d3ccff1fe8fda4e94a",
+        "/sdcard/models/geometry-hs16-kv1.m8": "106ebebef9627def915ae6998226bfd3a586936bebb51de6df9a1e135d988d05",
+        "/sdcard/models/geometry-hs32-kv8.m8": "47aeb1540f92fdf77e6b6a4780add2a81bc0a8b8ffd43b1332886c66af6d49c1",
+        "/sdcard/models/geometry-hs32-kv2.m8": "a61dd65de54e7a260161a57da174956848e8dc327c66647cddd71e415fcb900d",
+        "/sdcard/models/geometry-hs32-kv1.m8": "1a3864d06b9e9131d9b53ef41fef92a2366d7aea0909e1bc7d1c7ac7dd8ca0b3",
+        "/sdcard/models/default.m8": "a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306"
+      }
+    }
+  ],
+  "summary": {
+    "pass": 7,
+    "fail": 0,
+    "blocked": 1,
+    "skipped": 0
+  },
+  "status": "PASS"
+}

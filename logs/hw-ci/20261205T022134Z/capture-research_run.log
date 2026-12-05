@@ -1,0 +1,82 @@
+make: Entering directory '/home/dhruvk/esp/esp32s3-llm-runtime/host'
+python3 ../../esp32s3-int8-transformer/tools/pack_model_m8.py \
+  --model ../../esp32s3-int8-transformer/model/stories260K.bin \
+  --tokenizer ../../esp32s3-int8-transformer/model/tok512.bin \
+  --out models/default.m8 --name "stories260k-q8" \
+  --sanity-dump ../../esp32s3-int8-transformer/logs/golden-logits-2026-11-25.log \
+  --sanity-label int8 --sanity-step 0
+wrote models/default.m8 (290816 B, 284.0 KiB)
+  sha256 a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306
+  tensors 11, payload 286720 B, tokenizer 6227 B at 277472
+  id= 1 q8  512x64 stride=64 data@0+32768 scale@260608
+  id= 2 q8  320x64 stride=64 data@32768+20480 scale@262656
+  id= 3 q8  160x64 stride=64 data@53248+10240 scale@263936
+  id= 4 q8  160x64 stride=64 data@63488+10240 scale@264576
+  id= 5 q8  320x64 stride=64 data@73728+20480 scale@265216
+  id= 6 q8  860x64 stride=64 data@94208+55040 scale@266496
+  id= 7 q8  320x172 stride=176 data@149248+56320 scale@269936
+  id= 8 q8  860x64 stride=64 data@205568+55040 scale@271216
+  id= 9 f32 5x64 stride=256 data@274656+1280 scale@-
+  id=10 f32 5x64 stride=256 data@275936+1280 scale@-
+  id=11 f32 1x64 stride=256 data@277216+256 scale@-
+  sanity prompt=[1, 403, 407, 261, 378] top32 crc=0xb2f5d2bd ids=[432, 383, 286, 261, 376, 298, 315, 421, 395, 317, 426, 338]
+cp ../../esp32s3-int8-transformer/runs/moe4-stageB-crc.moe models/moe.bin
+python3 ../tools/m8_manifest.py --model models/default.m8 --moe models/moe.bin \
+  --id stories260k-q8 --name "stories260K q8" \
+  --license-weights "unspecified: local research fixture" \
+  --license-tokenizer "unspecified: local research fixture"
+wrote models/default.manifest.json
+a1ca0be5eae35261cac49c60056ed7fb7201b7328e3c5f4b987e098372c61306  models/default.m8
+5375deb8000c093c9520146c4733ea8b7b14c5f1a59997f2c93fc16584bacefe  models/moe.bin
+./build/host_probe models/default.m8 models/moe.bin
+I (model) blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+I (model)   cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+I (model)   payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+I (model)   sanity prompt=5 top32 crc=0xb2f5d2bd
+I (llm) exp/silu tables built in 18 us
+I (kv) rotary table 512 x 32 built in 310 us
+I (llm) dot_s8 backend: HOST_PORTABLE
+I (llm) int8 weights placed: 260608 B internal SRAM, 0 B PSRAM (slab yes)
+I (model) tokenizer: vocab=512 max_token_len=7
+I (llm) attn worker ready on core 1 (caller 0, policy auto)
+E (model) sanity CRC 0x33813406 != 0xb2f5d2bd (top1=432)
+W (model) sanity fingerprint skipped (host build)
+I (moe) sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+I (moe)   cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+I (moe)   version 1, layer_mask 0x0000001f
+I (moe)   router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+I (moe) bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+I (moe) source resident, policy 0, hot set 0 x 0 B = 0 B
+DOT_S8_BACKEND=HOST_PORTABLE
+loaded models/default.m8: dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 ctx=512
+moe bound: top_k=1 access=1
+t1A generated=24 ids=378,432,383,286,261,376,298,315,421,395,317,263,377,267,337,426,338,394,261,370,268,315,418,322
+t1A_vs_frozen=MATCH
+t1A text= time, there was a little girl named Lily went to play. She saw a big bird in
+t2A generated=24 ids=432,383,261,378,432,383,261,376,298,315,421,395,317,263,377,267,265,282,295,433,335,311,357,426
+t2A_vs_frozen=MATCH
+t2A text=, there a time, there a little girl named Lily went to the park with her mom.
+./build/manifest_probe load models stories260k-q8
+I (model) blob ok: 290816 B, name="stories260k-q8" build="packer1 b0a507e7ad0f"
+I (model)   cfg dim=64 hidden=172 layers=5 heads=8 kv=4 vocab=512 seq=512 ctx=512
+I (model)   payload q=260608 scales=14048 norms=2816 tokenizer=6227 @ 277472
+I (model)   sanity prompt=5 top32 crc=0xb2f5d2bd
+I (llm) exp/silu tables built in 19 us
+I (kv) rotary table 512 x 32 built in 364 us
+I (llm) dot_s8 backend: HOST_PORTABLE
+I (llm) int8 weights placed: 260608 B internal SRAM, 0 B PSRAM (slab yes)
+I (model) tokenizer: vocab=512 max_token_len=7
+I (llm) attn worker ready on core 1 (caller 0, policy auto)
+E (model) sanity CRC 0x33813406 != 0xb2f5d2bd (top1=432)
+W (model) sanity fingerprint skipped (host build)
+I (moe) sidecar ok: 707456 B, name="moe4-stageB-crc" build="moe4-export 1"
+I (moe)   cfg dim=64 hidden=172 layers=5 experts=4 model_crc=0xb2f5d2bd
+I (moe)   version 1, layer_mask 0x0000001f
+I (moe)   router 5120 B, expert 174560 B x 4, w1q=55040 w2q=56320 w3q=55040
+I (moe) bound 4 experts to 5 of 5 layers (access mode 1: arena copy); arena w1 860x64/64 w2 320x172/176 w3 860x64/64
+I (moe) source resident, policy 0, hot set 0 x 0 B = 0 B
+rc=0
+loaded=1
+moe=1
+dim=64
+make: Leaving directory '/home/dhruvk/esp/esp32s3-llm-runtime/host'
