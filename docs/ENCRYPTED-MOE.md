@@ -223,28 +223,138 @@ and they are not an energy measurement.
 `examples/moe_stream_exec` is the device counterpart. It uses the real
 mbedTLS backend, real RSA-3072 packages and the real ESP32-S3 engine. It is
 labelled synthetic M3 hardware validation. Three runs were captured at
-`logs/m3/20261205T133314Z/` on 2026-12-05 from commit `a1aa8c9` on top of the
+`logs/m3/20261205T140125Z/` on 2026-12-05 from commit `17d365a` on top of the
 frozen runtime baseline `p4.3-runtime-baseline-m3`. The app version is
-`p4.3-runtime-baseline-m3-3-ga1a`.
+`p4.3-runtime-baseline-m3-5-g17d`.
 
 The fixture is the small pair: dim 48, hidden 128, 4 layers, 2 experts, 4
 layers in the layer mask. The `.m8` and `MOE1` pair is packed at 8 KiB and
 4 KiB. The secure path produced the same 16 greedy tokens as the resident
 dense MoE path in all four cases: 8 KiB and 4 KiB at top-1 and top-2.
 
-| Package | top-k | tok/s | ms/token | Expert ciphertext | Expert plaintext | Expert distinct | Expert peak | Expert integrated | Selectivity reads | Unselected hits |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 8 KiB | 1 | 10.28 | 97.313 | 6,000,192 B | 5,957,952 B | 157,184 B | 10,208 B | 2.8565e9 B.us | 82 | 0 |
-| 4 KiB | 1 | 9.61 | 104.074 | 5,124,768 B | 5,065,632 B | 157,184 B | 6,128 B | 1.8509e9 B.us | 110 | 0 |
-| 8 KiB | 2 | 6.93 | 144.298 | 12,000,384 B | 11,915,904 B | 157,184 B | 10,208 B | 5.6834e9 B.us | 82 | 0 |
-| 4 KiB | 2 | 6.44 | 155.311 | 10,249,536 B | 10,131,264 B | 157,184 B | 6,128 B | 3.6838e9 B.us | 110 | 0 |
+#### Same-run dense reference
 
-The peak is one q8 tile plus one scale tile, below the bound of
-`2 * tile_size + tile_size / 4`. The distinct bytes are both experts' full
-plaintext because the 16-token run routes to both experts at different layers.
-That is cumulative exposure, not simultaneous residency. The selectivity proof
-is a separate forced top-1 pass: expert 0 is pinned, expert 1 is unselected,
-and the read observer sees zero reads inside expert 1's six payload ranges.
+The dense reference and the secure path were timed over the same encode,
+prefill and decode span in the same run, with model open excluded from both.
+
+| Case | Dense tok/s | Secure tok/s | Dense / secure |
+|---|---:|---:|---:|
+| top-1, 8 KiB | 245.55 | 10.98 | 22.4x |
+| top-1, 4 KiB | 245.55 | 10.51 | 23.4x |
+| top-2, 8 KiB | 142.08 | 7.38 | 19.3x |
+| top-2, 4 KiB | 142.08 | 7.02 | 20.2x |
+
+On this synthetic model, encrypted selective execution costs about 19x to 23x
+the resident dense path. That is the cost of authenticating and decrypting
+tiles and running the kernel from internal buffers instead of resident PSRAM
+weights. It is a same-run ratio, not a claim about the trained checkpoint.
+
+#### Expert selection and distinct bytes
+
+`expert_distinct_bytes` is the sum of unique expert plaintext bytes ever
+exposed across the run, deduplicated per entry tile. It is cumulative, not
+simultaneous residency. It is not a per-expert footprint.
+
+| Case | Expert 0 calls | Expert 1 calls | Distinct selected | Expert 0 plaintext | Expert 1 plaintext | Selected full | Distinct |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| top-1, 8 KiB | 75 | 57 | 2 | 78,592 B | 78,592 B | 157,184 B | 157,184 B |
+| top-1, 4 KiB | 75 | 57 | 2 | 78,592 B | 78,592 B | 157,184 B | 157,184 B |
+| top-2, 8 KiB | 132 | 132 | 2 | 78,592 B | 78,592 B | 157,184 B | 157,184 B |
+| top-2, 4 KiB | 132 | 132 | 2 | 78,592 B | 78,592 B | 157,184 B | 157,184 B |
+
+Top-1 selects one expert per layer per forward. Over 132 route calls it picked
+expert 0 75 times and expert 1 57 times, so both experts were selected at
+different layers and tokens and both full plaintexts were touched. Top-2
+selects both experts on every call, so each has 132 calls. The aggregate
+unique bytes are therefore the same 157,184 B in both cases. The difference
+between top-1 and top-2 is repeat traffic and residency time, not the set of
+expert bytes ever exposed.
+
+`expert_peak_bytes` is the simultaneous figure: one q8 tile plus one scale
+tile, 10,208 B at 8 KiB and 6,128 B at 4 KiB. The gap between 157,184 B of
+cumulative distinct bytes and 10,208 B of peak is the selectivity claim.
+
+The separate forced top-1 pass pins expert 0, so expert 1 is never selected.
+The read observer sees 82 payload reads at 8 KiB and 110 at 4 KiB, with zero
+reads inside expert 1's six payload ranges.
+
+#### Expert-only and total system residency
+
+The loader has separate backbone, expert and router plaintext exposure
+counters. They share buffers, so the table reports the components and a
+conservative sum.
+
+| Component | 8 KiB | 4 KiB |
+|---|---:|---:|
+| Expert-only peak | 10,208 B | 6,128 B |
+| Backbone peak | 9,196 B | 5,116 B |
+| Router peak | 1,536 B | 1,536 B |
+| Resident header | 4,096 B | 4,096 B |
+| Resident tokenizer | 3,624 B | 3,624 B |
+| Resident norms | 1,728 B | 1,728 B |
+| Expert scratch (dim floats) | 192 B | 192 B |
+| Conservative loader plaintext bound | 30,580 B | 22,420 B |
+
+Buffer capacities:
+
+| Buffer | 8 KiB | 4 KiB | Contents |
+|---|---:|---:|---|
+| q8 tile | 8,224 B | 4,128 B | decrypted q8 tile plus tag space |
+| scale tile | 8,224 B | 4,128 B | decrypted fp32 scale tile plus tag space |
+| verify | 8,224 B | 4,128 B | ciphertext plus tag during verification; router plaintext during routing |
+| scale join | 680 B | 340 B | joined fp32 scale rows when a q8 tile crosses a scale tile |
+| expert scratch | 192 B | 192 B | one expert output, dim floats |
+
+The conservative bound is resident header, tokenizer and norms plus the
+backbone, expert and router peaks plus the expert scratch. It assumes every
+component peaks at once. The q8 and scale buffers are shared between the
+backbone and expert sources, and the router runs before the experts in the
+same layer, so the true simultaneous peak is lower. The bound is reported
+because the counters do not record a single combined high-water mark.
+
+The verify buffer holds ciphertext plus tag during open-time verification and
+router plaintext during routing. The AES and HMAC working state and the tag
+are transient stack values and are wiped. The q8 and scale buffers hold the
+decrypted tile for one kernel step. `scale_join` is accounted in the source
+exposure when it is live.
+
+These counters cover model plaintext released by the secure loader. They do
+not cover the engine's own working set: activations, KV cache and logits. That
+working set is the same as the dense path and is outside the loader's exposure
+accounting.
+
+#### Full results
+
+| Package | top-k | tok/s | ms/token | Expert ciphertext | Expert decrypted | Expert distinct | Expert peak | Expert integrated |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 KiB | 1 | 10.98 | 91.048 | 6,000,192 B | 5,957,952 B | 157,184 B | 10,208 B | 2.6198e9 B.us |
+| 4 KiB | 1 | 10.51 | 95.171 | 5,124,768 B | 5,065,632 B | 157,184 B | 6,128 B | 1.6559e9 B.us |
+| 8 KiB | 2 | 7.38 | 135.526 | 12,000,384 B | 11,915,904 B | 157,184 B | 10,208 B | 5.2060e9 B.us |
+| 4 KiB | 2 | 7.02 | 142.446 | 10,249,536 B | 10,131,264 B | 157,184 B | 6,128 B | 3.3005e9 B.us |
+
+Backbone and router exposure for the same runs:
+
+| Package | top-k | Backbone cipher | Backbone decrypted | Backbone distinct | Backbone peak | Backbone integrated | Router cipher | Router decrypted | Router distinct | Router peak | Router integrated |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 KiB | 1 | 4,621,716 B | 4,577,364 B | 43,420 B | 9,196 B | 1.9223e9 B.us | 206,976 B | 202,752 B | 1,536 B | 1,536 B | 1.7627e7 B.us |
+| 4 KiB | 1 | 3,731,772 B | 3,674,748 B | 43,420 B | 5,116 B | 1.2330e9 B.us | 206,976 B | 202,752 B | 1,536 B | 1,536 B | 1.7383e7 B.us |
+| 8 KiB | 2 | 4,621,716 B | 4,577,364 B | 43,420 B | 9,196 B | 1.9314e9 B.us | 206,976 B | 202,752 B | 1,536 B | 1,536 B | 1.7240e7 B.us |
+| 4 KiB | 2 | 3,731,772 B | 3,674,748 B | 43,420 B | 5,116 B | 1.2428e9 B.us | 206,976 B | 202,752 B | 1,536 B | 1,536 B | 1.7100e7 B.us |
+
+The backbone counters include the dense weight tiles streamed for the shared
+backbone. They exclude the header, tokenizer and norms, which are
+reconstructed once at open and are reported as resident plaintext.
+
+Total decrypted tile bytes are the sum of the expert, backbone and router
+classes. Resident plaintext is 9,448 B once at open and is not repeated per
+token.
+
+| Package | top-k | Expert decrypted | Backbone decrypted | Router decrypted | Total decrypted tiles |
+|---|---:|---:|---:|---:|---:|
+| 8 KiB | 1 | 5,957,952 B | 4,577,364 B | 202,752 B | 10,738,068 B |
+| 4 KiB | 1 | 5,065,632 B | 3,674,748 B | 202,752 B | 8,943,132 B |
+| 8 KiB | 2 | 11,915,904 B | 4,577,364 B | 202,752 B | 16,696,020 B |
+| 4 KiB | 2 | 10,131,264 B | 3,674,748 B | 202,752 B | 14,008,764 B |
 
 The five negative cases pass on the device with the real crypto backend:
 selected-expert tampering and expert-ID substitution fail tile authentication,
@@ -253,9 +363,10 @@ fails bounds parsing, and invalid routing calls are rejected.
 
 These numbers are an S3 measurement for the synthetic fixture. They do not
 establish real MoE quality, real checkpoint compatibility or production key
-provisioning, and they are not an energy measurement. The raw serial logs,
-`summary.json` and `summary.md` are in
-[`logs/m3/20261205T133314Z/`](../logs/m3/20261205T133314Z/).
+provisioning, and they are not an energy measurement. Absolute throughput
+varies between sessions; the dense/secure ratio within one capture is the
+stable comparison. The raw serial logs, `summary.json` and `summary.md` are in
+[`logs/m3/20261205T140125Z/`](../logs/m3/20261205T140125Z/).
 
 ## Negative tests
 

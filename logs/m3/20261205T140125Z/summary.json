@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "phase": "M3",
+  "captured_utc": "2026-12-05T14:01:25Z",
+  "board": {
+    "target": "esp32s3",
+    "revision": "v0.2",
+    "cpu_mhz": 240,
+    "psram_mb": 8,
+    "flash_mb": 16
+  },
+  "app": "examples/moe_stream_exec",
+  "app_version": "p4.3-runtime-baseline-m3-5-g17d",
+  "commit": "17d365a",
+  "runtime_baseline_tag": "p4.3-runtime-baseline-m3",
+  "model": {
+    "m8": "/sdcard/m3/base.m8",
+    "m8_sha256": "f0bdc963feec8947243bab2678dd201a45fe2d532f199c6291834095ed536be6",
+    "moe": "/sdcard/m3/base.moe",
+    "moe_sha256": "97ebc7f45648cc342b2ca7ed76dc5c189b480ab934d88c22405297f4d66eab01"
+  },
+  "packages": {
+    "pkg8k": {
+      "tile_bytes": 8192,
+      "payload_sha256": "840f9d0115d479b61d1bd0b99ee909d180c81b97b92b5e34216b154169899c23",
+      "manifest_sha256": "65f49c9e1d1669ff540a0617eb46642a0eb6791afac56044bd76b36462129365"
+    },
+    "pkg4k": {
+      "tile_bytes": 4096,
+      "payload_sha256": "e48470d1bc5cf14b27f7ff2bc0057a09733c0fc39848c008953ac3f64d11f78d",
+      "manifest_sha256": "a34b380251fef30f31a116255b4237b2b62d6f0f607e00f82c46f44f45f2c988"
+    }
+  },
+  "prompt": "Once upon a time",
+  "max_tokens": 16,
+  "runs_captured": 3,
+  "dense": {
+    "top1_tokens": [
+      8,
+      11,
+      13,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      11,
+      11,
+      11
+    ],
+    "top2_tokens": [
+      8,
+      8,
+      8,
+      13,
+      10,
+      10,
+      1,
+      11,
+      6,
+      11,
+      11,
+      6,
+      11,
+      11,
+      11,
+      11
+    ],
+    "top1_elapsed_us": 65159,
+    "top2_elapsed_us": 112611,
+    "top1_tokens_per_s": 245.55,
+    "top2_tokens_per_s": 142.08
+  },
+  "cases": {
+    "8k-top1": {
+      "tile_bytes": 8192,
+      "elapsed_us": 1456767,
+      "tokens_per_s": 10.98,
+      "ms_per_token": 91.048,
+      "route_calls": 132,
+      "selected_experts": 132,
+      "unselected_experts": 132,
+      "expert_selection": [
+        75,
+        57
+      ],
+      "distinct_selected": 2,
+      "expert_plaintext_per_id": [
+        78592,
+        78592
+      ],
+      "selected_full_bytes": 157184,
+      "expert_ciphertext_bytes": 6000192,
+      "expert_decrypted_bytes": 5957952,
+      "expert_distinct_bytes": 157184,
+      "expert_peak_bytes": 10208,
+      "expert_integrated_byte_us": 2619766240,
+      "backbone_ciphertext_bytes": 4621716,
+      "backbone_decrypted_bytes": 4577364,
+      "backbone_distinct_bytes": 43420,
+      "backbone_peak_bytes": 9196,
+      "backbone_integrated_byte_us": 1922340732,
+      "router_ciphertext_bytes": 206976,
+      "router_decrypted_bytes": 202752,
+      "router_distinct_bytes": 1536,
+      "router_peak_bytes": 1536,
+      "router_integrated_byte_us": 17627136,
+      "buffers": {
+        "q8": 8224,
+        "scale": 8224,
+        "verify": 8224,
+        "join": 680,
+        "scratch": 192
+      },
+      "resident_plaintext": {
+        "header": 4096,
+        "tokenizer": 3624,
+        "norms": 1728
+      },
+      "loader_plaintext_peak_bound_bytes": 30580,
+      "selectivity_reads": 82,
+      "selectivity_unselected_hits": 0,
+      "total_decrypted_tile_bytes": 10738068,
+      "resident_plaintext_bytes": 9448
+    },
+    "4k-top1": {
+      "tile_bytes": 4096,
+      "elapsed_us": 1522739,
+      "tokens_per_s": 10.51,
+      "ms_per_token": 95.171,
+      "route_calls": 132,
+      "selected_experts": 132,
+      "unselected_experts": 132,
+      "expert_selection": [
+        75,
+        57
+      ],
+      "distinct_selected": 2,
+      "expert_plaintext_per_id": [
+        78592,
+        78592
+      ],
+      "selected_full_bytes": 157184,
+      "expert_ciphertext_bytes": 5124768,
+      "expert_decrypted_bytes": 5065632,
+      "expert_distinct_bytes": 157184,
+      "expert_peak_bytes": 6128,
+      "expert_integrated_byte_us": 1655904080,
+      "backbone_ciphertext_bytes": 3731772,
+      "backbone_decrypted_bytes": 3674748,
+      "backbone_distinct_bytes": 43420,
+      "backbone_peak_bytes": 5116,
+      "backbone_integrated_byte_us": 1233048376,
+      "router_ciphertext_bytes": 206976,
+      "router_decrypted_bytes": 202752,
+      "router_distinct_bytes": 1536,
+      "router_peak_bytes": 1536,
+      "router_integrated_byte_us": 17382912,
+      "buffers": {
+        "q8": 4128,
+        "scale": 4128,
+        "verify": 4128,
+        "join": 340,
+        "scratch": 192
+      },
+      "resident_plaintext": {
+        "header": 4096,
+        "tokenizer": 3624,
+        "norms": 1728
+      },
+      "loader_plaintext_peak_bound_bytes": 22420,
+      "selectivity_reads": 110,
+      "selectivity_unselected_hits": 0,
+      "total_decrypted_tile_bytes": 8943132,
+      "resident_plaintext_bytes": 9448
+    },
+    "8k-top2": {
+      "tile_bytes": 8192,
+      "elapsed_us": 2168414,
+      "tokens_per_s": 7.38,
+      "ms_per_token": 135.526,
+      "route_calls": 132,
+      "selected_experts": 264,
+      "unselected_experts": 0,
+      "expert_selection": [
+        132,
+        132
+      ],
+      "distinct_selected": 2,
+      "expert_plaintext_per_id": [
+        78592,
+        78592
+      ],
+      "selected_full_bytes": 157184,
+      "expert_ciphertext_bytes": 12000384,
+      "expert_decrypted_bytes": 11915904,
+      "expert_distinct_bytes": 157184,
+      "expert_peak_bytes": 10208,
+      "expert_integrated_byte_us": 5205957664,
+      "backbone_ciphertext_bytes": 4621716,
+      "backbone_decrypted_bytes": 4577364,
+      "backbone_distinct_bytes": 43420,
+      "backbone_peak_bytes": 9196,
+      "backbone_integrated_byte_us": 1931388792,
+      "router_ciphertext_bytes": 206976,
+      "router_decrypted_bytes": 202752,
+      "router_distinct_bytes": 1536,
+      "router_peak_bytes": 1536,
+      "router_integrated_byte_us": 17240064,
+      "buffers": {
+        "q8": 8224,
+        "scale": 8224,
+        "verify": 8224,
+        "join": 680,
+        "scratch": 192
+      },
+      "resident_plaintext": {
+        "header": 4096,
+        "tokenizer": 3624,
+        "norms": 1728
+      },
+      "loader_plaintext_peak_bound_bytes": 30580,
+      "selectivity_reads": 82,
+      "selectivity_unselected_hits": 0,
+      "total_decrypted_tile_bytes": 16696020,
+      "resident_plaintext_bytes": 9448
+    },
+    "4k-top2": {
+      "tile_bytes": 4096,
+      "elapsed_us": 2279138,
+      "tokens_per_s": 7.02,
+      "ms_per_token": 142.446,
+      "route_calls": 132,
+      "selected_experts": 264,
+      "unselected_experts": 0,
+      "expert_selection": [
+        132,
+        132
+      ],
+      "distinct_selected": 2,
+      "expert_plaintext_per_id": [
+        78592,
+        78592
+      ],
+      "selected_full_bytes": 157184,
+      "expert_ciphertext_bytes": 10249536,
+      "expert_decrypted_bytes": 10131264,
+      "expert_distinct_bytes": 157184,
+      "expert_peak_bytes": 6128,
+      "expert_integrated_byte_us": 3300453424,
+      "backbone_ciphertext_bytes": 3731772,
+      "backbone_decrypted_bytes": 3674748,
+      "backbone_distinct_bytes": 43420,
+      "backbone_peak_bytes": 5116,
+      "backbone_integrated_byte_us": 1242770532,
+      "router_ciphertext_bytes": 206976,
+      "router_decrypted_bytes": 202752,
+      "router_distinct_bytes": 1536,
+      "router_peak_bytes": 1536,
+      "router_integrated_byte_us": 17100288,
+      "buffers": {
+        "q8": 4128,
+        "scale": 4128,
+        "verify": 4128,
+        "join": 340,
+        "scratch": 192
+      },
+      "resident_plaintext": {
+        "header": 4096,
+        "tokenizer": 3624,
+        "norms": 1728
+      },
+      "loader_plaintext_peak_bound_bytes": 22420,
+      "selectivity_reads": 110,
+      "selectivity_unselected_hits": 0,
+      "total_decrypted_tile_bytes": 14008764,
+      "resident_plaintext_bytes": 9448
+    }
+  },
+  "negative_tests": {
+    "selected_expert_tamper": "PASS",
+    "expert_id_substitution": "PASS",
+    "directory_modification": "PASS",
+    "truncated_payload": "PASS",
+    "invalid_routing": "PASS"
+  },
+  "energy": {
+    "status": "BLOCKED",
+    "detail": "no current-sense instrument on the board; see docs/ENERGY.md"
+  },
+  "status": "PASS"
+}
