@@ -1,9 +1,10 @@
 # Encrypted MoE Expert Streaming (M3)
 
-Status: **PASS** for synthetic M3 validation on 2026-12-05. Real MoE support is
-**BLOCKED** until the trained 3.87M checkpoint and its `MOE1` sidecar exist and
-pass packaging, reconstruction and hardware execution. Energy per token remains
-**BLOCKED** by the missing current-sense instrument.
+Status: **PASS** for synthetic M3 validation on 2026-12-05, on the host and on
+the ESP32-S3. Real MoE support is **BLOCKED** until the trained 3.87M
+checkpoint and its `MOE1` sidecar exist and pass packaging, reconstruction and
+hardware execution. Energy per token remains **BLOCKED** by the missing
+current-sense instrument.
 
 This document records the M3 design and evidence. M3 takes the M2 authenticated
 tile executor and adds selective decryption of sparse mixture-of-experts (MoE)
@@ -217,6 +218,45 @@ and greedy tokens.
 These numbers are a host measurement. They do not validate ESP32-S3 execution,
 and they are not an energy measurement.
 
+### Synthetic hardware evidence
+
+`examples/moe_stream_exec` is the device counterpart. It uses the real
+mbedTLS backend, real RSA-3072 packages and the real ESP32-S3 engine. It is
+labelled synthetic M3 hardware validation. Three runs were captured at
+`logs/m3/20261205T133314Z/` on 2026-12-05 from commit `a1aa8c9` on top of the
+frozen runtime baseline `p4.3-runtime-baseline-m3`. The app version is
+`p4.3-runtime-baseline-m3-3-ga1a`.
+
+The fixture is the small pair: dim 48, hidden 128, 4 layers, 2 experts, 4
+layers in the layer mask. The `.m8` and `MOE1` pair is packed at 8 KiB and
+4 KiB. The secure path produced the same 16 greedy tokens as the resident
+dense MoE path in all four cases: 8 KiB and 4 KiB at top-1 and top-2.
+
+| Package | top-k | tok/s | ms/token | Expert ciphertext | Expert plaintext | Expert distinct | Expert peak | Expert integrated | Selectivity reads | Unselected hits |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 KiB | 1 | 10.28 | 97.313 | 6,000,192 B | 5,957,952 B | 157,184 B | 10,208 B | 2.8565e9 B.us | 82 | 0 |
+| 4 KiB | 1 | 9.61 | 104.074 | 5,124,768 B | 5,065,632 B | 157,184 B | 6,128 B | 1.8509e9 B.us | 110 | 0 |
+| 8 KiB | 2 | 6.93 | 144.298 | 12,000,384 B | 11,915,904 B | 157,184 B | 10,208 B | 5.6834e9 B.us | 82 | 0 |
+| 4 KiB | 2 | 6.44 | 155.311 | 10,249,536 B | 10,131,264 B | 157,184 B | 6,128 B | 3.6838e9 B.us | 110 | 0 |
+
+The peak is one q8 tile plus one scale tile, below the bound of
+`2 * tile_size + tile_size / 4`. The distinct bytes are both experts' full
+plaintext because the 16-token run routes to both experts at different layers.
+That is cumulative exposure, not simultaneous residency. The selectivity proof
+is a separate forced top-1 pass: expert 0 is pinned, expert 1 is unselected,
+and the read observer sees zero reads inside expert 1's six payload ranges.
+
+The five negative cases pass on the device with the real crypto backend:
+selected-expert tampering and expert-ID substitution fail tile authentication,
+directory modification fails the publisher signature, a truncated payload
+fails bounds parsing, and invalid routing calls are rejected.
+
+These numbers are an S3 measurement for the synthetic fixture. They do not
+establish real MoE quality, real checkpoint compatibility or production key
+provisioning, and they are not an energy measurement. The raw serial logs,
+`summary.json` and `summary.md` are in
+[`logs/m3/20261205T133314Z/`](../logs/m3/20261205T133314Z/).
+
 ## Negative tests
 
 The host gate constructs each failure without a private key and requires a
@@ -284,8 +324,9 @@ added under this freeze.
 
 The next meaningful milestone is real-artifact hardware validation. It is
 currently **BLOCKED** because the trained 3.87M MoE checkpoint and its `MOE1`
-sidecar are absent. When the artifact exists, the milestone is complete only
-when all of these hold on the reference board:
+sidecar are absent. Synthetic M3 hardware validation is done and is recorded
+below, but it does not satisfy this milestone. When the artifact exists, the
+milestone is complete only when all of these hold on the reference board:
 
 1. The `.m8` and `MOE1` pair packs under revision 2 and reconstructs byte for
    byte on the host.
