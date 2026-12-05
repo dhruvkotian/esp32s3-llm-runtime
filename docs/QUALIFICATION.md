@@ -38,6 +38,11 @@ sidecar are not available to the hardware runner, that claim is `BLOCKED` even
 when groups A to D pass. Synthetic MoE fixtures are reported under their own
 name and never stand in for the trained artifact.
 
+The next milestone after M3 is real-artifact hardware validation. The M3
+synthetic result and its frozen baseline are recorded in
+[`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md). That result does not satisfy the
+trained MoE claim, and the format remains revision 2 under the freeze.
+
 ## Artifact identity
 
 Every run record carries:

@@ -270,3 +270,38 @@ Real MoE support stays below **PASS** until all of these hold:
 5. Selectivity is measured on hardware with the real checkpoint.
 
 Until then the M3 result is labelled synthetic M3 validation.
+
+## Freeze and next milestone
+
+M3 is frozen at tag `p4.3-runtime-baseline-m3` (commit `cbc6fd8`, runtime lock
+`8dc8cec`, 55 files, version 0.6.3). The tag is the qualified M3 runtime. A
+change to a locked source is a new baseline revision, not an edit to this one.
+
+The format stays revision 2. M3 did not add a group root, a new entry kind, a
+new AAD field or per-expert envelopes. Per-expert envelopes are deferred and
+would require a later format revision. They are not part of M3 and must not be
+added under this freeze.
+
+The next meaningful milestone is real-artifact hardware validation. It is
+currently **BLOCKED** because the trained 3.87M MoE checkpoint and its `MOE1`
+sidecar are absent. When the artifact exists, the milestone is complete only
+when all of these hold on the reference board:
+
+1. The `.m8` and `MOE1` pair packs under revision 2 and reconstructs byte for
+   byte on the host.
+2. The authenticated expert directory matches the real `MOE1` schema, including
+   the real expert count, geometry and layer mask.
+3. The secure selective path runs on the S3 and produces the same tokens as
+   the dense reference for a real prompt.
+4. Selectivity is measured on hardware: selected and unselected counts,
+   encrypted bytes fetched, total and distinct decrypted bytes, peak plaintext
+   residency, integrated exposure and throughput.
+5. The five negative cases from the host gate are repeated on hardware with
+   the real package: selected-expert tampering, expert-ID substitution,
+   directory modification, truncated expert payload and invalid routing.
+6. The run record carries the artifact hashes, board identity, toolchain
+   versions and the exact commit.
+
+Synthetic M3 validation does not satisfy this milestone. Host timing is not an
+S3 measurement. Energy per token remains **BLOCKED** until a current-sense
+instrument exists.
