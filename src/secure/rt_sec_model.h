@@ -32,6 +32,7 @@ typedef struct {
     rt_sec_package_t pkg;
     rt_sec_keys_t keys;
     rt_sec_payload_t payload;
+    const rt_sec_crypto_ops_t *ops;  // borrowed backend, for later verification
     bool pkg_open;
     bool keys_open;
 
@@ -49,6 +50,11 @@ typedef struct {
     size_t q8_cap;
     uint8_t *scale_buf;
     size_t scale_cap;
+    // Shared join buffer for the q8/scale tile-boundary fix. It holds at most
+    // one q8 tile of fp32 scales and is shared by the dense and MoE sources.
+    float *scale_join;
+    uint32_t scale_join_rows;
+    size_t scale_join_bytes;
     bool dma_used;
 
     rt_sec_qmat_source_t sources[8];

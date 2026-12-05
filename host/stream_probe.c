@@ -274,21 +274,44 @@ static void test_stream_matches_dense(const char *model_path,
         }
 
         const rt_sec_exposure_t *e = rt_sec_model_exposure(&sm);
+        uint64_t straddles = 0;
+        bool must_straddle = false;
+        for (int i = 0; i < 8; i++) {
+            const rt_sec_qmat_source_t *s = &sm.sources[i];
+            straddles += s->straddles;
+            if (s->rows > s->scale_rows_per_tile &&
+                s->q8_rows_per_tile > 0 &&
+                (s->q8_rows_per_tile >= s->scale_rows_per_tile ||
+                 s->scale_rows_per_tile % s->q8_rows_per_tile != 0)) {
+                must_straddle = true;
+            }
+        }
+        printf("INFO  q8/scale straddles: %llu must=%d\n",
+               (unsigned long long)straddles, (int)must_straddle);
+        if (must_straddle) {
+            CHECK(straddles > 0, "q8/scale straddle path was not exercised");
+        }
         size_t tile = sm.pkg.tile_size + RT_SEC_TAG_BYTES;
         CHECK(e->decrypted_bytes > 0, "exposure recorded no decrypted bytes");
         CHECK(e->distinct_bytes > 0, "exposure recorded no distinct bytes");
         CHECK(e->distinct_bytes <= e->decrypted_bytes,
               "distinct bytes exceed decrypted bytes");
-        CHECK(e->peak_bytes <= 2 * tile,
-              "peak residency %llu exceeds two tile buffers (%zu)",
-              (unsigned long long)e->peak_bytes, 2 * tile);
+        // Two tiles plus at most one joined scale tile. The join holds
+        // tile_size / row_stride floats, which is at most tile_size / 4 bytes
+        // for a 16-byte minimum row stride. It is only used when a q8 tile
+        // crosses a scale-tile boundary.
+        size_t bound = 2 * tile + tile / 4;
+        CHECK(e->peak_bytes <= bound,
+              "peak residency %llu exceeds two tiles plus join (%zu)",
+              (unsigned long long)e->peak_bytes, bound);
         CHECK(e->integrated_byte_us > 0, "no integrated exposure measured");
         printf("INFO  exposure: peak=%llu B integrated=%llu B.us "
-               "decrypted=%llu B distinct=%llu B tiles=%llu\n",
+               "decrypted=%llu B distinct=%llu B ciphertext=%llu B tiles=%llu\n",
                (unsigned long long)e->peak_bytes,
                (unsigned long long)e->integrated_byte_us,
                (unsigned long long)e->decrypted_bytes,
                (unsigned long long)e->distinct_bytes,
+               (unsigned long long)e->ciphertext_bytes,
                (unsigned long long)e->tiles);
         rt_sec_model_close(&sm);
     }

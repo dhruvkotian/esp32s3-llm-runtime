@@ -18,6 +18,11 @@ typedef struct {
     int fd;              // -1 for a memory image
     const uint8_t *mem;  // borrowed, only when fd < 0
     size_t len;
+    // Optional read observer. The host gate uses it to prove that an
+    // unselected expert's payload range is never read during inference. The
+    // device leaves it NULL. It observes reads, it does not change them.
+    void (*on_read)(void *ctx, uint64_t offset, size_t bytes);
+    void *read_ctx;
 } rt_sec_payload_t;
 
 int rt_sec_payload_open_file(rt_sec_payload_t *p, const char *path,

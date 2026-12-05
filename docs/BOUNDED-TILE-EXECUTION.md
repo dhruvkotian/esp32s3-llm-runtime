@@ -145,14 +145,17 @@ bounds) rather than collapsing every streaming failure into one engine code.
   one scale tile.
 - The exposure counters describe logical plaintext residency. They do not
   model cache lines, speculative reads or physical DRAM retention.
-- The test model is small and dense. Sparse MoE expert streaming is M3.
-- The q8 and scale tiles are paired by row: a q8 tile must fall inside one
-  scale tile. That holds when a scale entry has at most `tile_size / 4` rows,
-  which covers the M2 model (vocab 512 against 1,024 rows for a 4 KiB tile).
-  A larger model whose scale entry spans several scale tiles would need
-  aligned scale tile boundaries or a second scale fetch. The loader fails
-  closed with a bounds error rather than consume a partial tile. This is an
-  M3 item.
+- The test model is small and dense. Sparse MoE expert streaming is M3; the
+  synthetic result is in [`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md). Real MoE
+  support remains **BLOCKED** until the trained checkpoint and its `MOE1`
+  sidecar exist.
+- The q8 and scale tiles are paired by row. M2 required a q8 tile to fall
+  inside one scale tile and returned a bounds error otherwise. M3 fixed this
+  in the loader without changing the wire format: when the rows cross a
+  scale-tile boundary, the source joins the needed scale rows into a shared
+  `scale_join` buffer, counts its residency and wipes it on release. The dense
+  and expert paths both use the fix. See
+  [`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md).
 - Energy per token is not measured. See the status section.
 - PEM keys on the SD card are acceptance credentials, not production
   provisioning. Production provisioning is M4.
@@ -291,9 +294,11 @@ idf.py -B /var/tmp/stream_exec_build -C examples/stream_exec \
   a different exposure profile.
 - Double buffering, DMA overlap and asynchronous AES are not implemented or
   measured. The peak is one q8 tile plus one scale tile.
-- The test model is dense and small. The MoE expert path is M3.
-- A q8 tile must fit inside one scale tile. That holds for the M2 model, whose
-  scale entries fit in a single tile. Larger models need aligned scale tile
-  boundaries or a second scale fetch; the loader fails closed until then.
+- The test model is dense and small. The MoE expert path is M3; the synthetic
+  selective result is in [`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md), and real
+  MoE support stays **BLOCKED** until the trained checkpoint exists.
+- The q8/scale boundary limitation is fixed in M3 with the shared `scale_join`
+  buffer. The wire format is unchanged. The wide dense fixture in
+  `host/check_stream.sh` exercises the join path.
 - The NVS version floor still has the snapshot-replay limitation recorded in
   the threat model. M2 does not change it.

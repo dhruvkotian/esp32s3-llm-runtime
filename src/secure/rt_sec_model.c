@@ -184,6 +184,7 @@ int rt_sec_model_open(rt_sec_model_t *m,
     }
     memset(m, 0, sizeof(*m));
     m->payload.fd = -1;
+    m->ops = ops;
     rt_sec_exposure_init(&m->exposure);
     m->ctx = ctx;
 
@@ -215,7 +216,26 @@ int rt_sec_model_open(rt_sec_model_t *m,
     m->scale_cap = m->q8_cap;
     m->q8_buf = alloc_tile(m->q8_cap, &m->dma_used);
     m->scale_buf = alloc_tile(m->scale_cap, &m->dma_used);
-    if (!m->verify_buf || !m->q8_buf || !m->scale_buf) {
+
+    // Size the shared scale-join buffer for the largest q8 tile in the
+    // package. Every int8 entry has tile_bytes == pkg->tile_size, so the row
+    // count is tile_size / row_stride and the join holds that many floats.
+    uint32_t join_rows = 1;
+    for (uint32_t i = 0; i < m->pkg.entry_count; i++) {
+        const rt_sec_entry_t *e = &m->pkg.entries[i];
+        if (e->quant != RT_SEC_QUANT_INT8 || e->row_stride == 0) {
+            continue;
+        }
+        uint32_t rows = e->tile_bytes / e->row_stride;
+        if (rows > join_rows) {
+            join_rows = rows;
+        }
+    }
+    m->scale_join_rows = join_rows;
+    m->scale_join_bytes = (size_t)join_rows * sizeof(float);
+    m->scale_join = rt_alloc_aligned(16, m->scale_join_bytes,
+                                     RT_MEM_INTERNAL | RT_MEM_32BIT);
+    if (!m->verify_buf || !m->q8_buf || !m->scale_buf || !m->scale_join) {
         rt_sec_model_close(m);
         return RT_SEC_ERR_NOMEM;
     }
@@ -278,7 +298,8 @@ int rt_sec_model_open(rt_sec_model_t *m,
         rc = rt_sec_qmat_source_open(&m->sources[slot], &m->pkg, &m->keys,
                                      ops, &m->payload, q8_entry, scale_entry,
                                      m->q8_buf, m->q8_cap, m->scale_buf,
-                                     m->scale_cap, &m->exposure);
+                                     m->scale_cap, m->scale_join,
+                                     m->scale_join_rows, &m->exposure);
         if (rc != RT_SEC_OK) {
             rt_sec_model_close(m);
             return rc;
@@ -428,6 +449,10 @@ void rt_sec_model_close(rt_sec_model_t *m)
     if (m->scale_buf) {
         wipe(m->scale_buf, m->scale_cap);
         rt_free(m->scale_buf);
+    }
+    if (m->scale_join) {
+        wipe(m->scale_join, m->scale_join_bytes);
+        rt_free(m->scale_join);
     }
     if (m->keys_open) {
         rt_sec_keys_wipe(&m->keys);

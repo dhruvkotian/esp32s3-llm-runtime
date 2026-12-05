@@ -43,7 +43,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-moe-transaction check-serving check-runtime-baseline \
         check-model-tool check-bench-reports check-compat-table \
         check-model-package check-model-artifact check-secure-loader \
-        check-stream-loader atomicity clean
+        check-stream-loader check-encrypted-moe atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -118,6 +118,15 @@ check-secure-loader:
 # tamper rejection and the exposure counters. Same test-only backend.
 check-stream-loader:
 	./check_stream.sh
+
+# M3 selective encrypted MoE. Checks the authenticated expert directory, the
+# selective top-k path against the resident dense MoE path, the proof that an
+# unselected expert is never read into plaintext, bounded expert residency, the
+# q8/scale straddle join and five fail-closed negative cases. Synthetic
+# fixtures and a test-only backend; real MoE support and hardware execution
+# remain separate.
+check-encrypted-moe:
+	./check_m3.sh
 
 # P4.1 performance pipeline. The board programs are not run here; this gate
 # covers the manifest, the capture parser, the aggregate statistics, the

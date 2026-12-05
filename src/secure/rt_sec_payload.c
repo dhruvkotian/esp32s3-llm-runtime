@@ -39,6 +39,9 @@ int rt_sec_payload_open_mem(rt_sec_payload_t *p, const uint8_t *data,
     if (!p || (!data && len)) {
         return RT_SEC_ERR_ARG;
     }
+    // Zero the whole struct so the optional read observer starts NULL even
+    // when the caller passes an uninitialised stack value.
+    memset(p, 0, sizeof(*p));
     p->fd = -1;
     p->mem = data;
     p->len = len;
@@ -53,6 +56,9 @@ int rt_sec_payload_read(const rt_sec_payload_t *p, uint64_t offset, void *dst,
     }
     if (offset > p->len || bytes > p->len - (size_t)offset) {
         return RT_SEC_ERR_BOUNDS;
+    }
+    if (p->on_read) {
+        p->on_read(p->read_ctx, offset, bytes);
     }
     if (p->fd < 0) {
         memcpy(dst, p->mem + (size_t)offset, bytes);

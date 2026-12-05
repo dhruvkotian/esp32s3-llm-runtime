@@ -119,10 +119,16 @@ The host packer keeps a persistent ledger of `(dek_sha256, package_nonce)` and
 refuses to emit a duplicate. The ledger is a safeguard against operator error,
 not a cryptographic control.
 
-M3 extension: per-expert envelopes. Each expert key is wrapped separately, so
-a device can be provisioned for a subset of experts. This enables selective
-licensing and reduces the blast radius of one leaked expert key. It does not
-remove the shared-DEK limitation for the shared backbone.
+M3 extension: selective decryption under the shared DEK. The signed
+per-expert entries and the authenticated `MOE1` header form the expert
+directory, so the device authenticates one expert without reading the others.
+Normal inference decrypts only the routed experts and never holds every
+expert in plaintext at once. This is not cryptographic isolation: all experts
+still share the package DEK, so a compromised running device can reach any
+expert the package authorises. Per-expert envelopes, which would isolate
+experts cryptographically and support per-expert licensing, were evaluated
+and deferred. The synthetic M3 evidence is in
+[`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md).
 
 ## Key hierarchy
 
@@ -212,7 +218,7 @@ The M2 implementation and the measured 4/8/16/32 KiB curve are in
 | P5 Device binding | RSA-OAEP envelope | Unwrap with the matching key only | M1c |
 | P6 Version enforcement | Signed version, HMAC-authenticated NVS floor, eFuse epoch | Downgrade rejection below the anchored epoch; the accepted rollback window is measured and documented | M4 |
 | P7 Measurement report | RSA_DS signature over measured fields | Verifier checks a fresh nonce | M4 |
-| MoE selectivity | Per-expert ranges and roots | Only routed experts decrypt | M3 |
+| MoE selectivity | Signed per-expert ranges and roots, selective decryption under the shared DEK | Only routed experts are read and decrypted; synthetic host proof | M3 |
 
 ## Out of scope
 
@@ -269,8 +275,10 @@ and, for anything that changes signed bytes, a new `format_version`.
    the self-test fast; the production packer must use RSA-3072.
 2. **M1 and M2 run with secure boot off.** This is recorded so the paper does
    not overstate the measured protection of the early milestones.
-3. **Per-expert envelopes are part of the M3 extension.** They are not in the
-   v1 manifest. M3 may revise the envelope section under a new format version.
+3. **Per-expert envelopes are deferred.** M3 uses selective decryption under
+   the shared package DEK and does not revise the manifest. A per-expert
+   envelope that isolates experts cryptographically would be a later format
+   revision, not part of M3.
 4. **Version floor: NVS record authenticated with an eFuse-derived HMAC key,
    anchored by an eFuse security epoch.** The eFuse secret is burned once at
    provisioning, never per model revision. The floor is raised in NVS and

@@ -343,7 +343,10 @@ No partial plaintext is ever returned.
 
 For a selective expert load, verify that expert's tile tags and entry root,
 then the package root from the signed header, without reading the other
-experts. That path is M3.
+experts. That path is implemented in M3 and recorded in
+[`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md). The signed per-expert entries and
+the authenticated `MOE1` header are sufficient as the expert directory, so M3
+does not revise this format.
 
 ## Versioning and rotation
 
@@ -381,7 +384,11 @@ covered by `self-test`, not by the byte vectors.
 
 ## Open items
 
-- Define the `quant` values for sub-int8 entries before M3.
-- Define per-expert envelopes and the licensing metadata before M3.
+- Define the `quant` values for sub-int8 entries. This is deferred; it is not
+  required by M3.
+- Define per-expert envelopes and the licensing metadata. M3 evaluated them
+  and did not need them: selective decryption under the shared DEK is the
+  implemented extension, and its blast-radius limitation is documented. A
+  per-expert envelope would be a later format revision.
 - Define the NVS record and eFuse-derived HMAC key schedule for the version
   floor before M4. The storage decision itself is frozen in the threat model.

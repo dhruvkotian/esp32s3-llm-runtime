@@ -38,6 +38,10 @@ typedef struct {
     uint64_t total_residency_us;
     uint64_t max_residency_us;
     uint64_t tiles;
+    // Ciphertext and tag bytes read through a tile reader. The open-time
+    // package root check uses the payload directly, so this counter isolates
+    // execution reads from the completeness check.
+    uint64_t ciphertext_bytes;
 } rt_sec_exposure_t;
 
 void rt_sec_exposure_init(rt_sec_exposure_t *e);
@@ -111,6 +115,16 @@ typedef struct {
     uint32_t stride;
     uint32_t q8_rows_per_tile;
     uint32_t scale_rows_per_tile;
+    // Shared join buffer for the q8/scale tile-boundary fix. The q8 tile holds
+    // tile_size / row_stride rows and a scale tile holds tile_size / 4 rows, so
+    // a q8 tile can cross a scale-tile boundary. `scale_join` is caller-owned
+    // and shared by every source in a model; sources are used sequentially.
+    float *scale_join;
+    uint32_t scale_join_rows;
+    uint32_t join_rows;
+    int64_t join_start_us;
+    bool join_live;
+    uint64_t straddles;   // q8 tiles that crossed a scale-tile boundary
     bool live;
     rt_tile_source_t api;
 } rt_sec_qmat_source_t;
@@ -123,6 +137,7 @@ int rt_sec_qmat_source_open(rt_sec_qmat_source_t *s,
                             uint32_t q8_entry, uint32_t scale_entry,
                             uint8_t *q8_buf, size_t q8_cap,
                             uint8_t *scale_buf, size_t scale_cap,
+                            float *scale_join, uint32_t scale_join_rows,
                             rt_sec_exposure_t *exp);
 
 void rt_sec_qmat_source_close(rt_sec_qmat_source_t *s);

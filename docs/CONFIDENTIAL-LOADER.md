@@ -263,8 +263,12 @@ The app prints only `PASS`, `FAIL` or `SKIPPED` per case and ends with
   the 4/8/16/32 KiB curve are in
   [`docs/BOUNDED-TILE-EXECUTION.md`](BOUNDED-TILE-EXECUTION.md). The M1c
   baseline tag `p4.3-runtime-baseline-m1c` is preserved.
-- The shared package DEK is wrapped per device. Per-expert envelopes and
-  selective decryption of sparse experts are M3.
+- The shared package DEK is wrapped per device. M3 adds selective decryption
+  of sparse experts under that shared DEK; unselected experts are not read
+  into plaintext during inference. The synthetic result is in
+  [`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md). Per-expert envelopes, which
+  would isolate experts cryptographically, are deferred and are not part of
+  M3.
 - Production key storage, eFuse provisioning and the eFuse-anchored freshness
   epoch are M4.
 - The host gate uses a test-only crypto backend. The device run uses real

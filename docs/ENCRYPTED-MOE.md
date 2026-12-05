@@ -1,0 +1,272 @@
+# Encrypted MoE Expert Streaming (M3)
+
+Status: **PASS** for synthetic M3 validation on 2026-12-05. Real MoE support is
+**BLOCKED** until the trained 3.87M checkpoint and its `MOE1` sidecar exist and
+pass packaging, reconstruction and hardware execution. Energy per token remains
+**BLOCKED** by the missing current-sense instrument.
+
+This document records the M3 design and evidence. M3 takes the M2 authenticated
+tile executor and adds selective decryption of sparse mixture-of-experts (MoE)
+experts. It does not change the package wire format. The M1c and M2 baselines
+and their tags are preserved.
+
+The threat model and claims are in
+[`docs/SECURITY-THREAT-MODEL.md`](SECURITY-THREAT-MODEL.md). The format is in
+[`docs/MODEL-PACKAGE-FORMAT.md`](MODEL-PACKAGE-FORMAT.md). The M2 executor is in
+[`docs/BOUNDED-TILE-EXECUTION.md`](BOUNDED-TILE-EXECUTION.md). The sidecar
+contract is in [`docs/MOE.md`](MOE.md).
+
+## Question
+
+M2 proved that a dense model can run with one authenticated weight tile in
+plaintext at a time. A sparse MoE model has more weights than a dense model of
+the same active width, but only a few experts run per token. M3 answers four
+questions:
+
+1. Can the authenticated package act as the expert directory, so the device
+   knows which experts exist, where their weights are and how they are shaped
+   without trusting an unsigned sidecar?
+2. Can inference authenticate the selected experts and decrypt only those,
+   while proving that unselected experts are never read into plaintext?
+3. Can one expert run at a time through the existing int8 kernels, with the
+   router-weighted outputs accumulated in the same arithmetic the dense MoE
+   path uses?
+4. What does selectivity cost in encrypted bytes, decrypted bytes, peak
+   plaintext residency and throughput, measured rather than estimated?
+
+## Assumption check: is the package already an expert directory?
+
+M3 starts from the M1b finding that the package already carries every `MOE1`
+region as a signed entry. The assumption was checked against
+[`docs/MODEL-ARTIFACT-INVENTORY.md`](MODEL-ARTIFACT-INVENTORY.md) and
+`tools/model_artifact.py` before any code was written.
+
+The signed manifest contains, for every expert `e` and region `t` in 1 to 6:
+
+- `kind = EXPERT`
+- `artifact_id = MOE1`
+- `expert_id = e`
+- `tensor_id = t` (1 w1q, 2 w1s, 3 w2q, 4 w2s, 5 w3q, 6 w3s)
+- `rows`, `cols`, `row_stride`, `tile_count` and `plaintext_bytes`
+- the ordered tile tags folded into an entry root
+
+The router is a separate signed entry with `kind = ROUTER`,
+`artifact_id = MOE1`, `tensor_id = 0xFFF4`, `rows = layers * experts`,
+`cols = dim` and `row_stride = dim * 4`.
+
+The `MOE1` header is a signed `RAW` entry with `artifact_id = MOE1` and
+`tensor_id = 0xFFF0`. It carries the sidecar version, the layer mask and the
+expert-block layout. The header is small (4 KiB) and is the only sidecar byte
+range M3 reconstructs outside the expert path.
+
+Conclusion: the signed manifest plus the authenticated `MOE1` header is
+sufficient as the expert directory. No package format revision is required for
+M3. The six expert entries per expert and the router entry are already the
+selective-verification unit. M3 does not add a group root, a new entry kind or a
+new AAD field. A group root remains an option if the six-root check proves
+awkward on a larger checkpoint, but it is not needed for the synthetic layout.
+
+The one field the manifest does not carry is the sidecar layer mask. M3 reads it
+from the authenticated `MOE1` header, exactly as the dense loader reads the
+`.m8` header. A tampered mask fails the header entry tag before it is used.
+
+## Authenticated expert directory
+
+`rt_sec_moe_open()` builds a directory view from the parsed package. It does not
+decrypt expert weights. For every declared expert it records:
+
+- the six entry indices, keyed by `expert_id` and `tensor_id`
+- the expected geometry for each region
+- the expert block layout offsets from the authenticated `MOE1` header
+- the router entry index and its geometry
+- the resolved layer mask
+
+The geometry rules match `tools/model_artifact.py:moe_region_geometry()`:
+
+| Region | `tensor_id` | `rows` | `cols` | `row_stride` | `quant` |
+|---|---|---|---|---|---|
+| w1q | 1 | `layers * hidden` | `dim` | `align(dim, 16)` | int8 |
+| w1s | 2 | `layers * hidden` | 1 | 4 | fp32 |
+| w2q | 3 | `layers * dim` | `hidden` | `align(hidden, 16)` | int8 |
+| w2s | 4 | `layers * dim` | 1 | 4 | fp32 |
+| w3q | 5 | `layers * hidden` | `dim` | `align(dim, 16)` | int8 |
+| w3s | 6 | `layers * hidden` | 1 | 4 | fp32 |
+
+A missing expert, a duplicate expert, a region with the wrong kind, quant or
+geometry, a router that does not match `layers * experts` by `dim`, or an
+expert count outside 1 to 8 is rejected with `RT_SEC_ERR_FORMAT` before any
+forward pass runs.
+
+The package root check at model open already authenticates every entry root and
+every tile tag without decrypting anything. M3 relies on that check for the
+directory, then relies on the per-tile tag for every expert tile it decrypts.
+The AAD binds each tile to its `artifact_id`, `expert_id`, `tensor_id` and tile
+index, so a tile cannot be moved from one expert to another and still verify.
+
+## Selective execution
+
+The M3 hook runs inside `llm_forward_int8()` through the existing
+`llm_t.moe_ffn` callback. It is installed by `rt_sec_moe_open()` and removed by
+`rt_sec_moe_close()`. The dense backbone, attention, embeddings and norms stay
+on the M2 streaming path. Only the FFN is replaced.
+
+Order for one layer:
+
+1. Compute the router logits for the layer from the authenticated router entry.
+   The dot product is the same sequential float32 sum the dense MoE path uses.
+2. Select `top_k` experts with the deterministic rule in
+   [`docs/MOE.md`](MOE.md): descending score, then ascending expert id. Gates
+   are a softmax over the selected logits only.
+3. Zero the output and, for each selected expert in selection order:
+   a. Save the backbone `w1`, `w2` and `w3` views.
+   b. Point them at that expert's authenticated q8 and scale sources.
+   c. Run the existing `llm_ffn_int8()` for the layer.
+   d. Add `gate * expert_output` to the accumulator.
+   e. Restore the backbone views.
+4. Release every tile. A tile that fails its tag sets `stream_error`, which the
+   hook turns into `moe_error`. The forward pass returns before the KV position
+   is committed and the failed expert output is not consumed.
+
+Only the selected experts are decrypted. Unselected experts are never opened
+for reading, never fetched and never decrypted during inference. The open-time
+package root check reads their ciphertext tags to prove completeness, but it
+releases no plaintext. M3 measures the difference and the host gate asserts it.
+
+One expert runs at a time. The q8 tile, the scale tile and the optional joined
+scale rows of one expert are the only expert plaintext resident at once. The
+router entry is read one layer at a time and released before the FFN starts.
+
+The secure path does not reuse the core `moe.c` staging code. It keeps the
+package entry indices and the tile sources, so there is no sidecar arena, no
+hot set and no PSRAM copy of an expert. The deterministic selection rule is
+implemented once in the secure path and compared against the core MoE path in
+the host gate.
+
+## q8/scale tile boundary fix
+
+M2 had a known limitation. A q8 entry uses `row_stride` bytes per row, so a
+tile holds `tile_size / row_stride` rows. A scale entry uses 4 bytes per row, so
+a tile holds `tile_size / 4` scale rows. The two counts need not divide. When a
+q8 tile starts near a scale-tile boundary, its scale rows can span two scale
+tiles. M2 returned `RT_SEC_ERR_BOUNDS` in that case.
+
+M3 fixes the loader, not the wire format:
+
+- Fast path: when the q8 tile's scale rows fit in the fetched scale tile, the
+  source returns a pointer into that tile, exactly as M2 did.
+- Straddle path: when the rows cross a scale-tile boundary, the source fetches
+  each overlapping scale tile, copies the needed rows into a shared
+  `scale_join` buffer, releases the scale tiles and returns the joined rows.
+  The joined rows are counted as plaintext residency and wiped on release.
+
+The shared `scale_join` holds at most one q8 tile of scales. Its size is
+`max(q8 rows per tile) * 4` bytes, computed from the package at open. The wire
+format stays revision 2. The fix is loader-side and applies to dense backbone
+matrices and expert matrices alike.
+
+## Measurements
+
+The M3 counters are measured, not modelled. They are split into backbone
+exposure (M2, unchanged) and expert exposure (M3, isolated):
+
+| Counter | Meaning |
+|---|---|
+| `route_calls` | layer calls that ran the secure MoE hook |
+| `selected_experts` | selected experts summed over layer calls |
+| `unselected_experts` | `(experts - k)` summed over layer calls |
+| `distinct_selected` | unique expert ids selected at least once |
+| `distinct_unselected` | `experts - distinct_selected` |
+| `route_count[e]` | selections per expert |
+| `expert_ciphertext_bytes` | ciphertext and tag bytes read for selected experts |
+| `expert_decrypted_bytes` | plaintext bytes produced for selected experts, repeats included |
+| `expert_distinct_bytes` | unique expert plaintext bytes ever exposed |
+| `expert_peak_bytes` | largest simultaneous expert plaintext footprint |
+| `expert_integrated_byte_us` | sum over expert tiles of bytes times residency time |
+| `router_ciphertext_bytes` | ciphertext and tag bytes read for the router |
+| `router_decrypted_bytes` | plaintext bytes produced for the router |
+| `inference_us` | wall time inside the hook |
+| `tokens` | forward passes measured by the caller |
+
+Throughput is the caller's token count divided by the caller's wall time. It is
+reported with the same caveat as M2: the host number is not an S3 number.
+
+### Synthetic host evidence
+
+`./host/check_m3.sh` runs the real secure loader and int8 engine with the
+deterministic test-only crypto backend. It is labelled synthetic M3 validation.
+Two fixtures are used: a small pair (dim 48, hidden 128, 4 layers, 2 experts)
+and a wide pair (dim 48, hidden 520, 4 layers, 2 experts) whose w1/w3 rows are
+taller than one 8 KiB scale tile, so the q8/scale join runs.
+
+Representative 8 KiB results on the host:
+
+| Fixture | Straddles | Route calls | Selected | Unselected | Distinct selected | Expert ciphertext | Expert plaintext | Expert distinct | Expert peak | Host tok/s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| small | 0 | 40 | 40 | 40 | 2 | 181,824 B | 180,544 B | 78,592 B | 10,208 B | 106.9 |
+| wide | 20 | 40 | 40 | 40 | 2 | 668,048 B | 664,848 B | 318,464 B | 16,352 B | 34.2 |
+
+The counts are for the selectivity scenario with expert 0 pinned for one
+forward. `distinct selected` is one expert's full plaintext, which shows that
+only the pinned expert was exposed. The peak is one q8 tile plus one scale
+tile, bounded by the tile size. The gate asserts that no read offset falls
+inside an unselected expert's payload range and that the wide fixture actually
+crosses a scale-tile boundary. It also compares the selective path against the
+resident dense MoE path at top-1 and top-2 and requires bit-identical logits
+and greedy tokens.
+
+These numbers are a host measurement. They do not validate ESP32-S3 execution,
+and they are not an energy measurement.
+
+## Negative tests
+
+The host gate constructs each failure without a private key and requires a
+closed failure:
+
+1. Selected-expert tampering: flip a ciphertext byte in a selected expert's
+   tile. The tile tag fails and the forward returns an error before the kernel
+   consumes the tile.
+2. Expert-ID substitution: move ciphertext from one expert to another. The AAD
+   binds `expert_id`, so the tag fails.
+3. Directory modification: change an entry field in the manifest. The publisher
+   signature fails before the DEK is unwrapped.
+4. Truncated expert payload: shorten the payload. Parsing or the first tile read
+   fails closed.
+5. Invalid routing: a `top_k` below 1 or above the expert count is rejected; a
+   router entry with the wrong geometry is rejected at open.
+
+The gate also asserts the positive selectivity property: after a forward pass,
+no read offset falls inside the payload range of an expert that was not
+selected, and `expert_decrypted_bytes` covers only selected experts.
+
+## Evidence limits
+
+These distinctions belong in the paper and in the repository documentation:
+
+- The M3 fixtures are synthetic. They establish the authenticated directory,
+  selection logic, tile execution, the straddle fix and negative-test coverage.
+  They do not establish real MoE quality or real checkpoint compatibility.
+- RSA-2048 fixtures validate development behaviour only. The production
+  publisher profile remains RSA-3072.
+- Host decryption does not validate ESP32-S3 hardware execution. The device
+  path still needs the real checkpoint and the hardware acceptance run.
+- A valid manifest signature proves publisher authorisation and package
+  integrity. It does not prove that the device executed the model correctly.
+- Selective decryption is not cryptographic isolation. All experts share the
+  package DEK under the current design. The defensible claim is narrower:
+  normal inference does not decrypt unselected experts and does not hold all
+  expert weights in plaintext at once. A compromise of the running device can
+  still reach any expert the package authorises.
+- Energy per token is **BLOCKED** until a current-sense instrument exists.
+
+## Real MoE status
+
+Real MoE support stays below **PASS** until all of these hold:
+
+1. The trained 3.87M MoE checkpoint and its `MOE1` sidecar exist.
+2. The pair packs and reconstructs byte for byte under revision 2.
+3. The authenticated directory matches the real `MOE1` schema.
+4. The secure path runs on the S3 and produces the same tokens as the dense
+   reference for a real prompt.
+5. Selectivity is measured on hardware with the real checkpoint.
+
+Until then the M3 result is labelled synthetic M3 validation.

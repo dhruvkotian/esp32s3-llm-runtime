@@ -41,3 +41,14 @@ for tile in 4096 8192 16384 32768; do
         "$BUILD/pkg_$tile" --tile-size "$tile"
     "$BUILD/stream_probe" models/synthetic48-q8.m8 "$BUILD/pkg_$tile"
 done
+
+# Wide fixture: hidden=520 makes w1/w3 taller than one 8 KiB scale tile, so a
+# q8 tile crosses a scale-tile boundary. The probe asserts the join path ran.
+python3 host/make_test_model.py "$BUILD/wide.m8" \
+    --dim 48 --hidden 520 --layers 4 --heads 4 --kv-heads 2 \
+    --seq 256 --ctx 256 --pattern 1 >/dev/null
+for tile in 4096 8192; do
+    python3 host/make_secure_fixture.py "$BUILD/wide.m8" \
+        "$BUILD/wide_pkg_$tile" --tile-size "$tile" >/dev/null
+    "$BUILD/stream_probe" "$BUILD/wide.m8" "$BUILD/wide_pkg_$tile"
+done

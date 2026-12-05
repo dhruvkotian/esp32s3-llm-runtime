@@ -162,6 +162,9 @@ int rt_sec_tile_reader_fetch(rt_sec_tile_reader_t *r, uint32_t tile_index,
         wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
         return rc;
     }
+    if (r->exp) {
+        r->exp->ciphertext_bytes += (uint64_t)plain_len + RT_SEC_TAG_BYTES;
+    }
 
     uint8_t aad[RT_SEC_AAD_BYTES];
     rc = rt_sec_tile_aad(r->pkg, entry, tile_index, aad);
@@ -249,6 +252,18 @@ void rt_sec_tile_reader_close(rt_sec_tile_reader_t *r)
 
 // ------------------------------------------------------- qmat source -------
 
+static void qmat_join_release(rt_sec_qmat_source_t *s)
+{
+    if (!s || !s->join_live) {
+        return;
+    }
+    size_t bytes = (size_t)s->join_rows * sizeof(float);
+    rt_sec_exposure_leave(s->q8.exp, bytes, rt_now_us() - s->join_start_us);
+    wipe(s->scale_join, bytes);
+    s->join_live = false;
+    s->join_rows = 0;
+}
+
 static int qmat_fetch(rt_tile_source_t *api, uint32_t tile_index,
                       rt_tile_rows_t *out)
 {
@@ -257,6 +272,7 @@ static int qmat_fetch(rt_tile_source_t *api, uint32_t tile_index,
         return RT_SEC_ERR_ARG;
     }
     memset(out, 0, sizeof(*out));
+    qmat_join_release(s);
     rt_sec_tile_reader_release(&s->q8);
     rt_sec_tile_reader_release(&s->scale);
 
@@ -274,13 +290,68 @@ static int qmat_fetch(rt_tile_source_t *api, uint32_t tile_index,
         rt_sec_tile_reader_release(&s->q8);
         return rc;
     }
-    if (!sv.plain || scale_from + qv.rows > sv.rows) {
+    if (!sv.plain) {
         rt_sec_tile_reader_release(&s->q8);
         rt_sec_tile_reader_release(&s->scale);
         return RT_SEC_ERR_BOUNDS;
     }
+    if (scale_from + qv.rows <= sv.rows) {
+        // Fast path: the q8 tile's scales live in one scale tile, as in M2.
+        out->q = (const int8_t *)qv.plain;
+        out->scale = (const float *)sv.plain + scale_from;
+        out->rows = qv.rows;
+        return 0;
+    }
+
+    // Straddle path: the q8 tile crosses a scale-tile boundary. Join the
+    // needed scale rows into the shared buffer. The wire format is unchanged.
+    if (!s->scale_join || qv.rows > s->scale_join_rows) {
+        rt_sec_tile_reader_release(&s->q8);
+        rt_sec_tile_reader_release(&s->scale);
+        return RT_SEC_ERR_BOUNDS;
+    }
+    s->straddles++;
+    // The first scale tile is already resident. Copy its tail rows before
+    // fetching the next tile, so no tile is fetched twice.
+    uint32_t filled = sv.rows - scale_from;
+    if (filled > qv.rows) {
+        filled = qv.rows;
+    }
+    memcpy(s->scale_join, (const float *)sv.plain + scale_from,
+           (size_t)filled * sizeof(float));
+    uint32_t row = row_start + filled;
+    while (filled < qv.rows) {
+        uint32_t stile = row / s->scale_rows_per_tile;
+        uint32_t sfrom = row % s->scale_rows_per_tile;
+        rc = rt_sec_tile_reader_fetch(&s->scale, stile, &sv);
+        if (rc != RT_SEC_OK) {
+            rt_sec_tile_reader_release(&s->q8);
+            return rc;
+        }
+        if (!sv.plain || sfrom >= sv.rows) {
+            rt_sec_tile_reader_release(&s->q8);
+            rt_sec_tile_reader_release(&s->scale);
+            return RT_SEC_ERR_BOUNDS;
+        }
+        uint32_t take = sv.rows - sfrom;
+        if (take > qv.rows - filled) {
+            take = qv.rows - filled;
+        }
+        memcpy(s->scale_join + filled, (const float *)sv.plain + sfrom,
+               (size_t)take * sizeof(float));
+        filled += take;
+        row += take;
+    }
+    // Account the joined rows while the last scale tile is still resident, so
+    // the peak reflects every plaintext copy that exists at the same time.
+    s->join_rows = qv.rows;
+    s->join_start_us = rt_now_us();
+    rt_sec_exposure_enter(s->q8.exp, (size_t)qv.rows * sizeof(float));
+    s->join_live = true;
+    rt_sec_tile_reader_release(&s->scale);
+
     out->q = (const int8_t *)qv.plain;
-    out->scale = (const float *)sv.plain + scale_from;
+    out->scale = s->scale_join;
     out->rows = qv.rows;
     return 0;
 }
@@ -291,6 +362,7 @@ static void qmat_release(rt_tile_source_t *api)
     if (!s) {
         return;
     }
+    qmat_join_release(s);
     rt_sec_tile_reader_release(&s->q8);
     rt_sec_tile_reader_release(&s->scale);
 }
@@ -303,6 +375,7 @@ int rt_sec_qmat_source_open(rt_sec_qmat_source_t *s,
                             uint32_t q8_entry, uint32_t scale_entry,
                             uint8_t *q8_buf, size_t q8_cap,
                             uint8_t *scale_buf, size_t scale_cap,
+                            float *scale_join, uint32_t scale_join_rows,
                             rt_sec_exposure_t *exp)
 {
     if (!s || !pkg || q8_entry >= pkg->entry_count ||
@@ -328,6 +401,8 @@ int rt_sec_qmat_source_open(rt_sec_qmat_source_t *s,
     s->stride = qe->row_stride;
     s->q8_rows_per_tile = s->q8.rows_per_tile;
     s->scale_rows_per_tile = s->scale.rows_per_tile;
+    s->scale_join = scale_join;
+    s->scale_join_rows = scale_join_rows;
     if (s->scale_rows_per_tile == 0) {
         rt_sec_qmat_source_close(s);
         return RT_SEC_ERR_FORMAT;
@@ -349,6 +424,7 @@ void rt_sec_qmat_source_close(rt_sec_qmat_source_t *s)
     if (!s) {
         return;
     }
+    qmat_join_release(s);
     rt_sec_tile_reader_close(&s->q8);
     rt_sec_tile_reader_close(&s->scale);
     memset(s, 0, sizeof(*s));
