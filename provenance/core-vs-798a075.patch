@@ -1850,7 +1850,36 @@
                       (unsigned)off, (unsigned)sz);
              free(blob);
              close(fd);
-@@ -442,25 +443,24 @@
+@@ -438,29 +439,53 @@
+     return rc;
+ }
+ 
++int model_stage_adopt(uint8_t *blob, size_t bytes, const char *identity,
++                      model_stage_t *st)
++{
++    if (!st) {
++        free(blob);
++        return MODEL_ERR_IO;
++    }
++    memset(st, 0, sizeof(*st));
++    if (!blob || bytes < M8_HEADER_BYTES || bytes > M8_MAX_BYTES) {
++        free(blob);
++        return MODEL_ERR_SIZE;
++    }
++    snprintf(st->path, sizeof(st->path), "%s",
++             identity ? identity : "secure:model");
++    st->blob = blob;
++    st->file_bytes = bytes;
++    st->payload = blob + M8_HEADER_BYTES;
++    st->payload_bytes = bytes - M8_HEADER_BYTES;
++    int rc = parse_header_impl(st, true, true);
++    if (rc != MODEL_OK) {
++        model_stage_free(st);
++    }
++    return rc;
++}
++
+ int model_stage_partition(const char *label, model_stage_t *st)
  {
      memset(st, 0, sizeof(*st));
      snprintf(st->path, sizeof(st->path), "partition:%s", label);
@@ -1884,7 +1913,7 @@
          free(blob);
          return MODEL_ERR_IO;
      }
-@@ -479,7 +479,7 @@
+@@ -479,7 +504,7 @@
  {
      int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
      if (fd < 0) {
@@ -1893,7 +1922,7 @@
          return MODEL_ERR_IO;
      }
      size_t off = 0;
-@@ -490,7 +490,7 @@
+@@ -490,7 +515,7 @@
          }
          ssize_t n = write(fd, st->blob + off, want);
          if (n <= 0) {
@@ -1902,7 +1931,7 @@
                       (unsigned)st->file_bytes);
              close(fd);
              return MODEL_ERR_IO;
-@@ -521,12 +521,21 @@
+@@ -521,12 +546,21 @@
          return MODEL_ERR_SIZE;
      }
  
@@ -1927,7 +1956,7 @@
              return MODEL_ERR_IO;
          }
          got += (size_t)n;
-@@ -540,6 +549,7 @@
+@@ -540,6 +574,7 @@
      int rc = parse_header_impl(&st, false, false);
      if (rc != MODEL_OK) {
          close(fd);
@@ -1935,7 +1964,7 @@
          return rc;
      }
  
-@@ -548,28 +558,45 @@
+@@ -548,28 +583,45 @@
      // reading the payload.
      if (lseek(fd, (off_t)M8_HEADER_BYTES + (off_t)st.tok_off, SEEK_SET) < 0) {
          close(fd);
@@ -1982,7 +2011,7 @@
      info->dim = (uint16_t)st.dim;
      info->hidden = (uint16_t)st.hidden;
      info->layers = (uint16_t)st.layers;
-@@ -596,7 +623,7 @@
+@@ -596,7 +648,7 @@
      *count = 0;
      DIR *d = opendir(dir);
      if (!d) {
@@ -1991,7 +2020,7 @@
          return MODEL_ERR_IO;
      }
      size_t n = 0;
-@@ -612,7 +639,7 @@
+@@ -612,7 +664,7 @@
          model_info_t info;
          int rc = model_probe_file(path, &info);
          if (rc != MODEL_OK) {
@@ -2000,7 +2029,7 @@
              continue;
          }
          if (out && n < cap) {
-@@ -687,27 +714,27 @@
+@@ -687,27 +739,27 @@
          buf[4 * i + 2] = (uint8_t)(bits >> 16);
          buf[4 * i + 3] = (uint8_t)(bits >> 24);
      }
@@ -2032,7 +2061,7 @@
                   (unsigned)crc, (unsigned)st->sanity_crc, ids[0]);
          return MODEL_ERR_SANITY;
      }
-@@ -721,7 +748,7 @@
+@@ -721,7 +773,7 @@
              }
          }
          if (best != (int)st->sanity_ids[i]) {
@@ -2041,7 +2070,7 @@
                       i, best, (int)st->sanity_ids[i]);
              return MODEL_ERR_SANITY;
          }
-@@ -730,7 +757,7 @@
+@@ -730,7 +782,7 @@
              return MODEL_ERR_SANITY;
          }
      }
@@ -2050,7 +2079,7 @@
               st->sanity_topk, (unsigned)crc,
               st->sanity_ids[0], st->sanity_ids[1], st->sanity_ids[2]);
      return MODEL_OK;
-@@ -747,7 +774,7 @@
+@@ -747,7 +799,7 @@
              qmat_t *q = qmat_for(m, t->id);
              if (!q || q->rows != (int)t->rows || q->cols != (int)t->cols ||
                  q->stride != (int)t->stride) {
@@ -2059,7 +2088,7 @@
                  return MODEL_ERR_SHAPE;
              }
              memcpy(q->q, st->payload + t->data_offset, t->data_bytes);
-@@ -771,22 +798,39 @@
+@@ -771,22 +823,39 @@
  
  int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk)
  {
@@ -2105,7 +2134,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -795,7 +839,7 @@
+@@ -795,7 +864,7 @@
      m->f_rms_final = m->rms_store + (size_t)2 * st->layers * st->dim;
  
      if (llm_int8_alloc(m, true) != 0) {
@@ -2114,7 +2143,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -808,20 +852,26 @@
+@@ -808,20 +877,26 @@
      llm_int8_report(m);
  
      if (tok_parse(tk, st->payload + st->tok_off, st->tok_bytes, st->vocab) != 0) {
@@ -2143,7 +2172,7 @@
      return MODEL_OK;
  }
  
-@@ -940,7 +990,7 @@
+@@ -940,7 +1015,7 @@
              return MODEL_ERR_NOMEM;
          }
          if (ctx->cache[i].blob) {
@@ -2152,7 +2181,7 @@
                       (unsigned)ctx->cache[i].file_bytes);
              model_stage_free(&ctx->cache[i]);
          }
-@@ -950,7 +1000,7 @@
+@@ -950,7 +1025,7 @@
      ctx->cache[i] = *st;
      memset(st, 0, sizeof(*st));
      ctx->cache_tick[i] = ++ctx->tick;
@@ -2161,7 +2190,7 @@
               (unsigned)ctx->cache[i].file_bytes, model_cache_count(ctx),
               MODEL_CACHE_SLOTS);
      return MODEL_OK;
-@@ -1056,15 +1106,15 @@
+@@ -1056,15 +1131,15 @@
  
      int rc = model_compat(ctx, st);
      if (rc != MODEL_OK) {
@@ -2180,7 +2209,7 @@
      if (rc != MODEL_OK) {
          // Unreachable after model_compat, but never leave a half-copied arena.
          copy_stage_into_llm(&ctx->active, ctx->m);
-@@ -1072,21 +1122,21 @@
+@@ -1072,21 +1147,21 @@
          return rc;
      }
  
@@ -2208,7 +2237,7 @@
                       model_strerror(rr));
              return MODEL_ERR_ROLLBACK;
          }
-@@ -1105,7 +1155,7 @@
+@@ -1105,7 +1180,7 @@
              model_stage_free(&old);
          }
      }
@@ -2224,7 +2253,21 @@
  #pragma once
  
  #include <stdbool.h>
-@@ -108,6 +109,14 @@
+@@ -83,6 +84,13 @@
+ // chunks, so it gets the measured 4.36 MB/s instead of fread()'s 1.34 MB/s.
+ int model_stage_file(const char *path, model_stage_t *st);
+ 
++// Validate and adopt an already-owned in-memory blob (for example a model
++// reconstructed from an encrypted package). On success `st` owns `blob`; on
++// failure the blob is freed. `identity` is used as the cache key and must not
++// be NULL.
++int model_stage_adopt(uint8_t *blob, size_t bytes, const char *identity,
++                      model_stage_t *st);
++
+ // Read and validate a blob from a length-prefixed flash partition
+ // (u32 little-endian length, then the .m8 bytes). This is the fallback when
+ // the card is missing or the file is not there.
+@@ -108,6 +116,14 @@
      uint32_t file_bytes;
      uint32_t tok_crc;       // CRC-32 of the embedded tokenizer
      uint32_t sanity_crc;
@@ -2239,7 +2282,7 @@
      uint16_t dim, hidden, layers, heads, kv_heads, vocab, seq, ctx;
  } model_info_t;
  
-@@ -125,6 +134,11 @@
+@@ -125,6 +141,11 @@
  // and run the sanity fingerprint. On failure *m and *tk are left empty.
  int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk);
  
