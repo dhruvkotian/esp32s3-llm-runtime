@@ -35,11 +35,12 @@
  // Minimal llama2.c (legacy v0) inference for the ESP32-S3.
  //
  // Two paths run from the same model buffer:
-@@ -10,30 +11,40 @@
+@@ -10,30 +11,41 @@
  
  #include "llm.h"
  #include "bench_cfg.h"
 +#include "dot_s8_backend.h"
++#include "rt_tile_matmul.h"
  
  #include <math.h>
 +#include <stdlib.h>
@@ -87,7 +88,7 @@
      }
      return p;
  }
-@@ -50,8 +61,11 @@
+@@ -50,8 +62,11 @@
  #define SILU_STEP 32.0f      // 1024 entries over [-16, 16]
  #define EXP_STEP  64.0f      // 1024 entries over [-16, 0]
  
@@ -101,7 +102,7 @@
  
  static void build_luts(void)
  {
-@@ -123,9 +137,13 @@
+@@ -123,9 +138,13 @@
  // Same 16-lane MAC loop as dot_s8.S, but inlined so the compiler keeps the
  // ACCX clear outside the row loop. Calling the out-of-line kernel once per row
  // cost ~25 cycles per row, which is more than the dot itself at dim 64.
@@ -116,7 +117,7 @@
      int32_t acc;
      int32_t cnt = n >> 4;
      __asm__ volatile(
-@@ -143,6 +161,54 @@
+@@ -143,6 +162,54 @@
          :
          : "a14", "memory");
      return acc;
@@ -171,7 +172,72 @@
  }
  
  static bool take(size_t *off, size_t n, size_t size, size_t *out)
-@@ -312,13 +378,29 @@
+@@ -275,6 +342,17 @@
+ // Matmul against an already-quantized activation (m->qx, scale xs).
+ static void mm_q_pre(llm_t *m, float *out, const qmat_t *W, int row0, int nrows, float xs)
+ {
++    if (W->source) {
++        int rc = rt_tile_matmul(m->qx, W->stride, W->source,
++                                (uint32_t)row0, (uint32_t)nrows, xs, out);
++        if (rc != 0) {
++            m->stream_error = rc;
++            for (int r = 0; r < nrows; r++) {
++                out[r] = 0.0f;
++            }
++        }
++        return;
++    }
+     const int8_t *w = W->q + (size_t)row0 * W->stride;
+     const float *sc = W->scale + row0;
+     if (W->stride == 64) {
+@@ -289,6 +367,46 @@
+     }
+ }
+ 
++// Dequantize one embedding row straight from the authenticated tile into `x`.
++// The tile is released before returning, so the raw int8 row never outlives
++// the tile buffer. The dense path reads the resident row directly.
++static int qmat_embed_row(const qmat_t *W, uint32_t row, float *x, int dim)
++{
++    if (!W->source) {
++        if (!W->q || !W->scale || row >= (uint32_t)W->rows) {
++            return -1;
++        }
++        const int8_t *r = W->q + (size_t)row * W->stride;
++        float s = W->scale[row];
++        for (int i = 0; i < dim; i++) {
++            x[i] = (float)r[i] * s;
++        }
++        return 0;
++    }
++    uint32_t per = W->source->rows_per_tile;
++    if (per == 0 || row >= W->source->rows) {
++        return -1;
++    }
++    uint32_t tile = row / per;
++    rt_tile_rows_t rows = {0};
++    int rc = W->source->fetch((rt_tile_source_t *)W->source, tile, &rows);
++    if (rc != 0) {
++        return rc;
++    }
++    uint32_t from = row - tile * per;
++    if (!rows.q || !rows.scale || from >= rows.rows) {
++        W->source->release((rt_tile_source_t *)W->source);
++        return -1;
++    }
++    const int8_t *r = rows.q + (size_t)from * W->stride;
++    float s = rows.scale[from];
++    for (int i = 0; i < dim; i++) {
++        x[i] = (float)r[i] * s;
++    }
++    W->source->release((rt_tile_source_t *)W->source);
++    return 0;
++}
++
+ // Exported form of the generic row loop above. The expert-access benchmark
+ // calls this directly so modes A/B/C differ only in where the weight bytes
+ // come from, never in the arithmetic.
+@@ -312,13 +430,29 @@
  {
      static bool luts_ready;
      if (!luts_ready) {
@@ -203,7 +269,7 @@
  // Allocate the per-token scratch, the K/V caches and the rotary table. Split
  // out of llm_parse so the .m8 loader can reuse it: the loader knows the
  // dimensions from the blob header and does not have a legacy fp32 buffer.
-@@ -333,122 +415,52 @@
+@@ -333,122 +467,52 @@
      m->qbuf = al(dim * sizeof(float), true, false);
      m->hb = al(hid * sizeof(float), true, false);
      m->hb2 = al(hid * sizeof(float), true, false);
@@ -348,7 +414,7 @@
      }
  #endif
  #if DMA_PREFETCH
-@@ -476,53 +488,94 @@
+@@ -476,53 +540,94 @@
      free(m->qbuf);
      free(m->hb);
      free(m->hb2);
@@ -472,7 +538,7 @@
          return -2;
      }
      m->dim = dim;
-@@ -590,7 +643,7 @@
+@@ -590,7 +695,7 @@
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (!take(&off, (size_t)m->seq_len * m->head_size / 2, size, &o)) return -3;
      if (off != size) {
@@ -481,7 +547,7 @@
      }
      return 0;
  }
-@@ -654,6 +707,7 @@
+@@ -654,6 +759,7 @@
  
  int llm_int8_alloc(llm_t *m, bool prefer_internal)
  {
@@ -489,7 +555,7 @@
      qspec_t specs[8];
      build_qspecs(m, specs);
  
-@@ -670,7 +724,7 @@
+@@ -670,7 +776,7 @@
      }
  
      uint8_t *slab = prefer_internal ? al(total, true, true) : NULL;
@@ -498,7 +564,7 @@
          free(slab);
          slab = NULL;
      }
-@@ -680,10 +734,10 @@
+@@ -680,10 +786,10 @@
          // heap spans several regions). Allocate biggest-first so the small
          // matrices can use the smaller regions instead of one 55 KB matrix
          // being pushed into PSRAM.
@@ -511,7 +577,7 @@
      }
      m->int8_slab = slab;
  
-@@ -717,7 +771,7 @@
+@@ -717,7 +823,7 @@
                               // the worker alive; otherwise the whole 260,608 B
                               // fits internal and the worker cannot start.
                               prefer_internal && i != 0)) {
@@ -520,7 +586,7 @@
              return -1;
          }
      }
-@@ -729,7 +783,7 @@
+@@ -729,7 +835,7 @@
          } else if (!specs[i].q->scale) {
              specs[i].q->scale = al(n, prefer_internal, false);
              if (!specs[i].q->scale) {
@@ -529,11 +595,14 @@
                  return -1;
              }
          }
-@@ -744,13 +798,13 @@
+@@ -744,13 +850,16 @@
                              &m->wo, &m->w1, &m->w2, &m->w3 };
      for (int i = 0; i < 8; i++) {
          size_t n = (size_t)all[i]->rows * all[i]->stride;
 -        if (esp_ptr_internal(all[i]->q)) {
++        if (!all[i]->q) {
++            continue;
++        }
 +        if (rt_ptr_internal(all[i]->q)) {
              in_sram += n;
          } else {
@@ -545,7 +614,7 @@
               (unsigned)in_sram, (unsigned)in_psram, m->int8_slab ? "yes" : "no");
  }
  
-@@ -760,7 +814,7 @@
+@@ -760,7 +869,7 @@
      build_qspecs(m, specs);
      for (int i = 0; i < 8; i++) {
          if (!specs[i].q->q || !specs[i].q->scale) {
@@ -554,7 +623,7 @@
              return -1;
          }
          qmat_fill(specs[i].q, specs[i].src);
-@@ -794,12 +848,12 @@
+@@ -794,12 +903,12 @@
  {
      size_t w = llm_int8_bytes(m);
      size_t kv = 2 * (size_t)m->n_layers * m->ctx * m->kv_dim * sizeof(float);
@@ -569,7 +638,7 @@
               (unsigned)kv8, (unsigned)kvs, (unsigned)(kv8 + kvs));
  #endif
  }
-@@ -831,9 +885,10 @@
+@@ -831,9 +940,10 @@
  // a 16-byte vector that lines up with its KV head inside the 32-byte K record.
  // The other half stays zero, so one 16-lane VMULAS yields that head's score.
  static void quant_query(const float *q, int8_t *qpad, float *scale,
@@ -582,7 +651,7 @@
      for (int h = 0; h < n_heads; h++) {
          const float *src = q + h * hs;
          float mx = 0.0f;
-@@ -847,7 +902,12 @@
+@@ -847,7 +957,12 @@
          scale[h] = s;
          float inv = 1.0f / s;
          int g = h / kv_mul;
@@ -596,7 +665,7 @@
          for (int i = 0; i < hs; i++) {
              int v = round_to_int(src[i] * inv);
              if (v > 127) v = 127;
-@@ -885,7 +945,7 @@
+@@ -885,7 +1000,7 @@
      async_memcpy_config_t cfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
      cfg.backlog = 4;
      if (esp_async_memcpy_install(&cfg, (async_memcpy_handle_t *)&m->dma) != ESP_OK) {
@@ -605,7 +674,7 @@
          m->dma = NULL;
          return -1;
      }
-@@ -909,7 +969,7 @@
+@@ -909,7 +1024,7 @@
  
      if (use_dma) {
          *done[0] = 0;
@@ -614,7 +683,7 @@
              (((size_t)(l * m->n_kv_heads + g) * nt + ti0) * hs) * V_TILE;
          if (esp_async_memcpy((async_memcpy_handle_t)m->dma, buf[0], (void *)src,
                               tile_bytes, v_dma_cb, (void *)done[0]) != ESP_OK) {
-@@ -922,7 +982,7 @@
+@@ -922,7 +1037,7 @@
          int nxt = cur ^ 1;
          if (use_dma && ti + 1 <= ti1) {
              *done[nxt] = 0;
@@ -623,7 +692,7 @@
                  (((size_t)(l * m->n_kv_heads + g) * nt + (ti + 1)) * hs) * V_TILE;
              esp_async_memcpy((async_memcpy_handle_t)m->dma, buf[nxt], (void *)s2,
                               tile_bytes, v_dma_cb, (void *)done[nxt]);
-@@ -943,7 +1003,7 @@
+@@ -943,7 +1058,7 @@
          for (int i = 0; i < hs; i++) {
              const int8_t *src = use_dma
                  ? buf[cur] + (size_t)i * V_TILE + boff
@@ -632,7 +701,7 @@
                    (((size_t)(l * m->n_kv_heads + g) * nt + ti) * hs + i) * V_TILE + boff;
              int32_t acc = llm_dot_s8(a8 + aoff, src, len);
              xbh[i] += (float)acc * sa;
-@@ -958,56 +1018,102 @@
+@@ -958,56 +1073,102 @@
  // halves without touching each other's memory. The K/V cache is read-only here.
  static void attn_heads(llm_t *m, int l, int pos, bool q8,
                         int h0, int h1, float *att, int8_t *a8,
@@ -762,7 +831,7 @@
              }
          } else
  #endif
-@@ -1020,28 +1126,28 @@
+@@ -1020,28 +1181,28 @@
          }
          ACYC(0);
  #if KV_INT8
@@ -796,7 +865,7 @@
          // Hot window first, fp32.
          for (int t = 0; t < tsplit; t++) {
              float a = att[t];
-@@ -1052,7 +1158,7 @@
+@@ -1052,7 +1213,7 @@
          }
          ACYC(1);
  #if KV_INT8
@@ -805,7 +874,7 @@
              // Fold the V scale into the softmax weight, quantise the weights
              // per head, then accumulate each output element with one SIMD dot
              // over positions. The V rows are contiguous in t because the
-@@ -1074,7 +1180,7 @@
+@@ -1074,7 +1235,7 @@
              v_accum_tiled(m, l, g, tsplit, pos, a8, sa, xbh);
  #else
              for (int i = 0; i < hs; i++) {
@@ -814,7 +883,7 @@
                      (((size_t)(l * m->n_kv_heads + g) * hs + i) * m->ctx);
                  int32_t acc = llm_dot_s8(a8, row + tsplit, n);
                  xbh[i] += (float)acc * sa;
-@@ -1098,74 +1204,309 @@
+@@ -1098,89 +1259,332 @@
  }
  
  #if DUAL_CORE
@@ -884,11 +953,9 @@
 +    // FreeRTOS task entry point is not allowed, so park here in the meantime.
 +    for (;;) {
 +        rt_task_wait_ms(UINT32_MAX);
-     }
- }
- 
--// Start the worker and pin the calling task to core 0 so the two halves truly
--// run in parallel. Called once from llm_forward_int8 on the first int8 token.
++    }
++}
++
 +// Cancel and join the worker, then clear the handle. Callers must not have a
 +// forward pass in flight. The worker checks the quit flag between heads, so
 +// the acknowledgement normally lands after at most one head. rt_task_stop()
@@ -899,7 +966,7 @@
 +{
 +    if (m->dc_stuck) {
 +        return -1;
-+    }
+     }
 +    if (!m->dc_ready || !m->attn_task) {
 +        m->attn_task = NULL;
 +        m->dc_ready = false;
@@ -946,8 +1013,10 @@
 +    DC_SET(DC_IDLE);
 +    DC_QUIT_CLEAR();
 +    return 0;
-+}
-+
+ }
+ 
+-// Start the worker and pin the calling task to core 0 so the two halves truly
+-// run in parallel. Called once from llm_forward_int8 on the first int8 token.
 +#ifdef RT_TEST_ATTN
 +// Host-only: retire the split so a probe can capture the single-core result.
 +// The normal path has no reason to turn the split off, so this is not part of
@@ -1149,10 +1218,27 @@
 +    // A previous pass may have reported a failed expert fetch. Each pass starts
 +    // with a clean error; the hook sets it again if the source fails.
 +    m->moe_error = 0;
++    m->stream_error = 0;
  
      if (q8) {
-         const int8_t *row = m->tok_emb.q + (size_t)token * m->tok_emb.stride;
-@@ -1178,9 +1519,9 @@
+-        const int8_t *row = m->tok_emb.q + (size_t)token * m->tok_emb.stride;
+-        float s = m->tok_emb.scale[token];
+-        for (int i = 0; i < dim; i++) {
+-            m->x[i] = (float)row[i] * s;
++        if (m->tok_emb.source) {
++            if (qmat_embed_row(&m->tok_emb, (uint32_t)token, m->x, dim) != 0) {
++                m->stream_error = -1;
++                return -4;
++            }
++        } else {
++            const int8_t *row = m->tok_emb.q + (size_t)token * m->tok_emb.stride;
++            float s = m->tok_emb.scale[token];
++            for (int i = 0; i < dim; i++) {
++                m->x[i] = (float)row[i] * s;
++            }
+         }
+     } else {
+         memcpy(m->x, m->f_tok_emb + (size_t)token * dim, (size_t)dim * sizeof(float));
      }
  
      // Section timing: only accumulated on the int8 path.
@@ -1164,7 +1250,7 @@
                    m->prof[idx] += (uint64_t)(now_ - pt); pt = now_; } \
      } while (0)
  
-@@ -1191,16 +1532,16 @@
+@@ -1191,16 +1595,16 @@
          float *k;
          float *v;
  #if KV_INT8
@@ -1188,7 +1274,7 @@
  #endif
  
          if (q8) {
-@@ -1219,10 +1560,10 @@
+@@ -1219,10 +1623,10 @@
  
          for (int i = 0; i < dim; i += 2) {
              float fcr, fci;
@@ -1203,7 +1289,7 @@
              } else {
                  int head_dim = i % hs;
                  float freq = 1.0f / powf(10000.0f, (float)head_dim / (float)hs);
-@@ -1241,13 +1582,13 @@
+@@ -1241,13 +1645,13 @@
          }
          // Mirror the recent positions into internal SRAM. Written once per
          // position and never modified, so this is just a 32-byte copy per head.
@@ -1221,7 +1307,7 @@
                  for (int i = 0; i < hs; i++) {
                      kd[i] = ks[i];
                      vd[i] = vs[i];
-@@ -1255,15 +1596,15 @@
+@@ -1255,15 +1659,15 @@
              }
          }
  #if KV_INT8
@@ -1241,7 +1327,7 @@
              for (int g = 0; g < m->n_kv_heads; g++) {
                  quant_head(k + g * hs, kq + g * hs, ksc + (size_t)g * m->ctx, hs);
                  // V is stored transposed, [layer][kv_head][dim][pos], so the
-@@ -1273,11 +1614,11 @@
+@@ -1273,11 +1677,11 @@
                  quant_head(v + g * hs, vtmp8, vsc + (size_t)g * m->ctx, hs);
                  for (int i = 0; i < hs; i++) {
  #if DMA_PREFETCH
@@ -1255,7 +1341,7 @@
  #endif
                  }
              }
-@@ -1286,29 +1627,30 @@
+@@ -1286,29 +1690,30 @@
          PROF(1);
  
  #if KV_INT8
@@ -1300,7 +1386,7 @@
  #endif
          PROF(2);
  
-@@ -1323,12 +1665,23 @@
+@@ -1323,12 +1728,23 @@
          PROF(3);
  
          rmsnorm(m->xb, m->x, m->f_rms_ffn + (size_t)l * dim, dim, q8);
@@ -1326,7 +1412,7 @@
              } else {
                  llm_ffn_int8(m, l, m->xb, m->xb2);
              }
-@@ -1344,7 +1697,7 @@
+@@ -1344,7 +1760,7 @@
              PROF(5);
              mm_f(m->xb2, m->hb, m->f_w2 + (size_t)l * hid * dim, dim, hid);
          }
@@ -1335,7 +1421,7 @@
          for (int i = 0; i < dim; i++) {
              m->x[i] += m->xb2[i];
          }
-@@ -1353,9 +1706,9 @@
+@@ -1353,9 +1769,9 @@
              // The residual add used to sit inside that window, so charge it
              // here to keep prof[6]'s published "w2 + residual" meaning. Then
              // reset the section timer so PROF(7) is only norm + logits.
@@ -1348,20 +1434,23 @@
                  m->moe_ffn_done(m, l);
              }
          } else {
-@@ -1371,6 +1724,12 @@
+@@ -1371,6 +1787,15 @@
      }
      PROF(7);
  #undef PROF
 +    // The position is fully written: every layer's K/V, the hot mirror and the
 +    // int8 copies. Publish it only now, so a failed pass cannot leave a
 +    // half-written position visible as valid.
++    if (m->stream_error != 0) {
++        return -4;
++    }
 +    if (kv_cache_commit(&m->kv, pos) != 0) {
 +        return -3;
 +    }
      return 0;
  }
  
-@@ -1386,16 +1745,7 @@
+@@ -1386,16 +1811,7 @@
  
  void llm_drop_fp32_cache(llm_t *m)
  {
@@ -1382,7 +1471,7 @@
  }
 --- a/src/core/llm.h
 +++ b/src/core/llm.h
-@@ -1,9 +1,12 @@
+@@ -1,9 +1,13 @@
 +// SPDX-License-Identifier: GPL-3.0-only
  #pragma once
  
@@ -1391,11 +1480,22 @@
  #include <stdint.h>
  
 +#include "kv_cache.h"
++#include "rt_tile_source.h"
 +
  // Per-row int8 quantized matrix. Rows are padded to a 16-byte stride so the
  // 128-bit loads in dot_s8.S are always aligned.
  typedef struct {
-@@ -40,50 +43,39 @@
+@@ -12,6 +16,9 @@
+     int rows;
+     int cols;
+     int stride;
++    // When non-NULL, q/scale are not resident: rows come from this source one
++    // authenticated tile at a time. The dense path leaves this NULL.
++    const rt_tile_source_t *source;
+ } qmat_t;
+ 
+ typedef struct llm_t {
+@@ -40,50 +47,39 @@
  
      // run state
      int ctx;
@@ -1462,7 +1562,7 @@
  
      // Optional MoE FFN callback. Called after the FFN RMSNorm, in place of the
      // dense int8 FFN. It must compute the MoE contribution into `out` (dim
-@@ -96,6 +88,20 @@
+@@ -96,6 +92,24 @@
      // Instrumentation only; it never changes the weights or the arithmetic.
      void (*moe_ffn_done)(struct llm_t *m, int layer);
      void *moe;
@@ -1470,6 +1570,10 @@
 +    // short streamed read or a per-expert CRC mismatch. forward_impl() stops
 +    // before the kernels see a partial block and returns an error.
 +    int moe_error;
++    // Nonzero when a streaming weight source failed authentication or could
++    // not supply a tile. The kernel never consumes the failed tile; the pass
++    // returns an error before the position is committed.
++    int stream_error;
 +    // Bit l set = layer l runs the MoE hook. Zero when no sidecar is bound.
 +    // moe_bind() sets the bits the sidecar declares and moe_set_layer_enabled()
 +    // changes one bit, so a model can mix dense and MoE layers. Layers with
@@ -1483,7 +1587,7 @@
  
      // Per-section timing, accumulated over int8 forward passes only.
      uint64_t prof[8];
-@@ -105,9 +111,64 @@
+@@ -105,9 +119,64 @@
      uint64_t aprof2[4];
  } llm_t;
  
@@ -1850,10 +1954,24 @@
                       (unsigned)off, (unsigned)sz);
              free(blob);
              close(fd);
-@@ -438,29 +439,53 @@
+@@ -438,29 +439,67 @@
      return rc;
  }
  
++int model_stage_header(const uint8_t *hdr, size_t hdr_bytes, model_stage_t *st)
++{
++    if (!hdr || !st || hdr_bytes < M8_HEADER_BYTES) {
++        return MODEL_ERR_SIZE;
++    }
++    memset(st, 0, sizeof(*st));
++    st->blob = (uint8_t *)hdr;  // borrowed; the caller keeps it alive
++    st->payload = NULL;
++    st->payload_bytes = rd32(hdr + OFF_PAYLOAD_BYTES);
++    st->file_bytes = M8_HEADER_BYTES + st->payload_bytes;
++    snprintf(st->path, sizeof(st->path), "secure:header");
++    return parse_header_impl(st, false, false);
++}
++
 +int model_stage_adopt(uint8_t *blob, size_t bytes, const char *identity,
 +                      model_stage_t *st)
 +{
@@ -1913,7 +2031,7 @@
          free(blob);
          return MODEL_ERR_IO;
      }
-@@ -479,7 +504,7 @@
+@@ -479,7 +518,7 @@
  {
      int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
      if (fd < 0) {
@@ -1922,7 +2040,7 @@
          return MODEL_ERR_IO;
      }
      size_t off = 0;
-@@ -490,7 +515,7 @@
+@@ -490,7 +529,7 @@
          }
          ssize_t n = write(fd, st->blob + off, want);
          if (n <= 0) {
@@ -1931,7 +2049,7 @@
                       (unsigned)st->file_bytes);
              close(fd);
              return MODEL_ERR_IO;
-@@ -521,12 +546,21 @@
+@@ -521,12 +560,21 @@
          return MODEL_ERR_SIZE;
      }
  
@@ -1956,7 +2074,7 @@
              return MODEL_ERR_IO;
          }
          got += (size_t)n;
-@@ -540,6 +574,7 @@
+@@ -540,6 +588,7 @@
      int rc = parse_header_impl(&st, false, false);
      if (rc != MODEL_OK) {
          close(fd);
@@ -1964,7 +2082,7 @@
          return rc;
      }
  
-@@ -548,28 +583,45 @@
+@@ -548,28 +597,45 @@
      // reading the payload.
      if (lseek(fd, (off_t)M8_HEADER_BYTES + (off_t)st.tok_off, SEEK_SET) < 0) {
          close(fd);
@@ -2011,7 +2129,7 @@
      info->dim = (uint16_t)st.dim;
      info->hidden = (uint16_t)st.hidden;
      info->layers = (uint16_t)st.layers;
-@@ -596,7 +648,7 @@
+@@ -596,7 +662,7 @@
      *count = 0;
      DIR *d = opendir(dir);
      if (!d) {
@@ -2020,7 +2138,7 @@
          return MODEL_ERR_IO;
      }
      size_t n = 0;
-@@ -612,7 +664,7 @@
+@@ -612,7 +678,7 @@
          model_info_t info;
          int rc = model_probe_file(path, &info);
          if (rc != MODEL_OK) {
@@ -2029,7 +2147,7 @@
              continue;
          }
          if (out && n < cap) {
-@@ -687,27 +739,27 @@
+@@ -687,27 +753,27 @@
          buf[4 * i + 2] = (uint8_t)(bits >> 16);
          buf[4 * i + 3] = (uint8_t)(bits >> 24);
      }
@@ -2061,7 +2179,7 @@
                   (unsigned)crc, (unsigned)st->sanity_crc, ids[0]);
          return MODEL_ERR_SANITY;
      }
-@@ -721,7 +773,7 @@
+@@ -721,7 +787,7 @@
              }
          }
          if (best != (int)st->sanity_ids[i]) {
@@ -2070,7 +2188,7 @@
                       i, best, (int)st->sanity_ids[i]);
              return MODEL_ERR_SANITY;
          }
-@@ -730,7 +782,7 @@
+@@ -730,7 +796,7 @@
              return MODEL_ERR_SANITY;
          }
      }
@@ -2079,7 +2197,7 @@
               st->sanity_topk, (unsigned)crc,
               st->sanity_ids[0], st->sanity_ids[1], st->sanity_ids[2]);
      return MODEL_OK;
-@@ -747,7 +799,7 @@
+@@ -747,7 +813,7 @@
              qmat_t *q = qmat_for(m, t->id);
              if (!q || q->rows != (int)t->rows || q->cols != (int)t->cols ||
                  q->stride != (int)t->stride) {
@@ -2088,7 +2206,7 @@
                  return MODEL_ERR_SHAPE;
              }
              memcpy(q->q, st->payload + t->data_offset, t->data_bytes);
-@@ -771,22 +823,39 @@
+@@ -771,22 +837,39 @@
  
  int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk)
  {
@@ -2134,7 +2252,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -795,7 +864,7 @@
+@@ -795,7 +878,7 @@
      m->f_rms_final = m->rms_store + (size_t)2 * st->layers * st->dim;
  
      if (llm_int8_alloc(m, true) != 0) {
@@ -2143,7 +2261,7 @@
          llm_free_state(m);
          return MODEL_ERR_NOMEM;
      }
-@@ -808,20 +877,26 @@
+@@ -808,20 +891,26 @@
      llm_int8_report(m);
  
      if (tok_parse(tk, st->payload + st->tok_off, st->tok_bytes, st->vocab) != 0) {
@@ -2172,7 +2290,7 @@
      return MODEL_OK;
  }
  
-@@ -940,7 +1015,7 @@
+@@ -940,7 +1029,7 @@
              return MODEL_ERR_NOMEM;
          }
          if (ctx->cache[i].blob) {
@@ -2181,7 +2299,7 @@
                       (unsigned)ctx->cache[i].file_bytes);
              model_stage_free(&ctx->cache[i]);
          }
-@@ -950,7 +1025,7 @@
+@@ -950,7 +1039,7 @@
      ctx->cache[i] = *st;
      memset(st, 0, sizeof(*st));
      ctx->cache_tick[i] = ++ctx->tick;
@@ -2190,7 +2308,7 @@
               (unsigned)ctx->cache[i].file_bytes, model_cache_count(ctx),
               MODEL_CACHE_SLOTS);
      return MODEL_OK;
-@@ -1056,15 +1131,15 @@
+@@ -1056,15 +1145,15 @@
  
      int rc = model_compat(ctx, st);
      if (rc != MODEL_OK) {
@@ -2209,7 +2327,7 @@
      if (rc != MODEL_OK) {
          // Unreachable after model_compat, but never leave a half-copied arena.
          copy_stage_into_llm(&ctx->active, ctx->m);
-@@ -1072,21 +1147,21 @@
+@@ -1072,21 +1161,21 @@
          return rc;
      }
  
@@ -2237,7 +2355,7 @@
                       model_strerror(rr));
              return MODEL_ERR_ROLLBACK;
          }
-@@ -1105,7 +1180,7 @@
+@@ -1105,7 +1194,7 @@
              model_stage_free(&old);
          }
      }
@@ -2253,7 +2371,7 @@
  #pragma once
  
  #include <stdbool.h>
-@@ -83,6 +84,13 @@
+@@ -83,11 +84,26 @@
  // chunks, so it gets the measured 4.36 MB/s instead of fread()'s 1.34 MB/s.
  int model_stage_file(const char *path, model_stage_t *st);
  
@@ -2267,7 +2385,20 @@
  // Read and validate a blob from a length-prefixed flash partition
  // (u32 little-endian length, then the .m8 bytes). This is the fallback when
  // the card is missing or the file is not there.
-@@ -108,6 +116,14 @@
+ int model_stage_partition(const char *label, model_stage_t *st);
+ 
++// Parse and validate a 4 KiB .m8 header and its tensor table without the
++// payload. Used by the streaming loader, which reconstructs only the header,
++// tokenizer and norms and leaves the weight matrices encrypted. The header
++// buffer is borrowed and must outlive `st`; do not call model_stage_free() on
++// a stage produced by this function. The payload SHA-256 is not checked here
++// because the package signature and per-tile tags cover the payload instead.
++int model_stage_header(const uint8_t *hdr, size_t hdr_bytes, model_stage_t *st);
++
+ // Write a validated stage back to a FATFS path. Used once to seed the card
+ // from the flash partition; not part of the normal boot path.
+ int model_stage_save(const model_stage_t *st, const char *path);
+@@ -108,6 +124,14 @@
      uint32_t file_bytes;
      uint32_t tok_crc;       // CRC-32 of the embedded tokenizer
      uint32_t sanity_crc;
@@ -2282,7 +2413,7 @@
      uint16_t dim, hidden, layers, heads, kv_heads, vocab, seq, ctx;
  } model_info_t;
  
-@@ -125,6 +141,11 @@
+@@ -125,6 +149,11 @@
  // and run the sanity fingerprint. On failure *m and *tk are left empty.
  int model_commit(model_stage_t *st, llm_t *m, tokenizer_t *tk);
  
