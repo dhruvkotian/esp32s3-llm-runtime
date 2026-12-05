@@ -162,9 +162,12 @@ static bool same_ids(const int *a, const int *b, int n)
 // ----------------------------------------------------------- dense baseline --
 
 // Run greedy generation on the resident dense MoE path. Returns the token
-// count, or a negative value on failure. `k` is the top-k setting.
-static int dense_generate(int k, int *out, int cap)
+// count, or a negative value on failure. `k` is the top-k setting and
+// `us_out` receives the encode, prefill and decode wall time so the caller can
+// compare it with the secure path on the same run.
+static int dense_generate(int k, int *out, int cap, int64_t *us_out)
 {
+    *us_out = 0;
     llm_t llm;
     tokenizer_t tok;
     memset(&llm, 0, sizeof(llm));
@@ -196,6 +199,8 @@ static int dense_generate(int k, int *out, int cap)
     }
     moe_set_top_k(&llm, k);
 
+    // Time encode, prefill and decode, the same span secure_generate covers.
+    int64_t t0 = rt_now_us();
     int ids[MAX_PROMPT_IDS];
     int n = tok_encode(&tok, PROMPT, 1, ids, MAX_PROMPT_IDS);
     if (n <= 0) {
@@ -230,6 +235,7 @@ static int dense_generate(int k, int *out, int cap)
             return -1;
         }
     }
+    *us_out = rt_now_us() - t0;
     moe_unbind(&llm);
     llm_free_state(&llm);
     tok_free(&tok);
@@ -444,10 +450,78 @@ static bool run_package(const char *dir, size_t expect_tile, int k,
            (unsigned long long)st.expert_distinct_bytes,
            (unsigned long long)st.expert_peak_bytes,
            (unsigned long long)st.expert_integrated_byte_us);
-    printf("INFO  %s: backbone peak=%llu B distinct=%llu B cipher=%llu B\n",
-           dir, (unsigned long long)be->peak_bytes,
+    printf("INFO  %s: backbone cipher=%llu B plain=%llu B distinct=%llu B "
+           "peak=%llu B integrated=%llu B.us\n",
+           dir, (unsigned long long)be->ciphertext_bytes,
+           (unsigned long long)be->decrypted_bytes,
            (unsigned long long)be->distinct_bytes,
-           (unsigned long long)be->ciphertext_bytes);
+           (unsigned long long)be->peak_bytes,
+           (unsigned long long)be->integrated_byte_us);
+
+    // Per-expert accounting. distinct is the sum of unique entry plaintext
+    // bytes ever decrypted; route_count is how often each expert was selected.
+    // selected_full is the full plaintext of the experts that were selected at
+    // least once, so distinct can never exceed it.
+    printf("INFO  %s: expert selection", dir);
+    for (uint32_t e = 0; e < fx.smm.experts; e++) {
+        printf(" e%u=%u", (unsigned)e, (unsigned)st.route_count[e]);
+    }
+    printf(" distinct_selected=%u\n", (unsigned)st.distinct_selected);
+    printf("INFO  %s: expert plaintext per id", dir);
+    uint64_t selected_full = 0;
+    for (uint32_t e = 0; e < fx.smm.experts; e++) {
+        uint64_t bytes = 0;
+        for (uint32_t t = 0; t < 6; t++) {
+            bytes += fx.sm.pkg.entries[fx.smm.expert_entry[e][t]]
+                         .plaintext_bytes;
+        }
+        printf(" e%u=%llu", (unsigned)e, (unsigned long long)bytes);
+        if (st.route_count[e] != 0) {
+            selected_full += bytes;
+        }
+    }
+    printf(" selected_full=%llu B distinct=%llu B\n",
+           (unsigned long long)selected_full,
+           (unsigned long long)st.expert_distinct_bytes);
+    if (st.expert_distinct_bytes > selected_full) {
+        printf("FAIL  %s: distinct exceeds the selected experts' plaintext\n",
+               dir);
+        g_failures++;
+    }
+
+    const rt_sec_exposure_t *re = &fx.smm.router_exposure;
+    printf("INFO  %s: router cipher=%llu B plain=%llu B distinct=%llu B "
+           "peak=%llu B integrated=%llu B.us\n",
+           dir, (unsigned long long)re->ciphertext_bytes,
+           (unsigned long long)re->decrypted_bytes,
+           (unsigned long long)re->distinct_bytes,
+           (unsigned long long)re->peak_bytes,
+           (unsigned long long)re->integrated_byte_us);
+
+    // Loader plaintext high-water components. The q8 and scale tile buffers
+    // are shared by the backbone and expert sources, so the sum below is a
+    // conservative bound that assumes every component peaks at once.
+    uint64_t resident = (uint64_t)fx.sm.header_bytes +
+                        (uint64_t)fx.sm.tokenizer_bytes +
+                        (uint64_t)fx.sm.norms_bytes;
+    uint64_t loader_peak = resident + be->peak_bytes + st.expert_peak_bytes +
+                           re->peak_bytes + (uint64_t)fx.smm.scratch_bytes;
+    printf("INFO  %s: buffers q8=%u scale=%u verify=%u join=%u scratch=%u\n",
+           dir, (unsigned)fx.sm.q8_cap, (unsigned)fx.sm.scale_cap,
+           (unsigned)fx.sm.verify_cap, (unsigned)fx.sm.scale_join_bytes,
+           (unsigned)fx.smm.scratch_bytes);
+    printf("INFO  %s: resident plaintext header=%u tokenizer=%u norms=%u\n",
+           dir, (unsigned)fx.sm.header_bytes,
+           (unsigned)fx.sm.tokenizer_bytes, (unsigned)fx.sm.norms_bytes);
+    printf("INFO  %s: loader plaintext peak bound=%llu B "
+           "(resident=%llu + backbone=%llu + expert=%llu + router=%llu + "
+           "scratch=%u)\n",
+           dir, (unsigned long long)loader_peak,
+           (unsigned long long)resident,
+           (unsigned long long)be->peak_bytes,
+           (unsigned long long)st.expert_peak_bytes,
+           (unsigned long long)re->peak_bytes,
+           (unsigned)fx.smm.scratch_bytes);
 
     if (st.route_calls == 0) {
         printf("FAIL  %s: the secure MoE hook never ran\n", dir);
@@ -696,14 +770,19 @@ void app_main(void)
     }
 
     int base1[MAX_TOKENS], base2[MAX_TOKENS];
-    int n1 = dense_generate(1, base1, MAX_TOKENS);
-    int n2 = dense_generate(2, base2, MAX_TOKENS);
+    int64_t dense_us1 = 0, dense_us2 = 0;
+    int n1 = dense_generate(1, base1, MAX_TOKENS, &dense_us1);
+    int n2 = dense_generate(2, base2, MAX_TOKENS, &dense_us2);
     if (n1 <= 0 || n2 <= 0) {
         printf("MOE_STREAM_EXEC_DONE\n");
         return;
     }
     print_ids("INFO  dense top-1 tokens:", base1, n1);
     print_ids("INFO  dense top-2 tokens:", base2, n2);
+    printf("INFO  dense top-1: us=%lld tok_per_s=%.2f\n", (long long)dense_us1,
+           dense_us1 > 0 ? (double)n1 * 1e6 / (double)dense_us1 : 0.0);
+    printf("INFO  dense top-2: us=%lld tok_per_s=%.2f\n", (long long)dense_us2,
+           dense_us2 > 0 ? (double)n2 * 1e6 / (double)dense_us2 : 0.0);
 
     bool any = false;
     for (size_t i = 0; i < sizeof(PACKAGES) / sizeof(PACKAGES[0]); i++) {
