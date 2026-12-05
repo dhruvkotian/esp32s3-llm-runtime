@@ -16,7 +16,7 @@ LDLIBS := -lm -lpthread
 
 CORE := ../src/core/llm.c ../src/core/model_lib.c ../src/core/moe.c \
         ../src/core/kv_cache.c ../src/core/tokenizer.c ../src/rt_core.c ../src/rt_manifest.c \
-        ../src/rt_envelope.c
+        ../src/rt_envelope.c ../src/core/rt_tile_matmul.c
 PLAT := ../host/dot_s8_host.c ../host/rt_platform_posix.c
 
 TARGETS := fuzz_manifest fuzz_m8 fuzz_tokenizer
