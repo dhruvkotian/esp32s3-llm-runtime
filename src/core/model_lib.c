@@ -439,6 +439,31 @@ int model_stage_file(const char *path, model_stage_t *st)
     return rc;
 }
 
+int model_stage_adopt(uint8_t *blob, size_t bytes, const char *identity,
+                      model_stage_t *st)
+{
+    if (!st) {
+        free(blob);
+        return MODEL_ERR_IO;
+    }
+    memset(st, 0, sizeof(*st));
+    if (!blob || bytes < M8_HEADER_BYTES || bytes > M8_MAX_BYTES) {
+        free(blob);
+        return MODEL_ERR_SIZE;
+    }
+    snprintf(st->path, sizeof(st->path), "%s",
+             identity ? identity : "secure:model");
+    st->blob = blob;
+    st->file_bytes = bytes;
+    st->payload = blob + M8_HEADER_BYTES;
+    st->payload_bytes = bytes - M8_HEADER_BYTES;
+    int rc = parse_header_impl(st, true, true);
+    if (rc != MODEL_OK) {
+        model_stage_free(st);
+    }
+    return rc;
+}
+
 int model_stage_partition(const char *label, model_stage_t *st)
 {
     memset(st, 0, sizeof(*st));

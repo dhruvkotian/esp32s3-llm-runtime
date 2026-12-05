@@ -79,6 +79,10 @@ jobs:
         working-directory: host
         run: make check-model-artifact
 
+      - name: Confidential loader host gate
+        working-directory: host
+        run: make check-secure-loader
+
       - name: Performance suite pipeline
         working-directory: host
         run: make check-perf-suite

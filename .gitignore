@@ -13,6 +13,10 @@ examples/idf_component_manager/sdkconfig
 examples/idf_component_manager/sdkconfig.old
 examples/idf_component_manager/dependencies.lock
 examples/idf_component_manager/managed_components/
+examples/secure_loader/sdkconfig
+examples/secure_loader/sdkconfig.old
+examples/secure_loader/dependencies.lock
+examples/secure_loader/managed_components/
 
 # Host build models (derived; regenerate with `make -C host models`)
 host/models/

@@ -11,6 +11,7 @@ while writing. A mismatch deletes the partial file on the device.
 
     tools/sd_install.py --port /dev/ttyACM0 sha /sdcard/models/synthetic48-q8.m8
     tools/sd_install.py --port /dev/ttyACM0 ls /sdcard/models
+    tools/sd_install.py --port /dev/ttyACM0 mkdir /sdcard/secure
     tools/sd_install.py --port /dev/ttyACM0 rm /sdcard/models/old.m8
 
 Flash the installer sketch first:
@@ -82,6 +83,13 @@ def install(link: Link, local: pathlib.Path, remote: str) -> int:
     digest = hashlib.sha256(data).hexdigest()
     print(f"local  {local} {len(data)} B sha256={digest}")
 
+    parent = remote.rsplit("/", 1)[0]
+    if parent and parent != "/sdcard":
+        reply = link.command(f"MKDIR {parent}")
+        if not reply.startswith("OK"):
+            print(f"FAIL  cannot create {parent}: {reply}", file=sys.stderr)
+            return 1
+
     link.send(f"INSTALL {len(data)} {digest} {remote}")
     reply = link.wait_for("READY", timeout=15.0)
     print(f"device {reply}")
@@ -118,7 +126,8 @@ def install(link: Link, local: pathlib.Path, remote: str) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", default="/dev/ttyACM0")
-    ap.add_argument("command", choices=["install", "sha", "ls", "rm", "ping"])
+    ap.add_argument("command", choices=["install", "sha", "ls", "rm", "mkdir",
+                                        "ping"])
     ap.add_argument("args", nargs="*")
     ns = ap.parse_args()
 
@@ -152,6 +161,11 @@ def main() -> int:
             if len(ns.args) != 1:
                 ap.error("rm takes <remote>")
             print(link.command(f"RM {ns.args[0]}"))
+            return 0
+        if ns.command == "mkdir":
+            if len(ns.args) != 1:
+                ap.error("mkdir takes <remote-dir>")
+            print(link.command(f"MKDIR {ns.args[0]}"))
             return 0
     finally:
         link.close()

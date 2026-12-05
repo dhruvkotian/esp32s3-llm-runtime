@@ -106,48 +106,39 @@ int rt_core_load(rt_core_t *c, const char *m8_path)
     return rt_core_load_ctx(c, m8_path, 0);
 }
 
-int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
+// Consume a staged candidate and install it, rolling back on failure. The
+// stage is always consumed: model_commit_ctx() frees its blob on failure and
+// the active slot takes ownership on success. `label` is for logs only.
+static int load_stage(rt_core_t *c, model_stage_t *st, int ctx,
+                      const char *label)
 {
-    if (!c || !m8_path) {
-        return RT_ERR_ARG;
-    }
-
-    // Stage the candidate first. A bad path, a corrupt blob or a failed
-    // manifest check never touches the running model.
-    model_stage_t st;
-    memset(&st, 0, sizeof(st));
-    int rc = model_stage_file(m8_path, &st);
-    if (rc != MODEL_OK) {
-        return rc;
-    }
-
     // The container is structurally valid. Now ask whether this build runs
     // that shape at all. Doing it here, before any state is freed, keeps the
     // atomicity contract: an unsupported candidate leaves the live model
     // untouched. llm_init_config() repeats the check as defense in depth.
     char why[96];
-    int erc = rt_shape_check(st.dim, st.hidden, st.layers, st.heads,
-                             st.kv_heads, st.vocab, st.seq, st.ctx,
+    int erc = rt_shape_check(st->dim, st->hidden, st->layers, st->heads,
+                             st->kv_heads, st->vocab, st->seq, st->ctx,
                              why, sizeof(why));
     if (erc != RT_OK) {
-        RT_LOGE("core", "%s: %s", m8_path, why);
-        model_stage_free(&st);
+        RT_LOGE("core", "%s: %s", label, why);
+        model_stage_free(st);
         return erc;
     }
-    if (ctx > 0 && (ctx < RT_CTX_MIN || ctx > st.seq)) {
-        RT_LOGE("core", "%s: ctx %d outside %d..%d", m8_path, ctx, RT_CTX_MIN,
-                st.seq);
-        model_stage_free(&st);
+    if (ctx > 0 && (ctx < RT_CTX_MIN || ctx > st->seq)) {
+        RT_LOGE("core", "%s: ctx %d outside %d..%d", label, ctx, RT_CTX_MIN,
+                st->seq);
+        model_stage_free(st);
         return RT_ERR_ARG;
     }
     int eff = ctx > 0 ? ctx
-                      : ((st.ctx > 0 && st.ctx < st.seq) ? st.ctx : st.seq);
+                      : ((st->ctx > 0 && st->ctx < st->seq) ? st->ctx : st->seq);
 
     // Identity of the weights, over the payload before the tokenizer. The
     // tokenizer has its own CRC in the header. This is a cheap identity, not
-    // an integrity check: model_stage_file() has already verified the SHA-256
+    // an integrity check: the staging path has already verified the SHA-256
     // when the manifest declares one.
-    uint32_t wcrc = rt_crc32(0, st.payload, st.tok_off);
+    uint32_t wcrc = rt_crc32(0, st->payload, st->tok_off);
 
     bool can_roll_back = c->model_loaded;
 
@@ -169,7 +160,7 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
     // Its blob stays in c->active as the rollback source.
     drop_live_model(c);
 
-    rc = model_commit_ctx(&st, &c->llm, &c->tok, eff);
+    int rc = model_commit_ctx(st, &c->llm, &c->tok, eff);
 #ifdef RT_TEST_FAULTS
     if (rc == MODEL_OK && test_commit_should_fail()) {
         drop_live_model(c);
@@ -178,8 +169,8 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
 #endif
     if (rc == MODEL_OK) {
         model_stage_free(&c->active);
-        c->active = st;
-        memset(&st, 0, sizeof(st));
+        c->active = *st;
+        memset(st, 0, sizeof(*st));
         c->model_loaded = true;
         c->moe_bound = false;
         c->ctx = eff;
@@ -192,7 +183,7 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
         return RT_OK;
     }
 
-    model_stage_free(&st);
+    model_stage_free(st);
 
     if (!can_roll_back) {
         drop_live_model(c);
@@ -239,6 +230,39 @@ int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
     RT_LOGE("core", "rollback failed after rc=%d (rc=%d)", rc, rr);
     drop_live_model(c);
     return RT_ERR_ROLLBACK;
+}
+
+int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx)
+{
+    if (!c || !m8_path) {
+        return RT_ERR_ARG;
+    }
+
+    // Stage the candidate first. A bad path, a corrupt blob or a failed
+    // manifest check never touches the running model.
+    model_stage_t st;
+    memset(&st, 0, sizeof(st));
+    int rc = model_stage_file(m8_path, &st);
+    if (rc != MODEL_OK) {
+        return rc;
+    }
+    return load_stage(c, &st, ctx, m8_path);
+}
+
+int rt_core_load_blob(rt_core_t *c, uint8_t *blob, size_t bytes,
+                      const char *identity, int ctx)
+{
+    if (!c || !blob || bytes == 0 || !identity) {
+        return RT_ERR_ARG;
+    }
+    model_stage_t st;
+    memset(&st, 0, sizeof(st));
+    int rc = model_stage_adopt(blob, bytes, identity, &st);
+    if (rc != MODEL_OK) {
+        // model_stage_adopt() frees the blob on failure.
+        return rc;
+    }
+    return load_stage(c, &st, ctx, identity);
 }
 
 int rt_core_load_id(rt_core_t *c, const char *dir, const char *id)

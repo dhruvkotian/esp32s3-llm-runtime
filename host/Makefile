@@ -42,7 +42,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-geometry check-dualcore check-task check-tokenizer \
         check-moe-transaction check-serving check-runtime-baseline \
         check-model-tool check-bench-reports check-compat-table \
-        check-model-package check-model-artifact atomicity clean
+        check-model-package check-model-artifact check-secure-loader atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -104,6 +104,13 @@ check-model-package:
 
 check-model-artifact:
 	python3 ../tools/model_artifact.py self-test
+
+# M1c confidential loader. Drives the real parser, AAD builder, root checks,
+# reconstruction and wipe-on-failure logic with a deterministic test-only
+# crypto backend. No board, no mbedTLS, no private key. The device backend and
+# hardware acceptance tests are covered by examples/secure_loader.
+check-secure-loader:
+	./check_secure.sh
 
 # P4.1 performance pipeline. The board programs are not run here; this gate
 # covers the manifest, the capture parser, the aggregate statistics, the

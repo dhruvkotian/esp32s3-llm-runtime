@@ -92,6 +92,13 @@ int rt_core_load(rt_core_t *c, const char *m8_path);
 // is refused with RT_ERR_ARG before the live model is touched.
 int rt_core_load_ctx(rt_core_t *c, const char *m8_path, int ctx);
 
+// Load an already-owned .m8 blob, for example one reconstructed from an
+// encrypted package. On success the context takes ownership of `blob`; on
+// every failure the blob is freed. `identity` is the cache key and log label.
+// The same atomicity contract as rt_core_load_ctx() applies.
+int rt_core_load_blob(rt_core_t *c, uint8_t *blob, size_t bytes,
+                      const char *identity, int ctx);
+
 // Load by manifest id from a directory. The model is inspected first, so an
 // incompatible or corrupt blob never disturbs a running model. On success the
 // declared sidecar is bound and top-k is left at 1.

@@ -22,6 +22,11 @@ idf_component_register(
         "src/rt_manifest.c"
         "src/rt_envelope.c"
         "src/rt_plan.c"
+        "src/secure/rt_sec_format.c"
+        "src/secure/rt_sec_payload.c"
+        "src/secure/rt_sec_verify.c"
+        "src/secure/rt_sec_load.c"
+        "src/secure/rt_sec_crypto_mbedtls.c"
         "src/platform/rt_platform_espidf.c"
     INCLUDE_DIRS
         "src"

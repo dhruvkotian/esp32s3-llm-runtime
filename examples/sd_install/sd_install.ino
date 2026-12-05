@@ -16,6 +16,7 @@
 //   SHA <path>                            hash a file already on the card
 //   LS <dir>                              list a directory
 //   RM <path>                             remove a file
+//   MKDIR <path>                          create a directory (idempotent)
 //   INFO                                  mount state
 //
 // Every reply is one line, so the host can wait for it without guessing.
@@ -263,6 +264,9 @@ void loop() {
     list(line + 3);
   } else if (strncmp(line, "RM ", 3) == 0) {
     Serial.println(unlink(line + 3) == 0 ? "OK rm" : "ERR rm");
+  } else if (strncmp(line, "MKDIR ", 6) == 0) {
+    int rc = mkdir(line + 6, 0777);
+    Serial.println((rc == 0 || errno == EEXIST) ? "OK mkdir" : "ERR mkdir");
   } else if (strcmp(line, "INFO") == 0) {
     struct stat st;
     bool have = stat("/sdcard", &st) == 0;

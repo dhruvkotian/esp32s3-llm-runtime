@@ -301,20 +301,32 @@ signature change.
 
 The loader must fail closed in this order:
 
-1. Parse the header, check magic, `format_version`, `header_bytes` and bounds.
+1. Parse the header and check magic, `format_version`, `header_bytes`, entry
+   count, tile size, envelope and signature bounds, every entry range against
+   the payload size, and the source entry geometry.
 2. Verify the publisher signature over `manifest[0 : signature_offset]`.
-3. Check `envelope_offset + envelope_len == signature_offset` and that the
-   entry table fits before the envelope.
-4. Check `payload_bytes` and every entry range against the payload size.
-5. For a full load, verify every entry root and the package root.
-6. For a selective expert load, verify that expert's tile tags and entry root,
-   then the package root from the signed header.
-7. Unwrap the DEK only after the signature is valid.
-8. For each tile, verify the tag, then decrypt, then hand the tile to the
-   kernel, then wipe.
+3. Check the envelope length against the device key modulus.
+4. Unwrap the DEK only after the signature is valid.
+5. Derive `K_enc_package` and `K_mac_package` with HKDF-SHA256.
+6. For each entry and tile: verify the tag, then decrypt, then append.
+7. Fold the ordered tile tags into the entry root and compare with the signed
+   entry root.
+8. Fold the ordered entry roots into the package root and compare with the
+   signed package root.
+9. Reconstruct the requested artifact and compare its SHA-256 with the source
+   entry plaintext.
+
+Structural bounds checks happen during parsing, before the signature, because
+they use no key material and no payload byte. The security invariants are that
+no key is unwrapped before the signature is valid, no ciphertext is decrypted
+before its tag is valid, and no plaintext survives a failure.
 
 A failure at any step must zeroise every plaintext buffer and return an error.
 No partial plaintext is ever returned.
+
+For a selective expert load, verify that expert's tile tags and entry root,
+then the package root from the signed header, without reading the other
+experts. That path is M3.
 
 ## Versioning and rotation
 

@@ -378,6 +378,7 @@ package format are separate from the shipped runtime and do not change the
 | [`docs/SECURITY-THREAT-MODEL.md`](docs/SECURITY-THREAT-MODEL.md) | Confidential model execution: threat model, claims and exposure metrics (design) |
 | [`docs/MODEL-PACKAGE-FORMAT.md`](docs/MODEL-PACKAGE-FORMAT.md) | Authenticated encrypted package format, roots and vectors (design) |
 | [`docs/MODEL-ARTIFACT-INVENTORY.md`](docs/MODEL-ARTIFACT-INVENTORY.md) | Real `.m8` and `MOE1` byte mapping, M1b frozen reference |
+| [`docs/CONFIDENTIAL-LOADER.md`](docs/CONFIDENTIAL-LOADER.md) | M1c device loader, verification order, host and hardware evidence |
 
 ## Licence
 

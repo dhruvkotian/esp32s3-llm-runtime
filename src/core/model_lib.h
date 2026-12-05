@@ -84,6 +84,13 @@ const char *model_strerror(int rc);
 // chunks, so it gets the measured 4.36 MB/s instead of fread()'s 1.34 MB/s.
 int model_stage_file(const char *path, model_stage_t *st);
 
+// Validate and adopt an already-owned in-memory blob (for example a model
+// reconstructed from an encrypted package). On success `st` owns `blob`; on
+// failure the blob is freed. `identity` is used as the cache key and must not
+// be NULL.
+int model_stage_adopt(uint8_t *blob, size_t bytes, const char *identity,
+                      model_stage_t *st);
+
 // Read and validate a blob from a length-prefixed flash partition
 // (u32 little-endian length, then the .m8 bytes). This is the fallback when
 // the card is missing or the file is not there.
