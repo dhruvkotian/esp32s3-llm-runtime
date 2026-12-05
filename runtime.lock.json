@@ -2,11 +2,11 @@
   "schema_version": 1,
   "name": "p4.3-runtime-baseline",
   "frozen_at": "2026-12-05",
-  "commit": "40c676718d538be888eb8c7d8777d1c509641d37",
-  "tag": "p4.3-runtime-baseline-m2",
+  "commit": "cbc6fd8c3356faca67eb5c5561858f3997078737",
+  "tag": "p4.3-runtime-baseline-m3",
   "version": "0.6.3",
-  "tree_sha256": "93e0752afb640296912acbfb996526820ff62f2a123c329396e77eb875fcacda",
-  "file_count": 53,
+  "tree_sha256": "a27176b090111a8e7d1fb7ef20d321429fbafb41588376f8ce1f638b83dceafd",
+  "file_count": 55,
   "files": [
     {
       "path": "library.json",
@@ -190,27 +190,35 @@
     },
     {
       "path": "src/secure/rt_sec_model.c",
-      "sha256": "952ee84fbf3414a8e2c2c1235a403774f898e9761329c4ee01d5663eace0fc83"
+      "sha256": "c720defeebe0cca5b433d66744229f642e531ea7c9b6a4020d105d74127343ac"
     },
     {
       "path": "src/secure/rt_sec_model.h",
-      "sha256": "f8988d72517b6eddf29dcd28a99de8272a041c5a55db529000143e7f253723f5"
+      "sha256": "be0f32da5f1a02cf51ad840033d24d00807f6ddc66dd71e9526b3fadf4e5963a"
+    },
+    {
+      "path": "src/secure/rt_sec_moe.c",
+      "sha256": "0ac95a3ec26fa43aa98efdad38ab188656723ecb7ea069ff7ad6d3845992cfe5"
+    },
+    {
+      "path": "src/secure/rt_sec_moe.h",
+      "sha256": "1c83ac5e63f57c08d0a1863c210f990e2ecf7adfbb3eba17263650ed097b8db5"
     },
     {
       "path": "src/secure/rt_sec_payload.c",
-      "sha256": "6dc2884e4f5861f7e7176d7211dcf38d4fd808c9d4354d0ebf8737e0f3341b4c"
+      "sha256": "7733ee7ebb19300e97127253517ac680ec78179f77c0dc5d40014b1b0877b3c0"
     },
     {
       "path": "src/secure/rt_sec_payload.h",
-      "sha256": "e4e8f740dcc2ae8e1fbe4df317fbf4e8e914898d6edee130a4edd294d7b4cfd7"
+      "sha256": "626af2cc4170d8d6253f1fc1244b0ef114ce6b0611a346083ecd0efc2326661a"
     },
     {
       "path": "src/secure/rt_sec_stream.c",
-      "sha256": "3b4717b2683b8371ae07bf6e3bed0c6d3d6e7454871379f22f4abc30e6fcd43e"
+      "sha256": "4619c3b71ae8011acd03eaa9690b13f6a34a24e57a807cdad23db6041b07a77e"
     },
     {
       "path": "src/secure/rt_sec_stream.h",
-      "sha256": "f1a63a90c9bded4fa02f8b7d6d13096a5aed3547112beae4a22b96a80aa44417"
+      "sha256": "5d90799f5061daee180416ec5f445c2f6d8110578db6819f5c644cf64e2b62c2"
     },
     {
       "path": "src/secure/rt_sec_verify.c",
