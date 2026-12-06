@@ -653,5 +653,6 @@ The raw `serial_r*.log` files are the primary evidence. The derived
 1. Extend the routing study to a model with more experts and fewer layers,
    where the cumulative union does not saturate in the first prompt.
 2. M4 key provisioning, eFuse-backed trust, rollback protection and
-   device-authenticated measurement stay deferred. They are a different problem
-   from the M1 to M3 confidentiality cost.
+   device-authenticated measurement are a different problem from the M1 to M3
+   confidentiality cost. The design is now in
+   [`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md); implementation is deferred.

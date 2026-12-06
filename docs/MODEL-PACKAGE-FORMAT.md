@@ -390,5 +390,6 @@ covered by `self-test`, not by the byte vectors.
   and did not need them: selective decryption under the shared DEK is the
   implemented extension, and its blast-radius limitation is documented. A
   per-expert envelope would be a later format revision.
-- Define the NVS record and eFuse-derived HMAC key schedule for the version
-  floor before M4. The storage decision itself is frozen in the threat model.
+- The NVS record and eFuse-derived HMAC key schedule for the version floor are
+  designed in [`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md). The package
+  format does not change; the floor is device policy.

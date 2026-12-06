@@ -381,6 +381,7 @@ package format are separate from the shipped runtime and do not change the
 | [`docs/CONFIDENTIAL-LOADER.md`](docs/CONFIDENTIAL-LOADER.md) | M1c device loader, verification order, host and hardware evidence |
 | [`docs/BOUNDED-TILE-EXECUTION.md`](docs/BOUNDED-TILE-EXECUTION.md) | M2 authenticated tile streaming, exposure metrics and the hardware curve |
 | [`docs/ENCRYPTED-MOE.md`](docs/ENCRYPTED-MOE.md) | M3 selective encrypted expert streaming: authenticated directory, selectivity, straddle fix and synthetic evidence |
+| [`docs/M4-PROVISIONING.md`](docs/M4-PROVISIONING.md) | M4 production provisioning design: eFuse root, key roles, version floor, lifecycle and measurement reporting (design) |
 
 ## Licence
 

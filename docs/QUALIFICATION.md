@@ -38,10 +38,16 @@ sidecar are not available to the hardware runner, that claim is `BLOCKED` even
 when groups A to D pass. Synthetic MoE fixtures are reported under their own
 name and never stand in for the trained artifact.
 
-The next milestone after M3 is real-artifact hardware validation. The M3
+Real-artifact M3 hardware validation and the 4/8/16 KiB tile sweep are
+complete; the evidence is in
+[`docs/PERFORMANCE-ATTRIBUTION.md`](PERFORMANCE-ATTRIBUTION.md). The M3
 synthetic result and its frozen baseline are recorded in
-[`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md). That result does not satisfy the
-trained MoE claim, and the format remains revision 2 under the freeze.
+[`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md). The format remains revision 2
+under the freeze.
+
+The next design milestone is M4 production provisioning, in
+[`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md). It is design only. No
+provisioning, eFuse or device-trust qualification is claimed.
 
 ## Artifact identity
 

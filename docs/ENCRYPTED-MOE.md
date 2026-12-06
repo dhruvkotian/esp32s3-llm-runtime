@@ -501,15 +501,18 @@ baseline tag `p4.3-runtime-baseline-m3-attr2`. The qualified M3 tag
 `p4.3-runtime-baseline-m3` and its lock remain the M3 qualification; the new
 tag exists so the attribution and real-artifact builds are reproducible.
 
-Real-artifact hardware validation is complete and recorded above. The next
-measurement is a tile-size sweep on the real artifact: the 8 KiB package is 17%
-faster than 4 KiB in the control ablation, but peak residency and the entry
-layout both change. A longer sequence is also needed to show selectivity over
-time on a run that does not select every expert.
+Real-artifact hardware validation is complete and recorded above. The later
+tile sweep and the six-prompt routing study are in
+[`docs/PERFORMANCE-ATTRIBUTION.md`](PERFORMANCE-ATTRIBUTION.md). The sweep
+covers 4, 8 and 16 KiB on the trained checkpoint, and the routing study shows
+that the cumulative expert union saturates during the first prompt for this
+8-expert, 3-layer geometry. That is why the selectivity claim is per decision,
+not a long-term cumulative-confidentiality claim.
 
-M4 stays deferred. Production key provisioning, eFuse-backed trust, rollback
-protection and device-authenticated measurement are a different problem from
-the M1 to M3 confidentiality cost. Synthetic M3 validation and the real
-artifact run do not satisfy them, and host or fixture evidence does not
-substitute for device trust. Energy per token remains **BLOCKED** until a
-current-sense instrument exists.
+M4 production provisioning is a separate design milestone. It covers
+eFuse-backed device roots, package key delivery, the anchored model version
+floor, the provisioning lifecycle and a device-signed measurement report. The
+design is frozen in [`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md) and no
+provisioning code is implemented yet. The M1 to M3 evidence does not satisfy
+M4, and host or fixture evidence does not substitute for device trust. Energy
+per token remains **BLOCKED** until a current-sense instrument exists.

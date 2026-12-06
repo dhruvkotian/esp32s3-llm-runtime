@@ -93,6 +93,11 @@ authenticates the NVS version floor, the device private key is protected at
 rest, and provisioning, unwrap and signing are serialised outside the tile
 pipeline. The current loader does not claim those properties.
 
+The M4 design is in [`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md). It keeps
+the revision 2 envelope, protects the device unwrap private key at rest under
+an eFuse-derived key, and states the limit plainly: a running compromised
+firmware can still use the derived key, because eFuse is not a TEE.
+
 The NVS version-floor limitation remains as documented in the threat model. An
 authenticated older NVS snapshot can be replayed until the eFuse security epoch
 advances. HMAC proves integrity, not freshness.
@@ -270,7 +275,9 @@ The app prints only `PASS`, `FAIL` or `SKIPPED` per case and ends with
   would isolate experts cryptographically, are deferred and are not part of
   M3.
 - Production key storage, eFuse provisioning and the eFuse-anchored freshness
-  epoch are M4.
+  epoch are M4. The design is in
+  [`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md); implementation and hardware
+  evidence are pending.
 - The host gate uses a test-only crypto backend. The device run uses real
   RSA-3072 and AES-256-CTR plus HMAC-SHA256, but it is still a development
   keypair on removable storage.

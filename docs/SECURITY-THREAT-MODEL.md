@@ -133,6 +133,18 @@ experts cryptographically and support per-expert licensing, were evaluated
 and deferred. The synthetic M3 evidence is in
 [`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md).
 
+M4 design: production provisioning and device trust. The design is frozen in
+[`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md). It adds an eFuse-backed device
+root, at-rest protection for the device unwrap key, an anchored model version
+floor and a device-signed measurement report. None of it is implemented yet.
+
+The M4 design also fixes the limit that the earlier sections imply. eFuse read
+protection stops offline key extraction. It does not stop firmware from asking
+the HMAC or DS peripheral to use the key. Flash encryption protects flash and
+PSRAM at rest; while the device runs, the cache decrypts transparently. M4 is
+therefore a key-extraction and device-identity milestone, not a runtime
+confidentiality or hardware-attestation milestone.
+
 ## Key hierarchy
 
 ```
@@ -154,6 +166,12 @@ device key pair (private key protected by the device)
 nonce as salt and the model identity in the info string. The root eFuse key is
 not used directly by the AES engine. A derived device key can exist in software
 briefly during unwrap, and must be zeroised after the crypto operation.
+
+The M4 design makes this hierarchy concrete: `D_ROOT` in eFuse derives
+`K_wrap`, which protects the device unwrap private key at rest, and a separate
+DS key signs device reports. The derived key is still visible to running
+firmware, which is why the M4 claim stops at key extraction resistance. See
+[`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md).
 
 ## Attack, mitigation and residual risk
 
@@ -219,8 +237,8 @@ The M2 implementation and the measured 4/8/16/32 KiB curve are in
 | P3 Integrity | AAD, per-tile HMAC, hierarchical roots | Tamper, reorder, substitute and truncate tests | M1b |
 | P4 Authenticity | Publisher RSA-3072 signature | Signature verification and rejection tests | M1b |
 | P5 Device binding | RSA-OAEP envelope | Unwrap with the matching key only | M1c |
-| P6 Version enforcement | Signed version, HMAC-authenticated NVS floor, eFuse epoch | Downgrade rejection below the anchored epoch; the accepted rollback window is measured and documented | M4 |
-| P7 Measurement report | RSA_DS signature over measured fields | Verifier checks a fresh nonce | M4 |
+| P6 Version enforcement | Signed version, HMAC-authenticated NVS floor, eFuse epoch | M4 design: downgrade rejection below the anchored epoch; the accepted rollback window is stated. Implementation and hardware evidence pending | M4 |
+| P7 Measurement report | RSA_DS signature over measured fields | M4 design: verifier checks a fresh nonce and a pinned device key. Implementation pending; this is a device-signed report, not vendor attestation | M4 |
 | MoE selectivity | Signed per-expert ranges and roots, selective decryption under the shared DEK | Only routed experts are read and decrypted per routing decision; the cumulative union can saturate; synthetic and real hardware proof | M3 |
 
 ## Out of scope
