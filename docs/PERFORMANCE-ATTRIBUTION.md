@@ -52,8 +52,9 @@ Two fixtures are used:
   `0x0f`, prompt "Once upon a time", 16 decoded tokens, packed at 8 KiB and
   4 KiB.
 - The trained 3.87M MoE pair: dim 64, hidden 736, 3 layers, 8 experts, layer
-  mask `0x00000007`, the same prompt and token count, packed at 8 KiB and
-  4 KiB. The hashes are in
+  mask `0x00000007`, the same prompt, packed at 4, 8 and 16 KiB. The
+  sustained acceptance uses 64 tokens; the routing study uses six prompts and
+  32 tokens each. The hashes are in
   [`ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md).
 
 Each configuration was run three times; the tables report the median.
@@ -325,15 +326,17 @@ would only trade resident plaintext for a producer/consumer path.
 
 ### Sustained 64-token regression
 
-The sustained run decodes 64 greedy tokens and repeats the four configurations.
-All three captures match the dense baseline token for token.
+The sustained run decodes 64 greedy tokens and repeats the tile-size
+configurations. All three captures match the dense baseline token for token.
 
-| Package | top | Dense tok/s | Secure tok/s | Slowdown | Peak expert B | Unselected hits |
-|---|---:|---:|---:|---:|---:|---:|
-| 8 KiB | 1 | 40.02 | 11.48 | 3.49x | 16,384 | 0 |
-| 8 KiB | 2 | 19.73 | 6.38 | 3.09x | 16,384 | 0 |
-| 4 KiB | 1 | 40.02 | 9.91 | 4.04x | 8,192 | 0 |
-| 4 KiB | 2 | 19.73 | 5.37 | 3.67x | 8,192 | 0 |
+| Package | top | Dense tok/s | Secure tok/s | Slowdown | Distinct B | Decrypted B | Peak B | Integrated B.us | Unselected hits |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 16 KiB | 1 | 31.40 | 12.71 | 2.47x | 3,538,944 | 58,693,248 | 25,216 | 36,291,407,168 | 0 |
+| 16 KiB | 2 | 15.38 | 7.28 | 2.11x | 3,538,944 | 117,386,496 | 25,216 | 72,595,753,856 | 0 |
+| 8 KiB | 1 | 31.40 | 11.30 | 2.78x | 3,538,944 | 63,643,968 | 16,384 | 26,703,370,144 | 0 |
+| 8 KiB | 2 | 15.38 | 6.29 | 2.45x | 3,538,944 | 127,287,936 | 16,384 | 53,497,531,616 | 0 |
+| 4 KiB | 1 | 31.40 | 9.70 | 3.24x | 3,538,944 | 60,357,312 | 8,192 | 16,289,829,472 | 0 |
+| 4 KiB | 2 | 15.38 | 5.27 | 2.92x | 3,538,944 | 120,714,624 | 8,192 | 32,652,053,408 | 0 |
 
 The 64-token window amortises the fixed start-up share over four times as many
 tokens. The earlier 16-token 23.69 tok/s came from the ablation app, whose
@@ -344,6 +347,78 @@ and every capture reports zero reads inside an unselected range and the five
 fail-closed negatives.
 
 Qualification: **PASS**. Energy per token: **BLOCKED**.
+
+The dense rate in this capture set is 31.40 tok/s, below the 40.02 tok/s in the
+previous 64-token capture, while the secure rate is unchanged. The board has no
+clock or power instrumentation, so this report does not attribute the
+difference. It uses only the same-run ratio, which is why the sweep below
+compares tiles inside one capture rather than across sessions.
+
+### Tile-size sweep on the trained checkpoint
+
+The same 64-token run repeats 4, 8 and 16 KiB packages built from the trained
+checkpoint. Every configuration matches the dense tokens, reads no unselected
+expert range and keeps peak expert plaintext at the package tile. The table
+above is the evidence; the comparison is:
+
+| Tile | Secure top-1 tok/s | Secure top-2 tok/s | Peak expert B | Integrated top-1 B.us | Decrypted top-1 B |
+|---|---:|---:|---:|---:|---:|
+| 4 KiB | 9.70 | 5.27 | 8,192 | 16,289,829,472 | 60,357,312 |
+| 8 KiB | 11.30 | 6.29 | 16,384 | 26,703,370,144 | 63,643,968 |
+| 16 KiB | 12.71 | 7.28 | 25,216 | 36,291,407,168 | 58,693,248 |
+
+16 KiB is 12.5% faster than 8 KiB at top-1 and 15.7% faster at top-2. Against
+4 KiB it is 31.0% and 38.1% faster. The cost is a 54% higher peak and a 36%
+higher integrated exposure than 8 KiB. Total decrypted bytes do not rise: 16
+KiB decodes 7.8% fewer plaintext bytes than 8 KiB and 2.8% fewer than 4 KiB,
+because it issues fewer tile reads for nearly the same selected rows.
+
+The sweep does not crown a single tile size. 16 KiB is not dominated on
+throughput, but it is not a free win either: the larger peak and integrated
+exposure are the price of the lower tile count. 8 KiB remains the
+residency-first default, 16 KiB is the latency option, and 4 KiB is the choice
+when peak exposure is the binding constraint. The earlier synthetic sweep still
+shows 32 KiB as dominated, so the useful range ends at 16 KiB.
+
+### Routing coverage over six prompts
+
+The 64-token sequence selects all eight experts, which alone cannot show
+whether selective execution keeps cumulative exposure below the full expert
+set. The routing study therefore runs six TinyStories-style prompts, 32 top-1
+generated tokens each, through one context per package. The counters are
+cumulative and monotonic, so a snapshot at a prompt boundary is the exact union
+across the prompts so far. All three captures agree; the numbers below are the
+8 KiB package.
+
+| Prompt | Selected experts | Selections per expert, e0..e7 | New distinct B, generated |
+|---:|---|---|---:|
+| 0 | e0 to e7 | 15,12,9,9,10,18,6,17 | 253,856 |
+| 1 | e0 to e7 | 9,9,11,17,10,13,7,20 | 0 |
+| 2 | e0 to e7 | 9,13,9,18,10,10,9,18 | 0 |
+| 3 | e0 to e7 | 9,13,8,23,11,9,8,15 | 0 |
+| 4 | e0 to e7 | 18,10,7,11,12,16,6,16 | 0 |
+| 5 | e0 to e7 | 14,12,7,16,13,9,9,16 | 0 |
+
+The result is sharper than the single-prompt run. The first prompt's 17-token
+prefill already selects all eight experts and exposes 3,285,088 B, or 92.8% of
+the 3,538,944 B of expert plaintext. Generated token 16 reaches 100%, and the
+five later prompts add no new expert plaintext at all. The 4 KiB and 16 KiB
+packages behave the same way: their prefill exposes 92.2% and 93.6%, and both
+reach 100% by generated token 16. Selection counts are identical across tile
+sizes because routing does not depend on the tile.
+
+For this geometry, a cumulative-exposure argument is only defensible inside
+the first prompt, and really only for the first 16 forwards. After that the
+union has saturated and selective execution is buying per-decision properties,
+not cumulative ones: an unselected range is never read, peak plaintext stays at
+one expert tile, and per-token read volume follows top-k rather than the full
+expert count. The cumulative reduction would last longer with more experts,
+fewer layers, narrower routing, or shorter sequences. With 8 experts and 3
+layers it is gone almost immediately, and the report says so rather than
+generalising from one 64-token prompt.
+
+The top-1 study is a lower bound on a top-2 run, which touches experts faster.
+Energy remains **BLOCKED**.
 
 ### Instrumentation overhead
 
@@ -470,11 +545,15 @@ The control build, not the profiled build, supplies the performance numbers.
   behaviour. It does not establish model quality. The tokens matching the dense
   path means the secure path executes the same model, not that the model is
   good.
-- The 16-token and 64-token sequences happen to select all 8 experts over the
-  sequence. The defensible selectivity claim is per decision: no unselected
-  expert range was read in any forward pass, and peak plaintext stayed at one
-  expert tile. A long sequence will eventually touch every expert range; that
-  does not weaken per-decision selectivity.
+- The 16-token and 64-token sequences select all 8 experts, and the six-prompt
+  routing study shows the cumulative union saturates during the first prompt.
+  The defensible selectivity claim stays per decision: no unselected expert
+  range was read in any forward pass, and peak plaintext stayed at one expert
+  tile. The study does mean that cumulative expert exposure is not a durable
+  advantage for this 8-expert, 3-layer geometry.
+- The tile sweep spans 4, 8 and 16 KiB on the trained checkpoint. Secure rates
+  were stable across sessions but the dense rate was not, so only same-run
+  ratios support the slowdown column.
 - The file-backed study is a storage ablation, not the acceptance path. It
   uses one profiled capture with three repetitions per mode, so read its
   ranking and the seek removal, not its absolute rate as a product number.
@@ -530,22 +609,40 @@ Install the pair and the two packages under a directory such as
 
 ```sh
 bash -lc 'source /home/dhruvk/esp/esp-idf-v5.4.4/export.sh >/dev/null 2>&1 &&
-  idf.py -C examples/moe_stream_exec -B /var/tmp/m3-real-accept \
+  idf.py -C examples/moe_stream_exec -B /var/tmp/m3-sweep \
     -DMOE_ACCEPT_M8=/sdcard/real/base.m8 \
     -DMOE_ACCEPT_MOE=/sdcard/real/base.moe \
     -DMOE_ACCEPT_PKG_A=/sdcard/real/pkg8k \
-    -DMOE_ACCEPT_PKG_B=/sdcard/real/pkg4k -p /dev/ttyACM0 flash'
+    -DMOE_ACCEPT_PKG_B=/sdcard/real/pkg4k \
+    -DMOE_ACCEPT_PKG_C=/sdcard/real/pkg16k \
+    -DMOE_ACCEPT_TILE_C=16384 \
+    -DMOE_ACCEPT_TOKENS=64 \
+    -DMOE_ROUTING_STUDY=1 -DMOE_STUDY_TOKENS=32 \
+    -p /dev/ttyACM0 flash'
+```
+
+Build the third package with the same host tool and key-free inputs:
+
+```sh
+python3 host/make_device_package.py \
+    /var/tmp/trained-moe/artifacts-final/pkg/moe39m-trained.m8 \
+    /var/tmp/trained-moe/pkgs/pkg16k \
+    --moe /var/tmp/trained-moe/artifacts-final/pkg/moe39m-trained.moe \
+    --tile-size 16384
 ```
 
 Run the same cache variables on `examples/moe_ablation` with
 `-DABLATION_PROFILE=1` and `0` for the two builds. Capture with
 `--reset` and the `ABLATION_DONE` marker. The real acceptance capture is
 `logs/m3-real/20261206T065210Z/`; the real ablation capture is
-`logs/perf/20261206T070254Z/`. Summarise the acceptance logs with:
+`logs/perf/20261206T070254Z/`; the three-run sweep and routing study is
+`logs/m3-sweep/20261206T115002Z/`. Summarise the logs with:
 
 ```sh
-tools/m3_accept_report.py --json logs/m3-real/<stamp>/summary.json \
-    --md logs/m3-real/<stamp>/summary.md logs/m3-real/<stamp>/serial_r*.log
+tools/m3_accept_report.py --json logs/m3-sweep/<stamp>/summary.json \
+    --md logs/m3-sweep/<stamp>/summary.md logs/m3-sweep/<stamp>/serial_r*.log
+tools/m3_routing_report.py --json logs/m3-sweep/<stamp>/routing.json \
+    --md logs/m3-sweep/<stamp>/routing.md logs/m3-sweep/<stamp>/serial_r*.log
 ```
 
 The raw `serial_r*.log` files are the primary evidence. The derived
@@ -553,12 +650,8 @@ The raw `serial_r*.log` files are the primary evidence. The derived
 
 ## Next
 
-1. Measure a tile-size sweep on the real artifact. The 8 KiB advantage is
-   larger there than on the synthetic fixture, but peak residency and package
-   entries both change.
-2. Re-run the real acceptance with a longer sequence that does not select every
-   expert, so `distinct_expert_bytes` demonstrates selectivity over time as well
-   as per decision.
-3. M4 key provisioning, eFuse-backed trust, rollback protection and
+1. Extend the routing study to a model with more experts and fewer layers,
+   where the cumulative union does not saturate in the first prompt.
+2. M4 key provisioning, eFuse-backed trust, rollback protection and
    device-authenticated measurement stay deferred. They are a different problem
    from the M1 to M3 confidentiality cost.

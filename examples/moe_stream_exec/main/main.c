@@ -74,13 +74,17 @@ static const size_t MAX_MANIFEST = 4u * 1024u * 1024u;
 static const size_t MAX_PAYLOAD = 8u * 1024u * 1024u;
 static const size_t MAX_KEY = 8u * 1024u;
 
-// Two tile sizes are enough to show that the bound tracks the package tile.
+// The bound tracks the package tile. A and B are the acceptance pair; C is the
+// optional third point of the tile-size sweep.
 static const struct {
     const char *dir;
     size_t tile;
 } PACKAGES[] = {
     { MOE_ACCEPT_PKG_A, 8192 },
     { MOE_ACCEPT_PKG_B, 4096 },
+#ifdef MOE_ACCEPT_PKG_C
+    { MOE_ACCEPT_PKG_C, MOE_ACCEPT_TILE_C },
+#endif
 };
 
 static sdmmc_card_t *s_card = NULL;
@@ -604,6 +608,135 @@ static bool run_package(const char *dir, size_t expect_tile, int k,
     return true;
 }
 
+// ------------------------------------------------------- routing study --
+
+#if MOE_ROUTING_STUDY
+// Several TinyStories-style openings, fed through one context in order. The
+// exposure counters are cumulative, so a snapshot after every generated token
+// gives both the per-prompt delta and the exact cumulative union of decrypted
+// bytes. A separate fixture per package keeps each tile size independent.
+static const char *STUDY_PROMPTS[] = {
+    "Once upon a time",
+    "One day, a little girl named Lily",
+    "The big dog ran to the park",
+    "Tom and Sam went to the river",
+    "The cat was happy, so",
+    "In the morning, a small bird",
+};
+
+static void routing_study(const char *dir, size_t expect_tile)
+{
+    static fixture_t fx;
+    int rc = fixture_open(&fx, dir);
+    if (rc != RT_SEC_OK) {
+        printf("SKIPPED  study %s: open %s\n", dir, rt_sec_strerror(rc));
+        fixture_close(&fx);
+        return;
+    }
+    if (fx.sm.pkg.tile_size != expect_tile) {
+        printf("FAIL  study %s: package tile %u, expected %u\n", dir,
+               (unsigned)fx.sm.pkg.tile_size, (unsigned)expect_tile);
+        g_failures++;
+    }
+    rc = rt_sec_moe_set_top_k(&fx.smm, 1);
+    if (rc != RT_SEC_OK) {
+        printf("FAIL  study %s: top_k=1 rc=%s\n", dir, rt_sec_strerror(rc));
+        g_failures++;
+        fixture_close(&fx);
+        return;
+    }
+
+    uint64_t full = 0;
+    printf("STUDY pkg=%s tile=%u experts=%u tokens=%d prompts=%u expert_full=",
+           dir, (unsigned)fx.sm.pkg.tile_size, (unsigned)fx.smm.experts,
+           MOE_STUDY_TOKENS,
+           (unsigned)(sizeof(STUDY_PROMPTS) / sizeof(STUDY_PROMPTS[0])));
+    for (uint32_t e = 0; e < fx.smm.experts; e++) {
+        uint64_t bytes = 0;
+        for (uint32_t t = 0; t < 6; t++) {
+            bytes += fx.sm.pkg.entries[fx.smm.expert_entry[e][t]]
+                         .plaintext_bytes;
+        }
+        full += bytes;
+        printf("%se%u:%llu", e ? "," : "", (unsigned)e,
+               (unsigned long long)bytes);
+    }
+    printf(" full_total=%llu B\n", (unsigned long long)full);
+
+    int pos = 0;
+    for (uint32_t p = 0;
+         p < sizeof(STUDY_PROMPTS) / sizeof(STUDY_PROMPTS[0]); p++) {
+        int ids[MAX_PROMPT_IDS];
+        int n = rt_sec_model_encode(&fx.sm, STUDY_PROMPTS[p], 1, ids,
+                                    MAX_PROMPT_IDS);
+        if (n <= 0) {
+            printf("FAIL  study %s: prompt %u encode rc=%s\n", dir,
+                   (unsigned)p, rt_sec_strerror(n));
+            g_failures++;
+            break;
+        }
+        rc = RT_SEC_OK;
+        for (int i = 0; i < n; i++) {
+            rc = rt_sec_model_forward(&fx.sm, ids[i], pos++,
+                                      fx.sm.llm.logits);
+            if (rc != RT_SEC_OK) {
+                printf("FAIL  study %s: prefill rc=%s\n", dir,
+                       rt_sec_strerror(rc));
+                g_failures++;
+                break;
+            }
+        }
+        if (rc != RT_SEC_OK) {
+            break;
+        }
+
+        rt_sec_moe_stats_t start;
+        rt_sec_moe_get_stats(&fx.smm, &start);
+        printf("STUDY pkg=%s prompt=%u start pos=%d distinct=%llu "
+               "decrypted=%llu counts=",
+               dir, (unsigned)p, pos,
+               (unsigned long long)start.expert_distinct_bytes,
+               (unsigned long long)start.expert_decrypted_bytes);
+        for (uint32_t e = 0; e < fx.smm.experts; e++) {
+            printf("%s%u", e ? "," : "", (unsigned)start.route_count[e]);
+        }
+        printf("\n");
+
+        for (int t = 0; t < MOE_STUDY_TOKENS && pos < fx.sm.llm.ctx; t++) {
+            int best = argmax(fx.sm.llm.logits, fx.sm.llm.vocab_size);
+            rc = rt_sec_model_forward(&fx.sm, best, pos++, fx.sm.llm.logits);
+            if (rc != RT_SEC_OK) {
+                printf("FAIL  study %s: forward rc=%s\n", dir,
+                       rt_sec_strerror(rc));
+                g_failures++;
+                break;
+            }
+            rt_sec_moe_note_token(&fx.smm);
+            rt_sec_moe_stats_t st;
+            rt_sec_moe_get_stats(&fx.smm, &st);
+            printf("STUDY pkg=%s prompt=%u token=%d pos=%d distinct=%llu "
+                   "decrypted=%llu peak=%llu integrated=%llu calls=%u "
+                   "distinct_selected=%u counts=",
+                   dir, (unsigned)p, t + 1, pos,
+                   (unsigned long long)st.expert_distinct_bytes,
+                   (unsigned long long)st.expert_decrypted_bytes,
+                   (unsigned long long)st.expert_peak_bytes,
+                   (unsigned long long)st.expert_integrated_byte_us,
+                   (unsigned)st.route_calls, (unsigned)st.distinct_selected);
+            for (uint32_t e = 0; e < fx.smm.experts; e++) {
+                printf("%s%u", e ? "," : "",
+                       (unsigned)st.route_count[e]);
+            }
+            printf("\n");
+        }
+        if (rc != RT_SEC_OK) {
+            break;
+        }
+    }
+    fixture_close(&fx);
+}
+#endif
+
 // ----------------------------------------------------------- test D: negatives --
 
 static void test_tamper_selected(const char *dir)
@@ -841,6 +974,18 @@ void app_main(void)
             }
         }
     }
+
+#if MOE_ROUTING_STUDY
+    if (any) {
+        for (size_t i = 0; i < sizeof(PACKAGES) / sizeof(PACKAGES[0]); i++) {
+            char path[256];
+            snprintf(path, sizeof(path), "%s/manifest.bin", PACKAGES[i].dir);
+            if (access(path, R_OK) == 0) {
+                routing_study(PACKAGES[i].dir, PACKAGES[i].tile);
+            }
+        }
+    }
+#endif
 
     printf("INFO  energy: BLOCKED, no current-sense instrument (docs/ENERGY.md)\n");
     printf(g_failures ? "FAIL  %d failure(s)\n" : "PASS  0 failure(s)\n",

@@ -29,8 +29,8 @@ SECURE = re.compile(
     r"^INFO  (\S+): top=(\d) tile=(\d+) us=(\d+) tok_per_s=([\d.]+) "
     r"route_calls=(\d+) selected=(\d+) unselected=(\d+)$")
 EXPERT = re.compile(
-    r"^INFO  (\S+): expert cipher=\d+ B plain=\d+ B distinct=(\d+) B "
-    r"peak=(\d+) B integrated=\d+ B\.us$")
+    r"^INFO  (\S+): expert cipher=(\d+) B plain=(\d+) B distinct=(\d+) B "
+    r"peak=(\d+) B integrated=(\d+) B\.us$")
 SELECT = re.compile(
     r"^INFO  (\S+): selectivity reads=\d+ unselected_hits=(\d+)$")
 CFG = re.compile(
@@ -57,6 +57,7 @@ def parse(paths):
             "dense": {},
             "tokens": {},
             "packages": {},
+            "last_entry": None,
             "config": None,
             "passes": [],
             "failures": 0,
@@ -79,28 +80,37 @@ def parse(paths):
             match = SECURE.match(line)
             if match:
                 pkg = match.group(1)
-                run["packages"].setdefault(pkg, {}).setdefault(
-                    int(match.group(2)), {})["timing"] = {
-                        "tile": int(match.group(3)),
-                        "us": int(match.group(4)),
-                        "tok_per_s": float(match.group(5)),
-                        "route_calls": int(match.group(6)),
-                        "selected": int(match.group(7)),
-                        "unselected": int(match.group(8)),
-                    }
+                top = int(match.group(2))
+                entry = run["packages"].setdefault(pkg, {}).setdefault(top, {})
+                entry["timing"] = {
+                    "tile": int(match.group(3)),
+                    "us": int(match.group(4)),
+                    "tok_per_s": float(match.group(5)),
+                    "route_calls": int(match.group(6)),
+                    "selected": int(match.group(7)),
+                    "unselected": int(match.group(8)),
+                }
+                run["last_entry"] = entry
                 continue
             match = EXPERT.match(line)
             if match:
-                pkg = match.group(1)
-                for entry in run["packages"].get(pkg, {}).values():
-                    entry["distinct_expert_bytes"] = int(match.group(2))
-                    entry["peak_expert_bytes"] = int(match.group(3))
+                entry = run["last_entry"]
+                if entry is None:
+                    errors.append(f"{path}: exposure line before a timing")
+                    continue
+                entry["cipher_expert_bytes"] = int(match.group(2))
+                entry["decrypted_expert_bytes"] = int(match.group(3))
+                entry["distinct_expert_bytes"] = int(match.group(4))
+                entry["peak_expert_bytes"] = int(match.group(5))
+                entry["integrated_expert_byte_us"] = int(match.group(6))
                 continue
             match = SELECT.match(line)
             if match:
-                pkg = match.group(1)
-                for entry in run["packages"].get(pkg, {}).values():
-                    entry["unselected_hits"] = int(match.group(2))
+                entry = run["last_entry"]
+                if entry is None:
+                    errors.append(f"{path}: selectivity line before a timing")
+                    continue
+                entry["unselected_hits"] = int(match.group(2))
                 continue
             match = CFG.match(line)
             if match and run["config"] is None:
@@ -171,7 +181,9 @@ def summarise(runs):
                 cell = group.setdefault(top, {
                     "tile": entry["timing"]["tile"],
                     "us": [], "tok_per_s": [], "peak_expert_bytes": [],
-                    "distinct_expert_bytes": [], "unselected_hits": [],
+                    "distinct_expert_bytes": [], "decrypted_expert_bytes": [],
+                    "cipher_expert_bytes": [],
+                    "integrated_expert_byte_us": [], "unselected_hits": [],
                     "route_calls": [], "selected": [], "unselected": [],
                 })
                 cell["us"].append(entry["timing"]["us"])
@@ -179,6 +191,12 @@ def summarise(runs):
                 cell["peak_expert_bytes"].append(entry["peak_expert_bytes"])
                 cell["distinct_expert_bytes"].append(
                     entry["distinct_expert_bytes"])
+                cell["decrypted_expert_bytes"].append(
+                    entry["decrypted_expert_bytes"])
+                cell["cipher_expert_bytes"].append(
+                    entry["cipher_expert_bytes"])
+                cell["integrated_expert_byte_us"].append(
+                    entry["integrated_expert_byte_us"])
                 cell["unselected_hits"].append(entry["unselected_hits"])
                 cell["route_calls"].append(entry["timing"]["route_calls"])
                 cell["selected"].append(entry["timing"]["selected"])
@@ -188,8 +206,9 @@ def summarise(runs):
             cell["us"] = median(cell["us"])
             cell["tok_per_s"] = median(cell["tok_per_s"])
             for key in ("peak_expert_bytes", "distinct_expert_bytes",
-                        "unselected_hits", "route_calls", "selected",
-                        "unselected"):
+                        "decrypted_expert_bytes", "cipher_expert_bytes",
+                        "integrated_expert_byte_us", "unselected_hits",
+                        "route_calls", "selected", "unselected"):
                 cell[key] = median(cell[key])
             cell["slowdown"] = (dense[top]["tok_per_s"] / cell["tok_per_s"]
                                 if cell["tok_per_s"] else None)
@@ -223,23 +242,33 @@ def markdown(report):
             "Model: dim %d, hidden %d, %d layers, %d experts."
             % (cfg["dim"], cfg["hidden"], cfg["layers"], cfg["experts"]))
         lines.append("")
+    tiles = sorted({cell["tile"]
+                    for tops in report["packages"].values()
+                    for cell in tops.values()})
+    tile_text = ", ".join("%d KiB" % (tile // 1024) for tile in tiles)
     lines.append("Prompt \"Once upon a time\", %d greedy tokens, top-1 and "
-                 "top-2, 8 KiB and 4 KiB tiles." % report["token_count"])
+                 "top-2, %s tiles." % (report["token_count"], tile_text))
     lines.append("")
     lines.append("| Package | top | tile | dense tok/s | secure tok/s | "
-                 "Slowdown | Peak expert B | Unselected hits |")
-    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|")
+                 "Slowdown | Distinct B | Decrypted B | Peak B | "
+                 "Integrated B.us | Unselected hits |")
+    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     for pkg in sorted(report["packages"]):
         for top in sorted(report["packages"][pkg]):
             cell = report["packages"][pkg][top]
             lines.append(
-                "| %s | %d | %d | %.2f | %.2f | %.2fx | %d | %d |" % (
+                "| %s | %d | %d | %.2f | %.2f | %.2fx | %d | %d | %d | %d | "
+                "%d |" % (
                     pkg, top, cell["tile"], report["dense"][top]["tok_per_s"],
                     cell["tok_per_s"], cell["slowdown"],
-                    cell["peak_expert_bytes"], cell["unselected_hits"]))
+                    cell["distinct_expert_bytes"],
+                    cell["decrypted_expert_bytes"],
+                    cell["peak_expert_bytes"],
+                    cell["integrated_expert_byte_us"],
+                    cell["unselected_hits"]))
     lines.append("")
     lines.append("All captures report %d greedy tokens matching the resident "
-                 "dense baseline at both tile sizes and both top-k settings, "
+                 "dense baseline at every tile size and both top-k settings, "
                  "zero unselected expert reads, and the five fail-closed "
                  "negative cases." % report["token_count"])
     lines.append("")
@@ -264,10 +293,13 @@ def self_test():
         "  cfg dim=64 hidden=736 layers=3 experts=8",
         "INFO  /pkg: top=1 tile=8192 us=400 tok_per_s=2.50 "
         "route_calls=9 selected=9 unselected=63",
-        "INFO  /pkg: top=2 tile=8192 us=600 tok_per_s=1.67 "
-        "route_calls=9 selected=18 unselected=54",
         "INFO  /pkg: expert cipher=1 B plain=1 B distinct=4096 B peak=8192 B "
         "integrated=1 B.us",
+        "INFO  /pkg: selectivity reads=9 unselected_hits=0",
+        "INFO  /pkg: top=2 tile=8192 us=600 tok_per_s=1.67 "
+        "route_calls=9 selected=18 unselected=54",
+        "INFO  /pkg: expert cipher=2 B plain=2 B distinct=4096 B peak=8192 B "
+        "integrated=2 B.us",
         "INFO  /pkg: selectivity reads=9 unselected_hits=0",
         "PASS  /pkg: top-1 3 greedy tokens match the dense baseline",
         "PASS  /pkg: top-2 3 greedy tokens match the dense baseline",

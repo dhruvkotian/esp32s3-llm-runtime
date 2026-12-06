@@ -1,0 +1,125 @@
+{
+  "config": {
+    "dim": 64,
+    "experts": 8,
+    "hidden": 736,
+    "layers": 3
+  },
+  "dense": {
+    "1": {
+      "tok_per_s": 31.4,
+      "us": 2038513
+    },
+    "2": {
+      "tok_per_s": 15.38,
+      "us": 4161264
+    }
+  },
+  "energy": "BLOCKED",
+  "packages": {
+    "/sdcard/real/pkg16k": {
+      "1": {
+        "cipher_expert_bytes": 58864320,
+        "decrypted_expert_bytes": 58693248,
+        "distinct_expert_bytes": 3538944,
+        "integrated_expert_byte_us": 36291407168,
+        "peak_expert_bytes": 25216,
+        "route_calls": 243,
+        "selected": 243,
+        "slowdown": 2.470495672698662,
+        "tile": 16384,
+        "tok_per_s": 12.71,
+        "unselected": 1701,
+        "unselected_hits": 0,
+        "us": 5034812
+      },
+      "2": {
+        "cipher_expert_bytes": 117728640,
+        "decrypted_expert_bytes": 117386496,
+        "distinct_expert_bytes": 3538944,
+        "integrated_expert_byte_us": 72595753856,
+        "peak_expert_bytes": 25216,
+        "route_calls": 243,
+        "selected": 486,
+        "slowdown": 2.1126373626373627,
+        "tile": 16384,
+        "tok_per_s": 7.28,
+        "unselected": 1458,
+        "unselected_hits": 0,
+        "us": 8790808
+      }
+    },
+    "/sdcard/real/pkg4k": {
+      "1": {
+        "cipher_expert_bytes": 60943104,
+        "decrypted_expert_bytes": 60357312,
+        "distinct_expert_bytes": 3538944,
+        "integrated_expert_byte_us": 16289829472,
+        "peak_expert_bytes": 8192,
+        "route_calls": 243,
+        "selected": 243,
+        "slowdown": 3.2371134020618557,
+        "tile": 4096,
+        "tok_per_s": 9.7,
+        "unselected": 1701,
+        "unselected_hits": 0,
+        "us": 6595725
+      },
+      "2": {
+        "cipher_expert_bytes": 121886208,
+        "decrypted_expert_bytes": 120714624,
+        "distinct_expert_bytes": 3538944,
+        "integrated_expert_byte_us": 32652053408,
+        "peak_expert_bytes": 8192,
+        "route_calls": 243,
+        "selected": 486,
+        "slowdown": 2.9184060721062624,
+        "tile": 4096,
+        "tok_per_s": 5.27,
+        "unselected": 1458,
+        "unselected_hits": 0,
+        "us": 12145113
+      }
+    },
+    "/sdcard/real/pkg8k": {
+      "1": {
+        "cipher_expert_bytes": 63955008,
+        "decrypted_expert_bytes": 63643968,
+        "distinct_expert_bytes": 3538944,
+        "integrated_expert_byte_us": 26703370144,
+        "peak_expert_bytes": 16384,
+        "route_calls": 243,
+        "selected": 243,
+        "slowdown": 2.7787610619469025,
+        "tile": 8192,
+        "tok_per_s": 11.3,
+        "unselected": 1701,
+        "unselected_hits": 0,
+        "us": 5662138
+      },
+      "2": {
+        "cipher_expert_bytes": 127910016,
+        "decrypted_expert_bytes": 127287936,
+        "distinct_expert_bytes": 3538944,
+        "integrated_expert_byte_us": 53497531616,
+        "peak_expert_bytes": 16384,
+        "route_calls": 243,
+        "selected": 486,
+        "slowdown": 2.4451510333863276,
+        "tile": 8192,
+        "tok_per_s": 6.29,
+        "unselected": 1458,
+        "unselected_hits": 0,
+        "us": 10175189
+      }
+    }
+  },
+  "runs": 3,
+  "sources": [
+    "logs/m3-sweep/20261206T115002Z/serial_r1.log",
+    "logs/m3-sweep/20261206T115002Z/serial_r2.log",
+    "logs/m3-sweep/20261206T115002Z/serial_r3.log"
+  ],
+  "status": "PASS",
+  "token_count": 64
+}

@@ -1,0 +1,830 @@
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x2b (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2810,len:0x1564
+load:0x403c8700,len:0x4
+load:0x403c8704,len:0xd24
+load:0x403cb700,len:0x2ed4
+entry 0x403c8928
+I (27) boot: ESP-IDF v5.4.4 2nd stage bootloader
+I (27) boot: compile time Dec  6 2026 17:18:41
+I (27) boot: Multicore bootloader
+I (27) boot: chip revision: v0.2
+I (30) boot: efuse block revision: v1.3
+I (34) boot.esp32s3: Boot SPI Speed : 80MHz
+I (37) boot.esp32s3: SPI Mode       : DIO
+I (41) boot.esp32s3: SPI Flash Size : 16MB
+I (45) boot: Enabling RNG early entropy source...
+I (49) boot: Partition Table:
+I (52) boot: ## Label            Usage          Type ST Offset   Length
+I (58) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (65) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (71) boot:  2 factory          factory app      00 00 00010000 00100000
+I (78) boot: End of partition table
+I (81) esp_image: segment 0: paddr=00010020 vaddr=3c050020 size=13450h ( 78928) map
+I (103) esp_image: segment 1: paddr=00023478 vaddr=3fc93400 size=0369ch ( 13980) load
+I (106) esp_image: segment 2: paddr=00026b1c vaddr=40374000 size=094fch ( 38140) load
+I (115) esp_image: segment 3: paddr=00030020 vaddr=42000020 size=45b5ch (285532) map
+I (165) esp_image: segment 4: paddr=00075b84 vaddr=4037d4fc size=05e04h ( 24068) load
+I (171) esp_image: segment 5: paddr=0007b990 vaddr=50000000 size=0001ch (    28) load
+I (177) boot: Loaded app from partition at offset 0x10000
+I (177) boot: Disabling RNG early entropy source...
+I (191) octal_psram: vendor id    : 0x0d (AP)
+I (191) octal_psram: dev id       : 0x02 (generation 3)
+I (191) octal_psram: density      : 0x03 (64 Mbit)
+I (194) octal_psram: good-die     : 0x01 (Pass)
+I (198) octal_psram: Latency      : 0x01 (Fixed)
+I (202) octal_psram: VCC          : 0x01 (3V)
+I (206) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (211) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (216) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (221) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (226) octal_psram: DriveStrength: 0x00 (1/1)
+I (231) MSPI Timing: PSRAM timing tuning index: 5
+I (234) esp_psram: Found 8MB PSRAM device
+I (238) esp_psram: Speed: 80MHz
+I (241) cpu_start: Multicore app
+I (657) esp_psram: SPI SRAM memory test OK
+I (665) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (666) cpu_start: Pro cpu start user code
+I (666) cpu_start: cpu freq: 240000000 Hz
+I (668) app_init: Application information:
+I (671) app_init: Project name:     moe_stream_exec
+I (676) app_init: App version:      p4.3-runtime-baseline-m3-perf-1
+I (682) app_init: Compile time:     Dec  6 2026 17:18:19
+I (687) app_init: ELF file SHA256:  ab39455f9...
+I (691) app_init: ESP-IDF:          v5.4.4
+I (695) efuse_init: Min chip rev:     v0.0
+I (699) efuse_init: Max chip rev:     v0.99 
+I (703) efuse_init: Chip rev:         v0.2
+I (707) heap_init: Initializing. RAM available for dynamic allocation:
+I (713) heap_init: At 3FCB2FC0 len 00036750 (217 KiB): RAM
+I (718) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (723) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (729) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (734) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+I (741) spi_flash: detected chip: boya
+I (744) spi_flash: flash io: dio
+I (747) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (753) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (760) main_task: Started on CPU0
+I (763) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (771) main_task: Calling app_main()
+MOE_STREAM_EXEC ready
+I (776) gpio: GPIO[39]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (784) gpio: GPIO[38]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (793) gpio: GPIO[40]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+blob ok: 512000 B, name="trained moe39m 8e e0" build="packer1 0a9aadace180"
+  cfg dim=64 hidden=736 layers=3 heads=8 kv=4 vocab=259 seq=512 ctx=512
+  payload q=477376 scales=21772 norms=1792 tokenizer=6227 @ 500940
+  sanity prompt=0 top0 crc=0x00000000
+exp/silu tables built in 2549 us
+rotary table 512 x 32 built in 108088 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 499148 B (largest block 131072 B), allocating biggest-first
+int8 weights placed: 36864 B internal SRAM, 440512 B PSRAM (slab no)
+tokenizer: vocab=259 max_token_len=7
+blob has no sanity fingerprint
+sidecar ok: 3549184 B, name="trained moe39m 8e" build="trained-moe 1"
+  cfg dim=64 hidden=736 layers=3 experts=8 model_crc=0x00000000
+  version 3, layer_mask 0x00000007
+  router 6144 B, expert 442368 B x 8, w1q=141312 w2q=141312 w3q=141312
+bound 8 experts to 3 of 3 layers (access mode 1: arena copy); arena w1 2208x64/64 w2 192x736/736 w3 2208x64/64
+source resident, policy 0, hot set 0 x 0 B = 0 B
+attn worker ready on core 1 (caller 0, policy auto)
+blob ok: 512000 B, name="trained moe39m 8e e0" build="packer1 0a9aadace180"
+  cfg dim=64 hidden=736 layers=3 heads=8 kv=4 vocab=259 seq=512 ctx=512
+  payload q=477376 scales=21772 norms=1792 tokenizer=6227 @ 500940
+  sanity prompt=0 top0 crc=0x00000000
+rotary table 512 x 32 built in 108109 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 499148 B (largest block 131072 B), allocating biggest-first
+int8 weights placed: 36864 B internal SRAM, 440512 B PSRAM (slab no)
+tokenizer: vocab=259 max_token_len=7
+blob has no sanity fingerprint
+sidecar ok: 3549184 B, name="trained moe39m 8e" build="trained-moe 1"
+  cfg dim=64 hidden=736 layers=3 experts=8 model_crc=0x00000000
+  version 3, layer_mask 0x00000007
+  router 6144 B, expert 442368 B x 8, w1q=141312 w2q=141312 w3q=141312
+bound 8 experts to 3 of 3 layers (access mode 1: arena copy); arena w1 2208x64/64 w2 192x736/736 w3 2208x64/64
+source resident, policy 0, hot set 0 x 0 B = 0 B
+attn worker ready on core 1 (caller 0, policy auto)
+INFO  dense top-1 tokens:47,35,119,107,104,117,104,35,122,100,118,35,100,35,111,108,119,119,111,104,35,106,108,117,111,35,113,100,112,104,103,35,79,108,111,124,49,35,86,107,104,35,111,114,121,104,103,35,119,114,35,115,111,100,124,35,122,108,119,107,35,107,108,118
+INFO  dense top-2 tokens:47,35,119,107,104,117,104,35,122,100,118,35,100,35,101,108,106,35,101,114,124,35,113,100,112,104,103,35,87,108,112,49,35,87,108,112,35,111,114,121,104,103,35,119,114,35,115,111,100,124,35,122,108,119,107,35,107,108,118,35,105,117,108,104
+INFO  dense top-1: us=2038552 tok_per_s=31.39
+INFO  dense top-2: us=4161264 tok_per_s=15.38
+rotary table 512 x 32 built in 108102 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg8k: top-1 64 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg8k: top=1 tile=8192 us=5662778 tok_per_s=11.30 route_calls=243 selected=243 unselected=1701
+INFO  /sdcard/real/pkg8k: expert cipher=63955008 B plain=63643968 B distinct=3538944 B peak=16384 B integrated=26670981536 B.us
+INFO  /sdcard/real/pkg8k: backbone cipher=9288432 B plain=9205488 B distinct=56780 B peak=9228 B integrated=3253685596 B.us
+INFO  /sdcard/real/pkg8k: expert selection e0=37 e1=34 e2=20 e3=37 e4=24 e5=30 e6=24 e7=37 distinct_selected=8
+INFO  /sdcard/real/pkg8k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg8k: router cipher=1500768 B plain=1492992 B distinct=6144 B peak=6144 B integrated=261550080 B.us
+INFO  /sdcard/real/pkg8k: buffers q8=8224 scale=8224 verify=8224 join=512 scratch=256
+INFO  /sdcard/real/pkg8k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg8k: loader plaintext peak bound=44127 B (resident=12115 + backbone=9228 + expert=16384 + router=6144 + scratch=256)
+INFO  /sdcard/real/pkg8k: selectivity reads=152 unselected_hits=0
+PASS  /sdcard/real/pkg8k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108098 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg4k: top-1 64 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg4k: top=1 tile=4096 us=6595306 tok_per_s=9.70 route_calls=243 selected=243 unselected=1701
+INFO  /sdcard/real/pkg4k: expert cipher=60943104 B plain=60357312 B distinct=3538944 B peak=8192 B integrated=16297011104 B.us
+INFO  /sdcard/real/pkg4k: backbone cipher=6480648 B plain=6387336 B distinct=56780 B peak=5132 B integrated=1811068668 B.us
+INFO  /sdcard/real/pkg4k: expert selection e0=37 e1=34 e2=20 e3=37 e4=24 e5=30 e6=24 e7=37 distinct_selected=8
+INFO  /sdcard/real/pkg4k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg4k: router cipher=837216 B plain=829440 B distinct=6144 B peak=4096 B integrated=110786560 B.us
+INFO  /sdcard/real/pkg4k: buffers q8=4128 scale=4128 verify=4128 join=256 scratch=256
+INFO  /sdcard/real/pkg4k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg4k: loader plaintext peak bound=29791 B (resident=12115 + backbone=5132 + expert=8192 + router=4096 + scratch=256)
+INFO  /sdcard/real/pkg4k: selectivity reads=262 unselected_hits=0
+PASS  /sdcard/real/pkg4k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108107 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=16384 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg16k: top-1 64 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg16k: top=1 tile=16384 us=5030918 tok_per_s=12.72 route_calls=243 selected=243 unselected=1701
+INFO  /sdcard/real/pkg16k: expert cipher=58864320 B plain=58693248 B distinct=3538944 B peak=25216 B integrated=36330019072 B.us
+INFO  /sdcard/real/pkg16k: backbone cipher=12517092 B plain=12439332 B distinct=56780 B peak=17420 B integrated=5604121084 B.us
+INFO  /sdcard/real/pkg16k: expert selection e0=37 e1=34 e2=20 e3=37 e4=24 e5=30 e6=24 e7=37 distinct_selected=8
+INFO  /sdcard/real/pkg16k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg16k: router cipher=1500768 B plain=1492992 B distinct=6144 B peak=6144 B integrated=261181440 B.us
+INFO  /sdcard/real/pkg16k: buffers q8=16416 scale=16416 verify=16416 join=1024 scratch=256
+INFO  /sdcard/real/pkg16k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg16k: loader plaintext peak bound=61151 B (resident=12115 + backbone=17420 + expert=25216 + router=6144 + scratch=256)
+INFO  /sdcard/real/pkg16k: selectivity reads=96 unselected_hits=0
+PASS  /sdcard/real/pkg16k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108099 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg8k: top-2 64 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg8k: top=2 tile=8192 us=10179188 tok_per_s=6.29 route_calls=243 selected=486 unselected=1458
+INFO  /sdcard/real/pkg8k: expert cipher=127910016 B plain=127287936 B distinct=3538944 B peak=16384 B integrated=53497531616 B.us
+INFO  /sdcard/real/pkg8k: backbone cipher=9288432 B plain=9205488 B distinct=56780 B peak=9228 B integrated=3270630668 B.us
+INFO  /sdcard/real/pkg8k: expert selection e0=43 e1=61 e2=42 e3=90 e4=57 e5=60 e6=56 e7=77 distinct_selected=8
+INFO  /sdcard/real/pkg8k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg8k: router cipher=1500768 B plain=1492992 B distinct=6144 B peak=6144 B integrated=260505600 B.us
+INFO  /sdcard/real/pkg8k: buffers q8=8224 scale=8224 verify=8224 join=512 scratch=256
+INFO  /sdcard/real/pkg8k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg8k: loader plaintext peak bound=44127 B (resident=12115 + backbone=9228 + expert=16384 + router=6144 + scratch=256)
+INFO  /sdcard/real/pkg8k: selectivity reads=152 unselected_hits=0
+PASS  /sdcard/real/pkg8k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108104 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg4k: top-2 64 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg4k: top=2 tile=4096 us=12151214 tok_per_s=5.27 route_calls=243 selected=486 unselected=1458
+INFO  /sdcard/real/pkg4k: expert cipher=121886208 B plain=120714624 B distinct=3538944 B peak=8192 B integrated=32617465760 B.us
+INFO  /sdcard/real/pkg4k: backbone cipher=6480648 B plain=6387336 B distinct=56780 B peak=5132 B integrated=1819153700 B.us
+INFO  /sdcard/real/pkg4k: expert selection e0=43 e1=61 e2=42 e3=90 e4=57 e5=60 e6=56 e7=77 distinct_selected=8
+INFO  /sdcard/real/pkg4k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg4k: router cipher=837216 B plain=829440 B distinct=6144 B peak=4096 B integrated=109019136 B.us
+INFO  /sdcard/real/pkg4k: buffers q8=4128 scale=4128 verify=4128 join=256 scratch=256
+INFO  /sdcard/real/pkg4k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg4k: loader plaintext peak bound=29791 B (resident=12115 + backbone=5132 + expert=8192 + router=4096 + scratch=256)
+INFO  /sdcard/real/pkg4k: selectivity reads=262 unselected_hits=0
+PASS  /sdcard/real/pkg4k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108097 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=16384 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg16k: top-2 64 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg16k: top=2 tile=16384 us=8790556 tok_per_s=7.28 route_calls=243 selected=486 unselected=1458
+INFO  /sdcard/real/pkg16k: expert cipher=117728640 B plain=117386496 B distinct=3538944 B peak=25216 B integrated=72595753856 B.us
+INFO  /sdcard/real/pkg16k: backbone cipher=12517092 B plain=12439332 B distinct=56780 B peak=17420 B integrated=5586703100 B.us
+INFO  /sdcard/real/pkg16k: expert selection e0=43 e1=61 e2=42 e3=90 e4=57 e5=60 e6=56 e7=77 distinct_selected=8
+INFO  /sdcard/real/pkg16k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg16k: router cipher=1500768 B plain=1492992 B distinct=6144 B peak=6144 B integrated=259756032 B.us
+INFO  /sdcard/real/pkg16k: buffers q8=16416 scale=16416 verify=16416 join=1024 scratch=256
+INFO  /sdcard/real/pkg16k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg16k: loader plaintext peak bound=61151 B (resident=12115 + backbone=17420 + expert=25216 + router=6144 + scratch=256)
+INFO  /sdcard/real/pkg16k: selectivity reads=96 unselected_hits=0
+PASS  /sdcard/real/pkg16k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108102 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  tamper: selected expert rejected (tile authentication failed)
+rotary table 512 x 32 built in 108108 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  substitution: expert-ID swap rejected (tile authentication failed)
+PASS  directory: modified entry rejected by signature
+PASS  truncation: short payload rejected (field out of bounds)
+rotary table 512 x 32 built in 108100 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+PASS  routing: invalid top-k, expert id and double bind rejected
+rotary table 512 x 32 built in 108103 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+STUDY pkg=/sdcard/real/pkg8k tile=8192 experts=8 tokens=32 prompts=6 expert_full=e0:442368,e1:442368,e2:442368,e3:442368,e4:442368,e5:442368,e6:442368,e7:442368 full_total=3538944 B
+attn worker ready on core 1 (caller 0, policy auto)
+STUDY pkg=/sdcard/real/pkg8k prompt=0 start pos=17 distinct=3285088 decrypted=13357376 counts=8,7,4,7,6,5,7,7
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=1 pos=18 distinct=3285088 decrypted=14143104 peak=16384 integrated=5934712480 calls=54 distinct_selected=8 counts=10,7,4,7,6,5,8,7
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=2 pos=19 distinct=3407488 decrypted=14928832 peak=16384 integrated=6264291968 calls=57 distinct_selected=8 counts=10,8,5,7,6,5,9,7
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=3 pos=20 distinct=3407488 decrypted=15714560 peak=16384 integrated=6593328864 calls=60 distinct_selected=8 counts=11,8,6,7,6,5,10,7
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=4 pos=21 distinct=3407488 decrypted=16500288 peak=16384 integrated=6922506208 calls=63 distinct_selected=8 counts=12,9,6,7,6,5,10,8
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=5 pos=22 distinct=3407488 decrypted=17286016 peak=16384 integrated=7251234240 calls=66 distinct_selected=8 counts=12,9,6,7,6,7,11,8
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=6 pos=23 distinct=3407488 decrypted=18071744 peak=16384 integrated=7581496640 calls=69 distinct_selected=8 counts=12,10,6,7,7,8,11,8
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=7 pos=24 distinct=3407488 decrypted=18857472 peak=16384 integrated=7911157504 calls=72 distinct_selected=8 counts=12,10,6,9,7,8,11,9
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=8 pos=25 distinct=3407488 decrypted=19643200 peak=16384 integrated=8240420288 calls=75 distinct_selected=8 counts=12,11,7,9,7,9,11,9
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=9 pos=26 distinct=3407488 decrypted=20428928 peak=16384 integrated=8569852832 calls=78 distinct_selected=8 counts=12,11,7,10,7,9,11,11
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=10 pos=27 distinct=3538944 decrypted=21214656 peak=16384 integrated=8900085088 calls=81 distinct_selected=8 counts=12,11,8,10,9,9,11,11
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=11 pos=28 distinct=3538944 decrypted=22000384 peak=16384 integrated=9230433792 calls=84 distinct_selected=8 counts=12,11,9,10,11,9,11,11
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=12 pos=29 distinct=3538944 decrypted=22786112 peak=16384 integrated=9559555424 calls=87 distinct_selected=8 counts=12,11,10,10,11,10,11,12
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=13 pos=30 distinct=3538944 decrypted=23571840 peak=16384 integrated=9890078016 calls=90 distinct_selected=8 counts=12,12,11,10,11,10,11,13
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=14 pos=31 distinct=3538944 decrypted=24357568 peak=16384 integrated=10219152512 calls=93 distinct_selected=8 counts=12,12,11,10,11,11,11,15
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=15 pos=32 distinct=3538944 decrypted=25143296 peak=16384 integrated=10548818496 calls=96 distinct_selected=8 counts=13,12,11,10,12,11,11,16
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=16 pos=33 distinct=3538944 decrypted=25929024 peak=16384 integrated=10879648384 calls=99 distinct_selected=8 counts=14,12,11,10,13,11,11,17
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=17 pos=34 distinct=3538944 decrypted=26714752 peak=16384 integrated=11208426912 calls=102 distinct_selected=8 counts=16,12,11,10,13,11,11,18
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=18 pos=35 distinct=3538944 decrypted=27500480 peak=16384 integrated=11538350656 calls=105 distinct_selected=8 counts=17,13,11,11,13,11,11,18
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=19 pos=36 distinct=3538944 decrypted=28286208 peak=16384 integrated=11867598560 calls=108 distinct_selected=8 counts=17,14,12,12,13,11,11,18
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=20 pos=37 distinct=3538944 decrypted=29071936 peak=16384 integrated=12198081312 calls=111 distinct_selected=8 counts=17,14,13,12,14,11,12,18
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=21 pos=38 distinct=3538944 decrypted=29857664 peak=16384 integrated=12527667840 calls=114 distinct_selected=8 counts=18,14,13,12,14,13,12,18
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=22 pos=39 distinct=3538944 decrypted=30643392 peak=16384 integrated=12857720608 calls=117 distinct_selected=8 counts=19,14,13,12,14,14,12,19
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=23 pos=40 distinct=3538944 decrypted=31429120 peak=16384 integrated=13187276960 calls=120 distinct_selected=8 counts=19,14,13,13,14,16,12,19
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=24 pos=41 distinct=3538944 decrypted=32214848 peak=16384 integrated=13515310432 calls=123 distinct_selected=8 counts=19,14,13,15,14,17,12,19
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=25 pos=42 distinct=3538944 decrypted=33000576 peak=16384 integrated=13845960768 calls=126 distinct_selected=8 counts=19,15,13,15,14,18,12,20
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=26 pos=43 distinct=3538944 decrypted=33786304 peak=16384 integrated=14173500576 calls=129 distinct_selected=8 counts=20,15,13,15,14,19,13,20
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=27 pos=44 distinct=3538944 decrypted=34572032 peak=16384 integrated=14502227328 calls=132 distinct_selected=8 counts=21,15,13,16,14,19,13,21
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=28 pos=45 distinct=3538944 decrypted=35357760 peak=16384 integrated=14832599968 calls=135 distinct_selected=8 counts=21,16,13,16,14,20,13,22
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=29 pos=46 distinct=3538944 decrypted=36143488 peak=16384 integrated=15163207744 calls=138 distinct_selected=8 counts=21,17,13,16,15,20,13,23
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=30 pos=47 distinct=3538944 decrypted=36929216 peak=16384 integrated=15493595328 calls=141 distinct_selected=8 counts=21,18,13,16,15,21,13,24
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=31 pos=48 distinct=3538944 decrypted=37714944 peak=16384 integrated=15822970208 calls=144 distinct_selected=8 counts=22,18,13,16,16,22,13,24
+STUDY pkg=/sdcard/real/pkg8k prompt=0 token=32 pos=49 distinct=3538944 decrypted=38500672 peak=16384 integrated=16152203808 calls=147 distinct_selected=8 counts=23,19,13,16,16,23,13,24
+STUDY pkg=/sdcard/real/pkg8k prompt=1 start pos=83 distinct=3538944 decrypted=65215424 counts=42,31,21,32,23,42,21,37
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=1 pos=84 distinct=3538944 decrypted=66001152 peak=16384 integrated=27705941504 calls=252 distinct_selected=8 counts=42,31,21,33,23,42,22,38
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=2 pos=85 distinct=3538944 decrypted=66786880 peak=16384 integrated=28035937952 calls=255 distinct_selected=8 counts=42,32,22,33,23,42,22,39
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=3 pos=86 distinct=3538944 decrypted=67572608 peak=16384 integrated=28364964032 calls=258 distinct_selected=8 counts=43,33,22,33,24,42,22,39
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=4 pos=87 distinct=3538944 decrypted=68358336 peak=16384 integrated=28695031392 calls=261 distinct_selected=8 counts=43,33,23,34,25,42,22,39
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=5 pos=88 distinct=3538944 decrypted=69144064 peak=16384 integrated=29024814496 calls=264 distinct_selected=8 counts=45,33,23,34,26,42,22,39
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=6 pos=89 distinct=3538944 decrypted=69929792 peak=16384 integrated=29354572928 calls=267 distinct_selected=8 counts=45,33,24,36,26,42,22,39
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=7 pos=90 distinct=3538944 decrypted=70715520 peak=16384 integrated=29684060448 calls=270 distinct_selected=8 counts=45,34,25,36,26,42,22,40
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=8 pos=91 distinct=3538944 decrypted=71501248 peak=16384 integrated=30013881504 calls=273 distinct_selected=8 counts=45,35,25,36,26,42,23,41
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=9 pos=92 distinct=3538944 decrypted=72286976 peak=16384 integrated=30343614720 calls=276 distinct_selected=8 counts=45,35,25,38,26,42,23,42
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=10 pos=93 distinct=3538944 decrypted=73072704 peak=16384 integrated=30672796160 calls=279 distinct_selected=8 counts=46,35,25,38,26,43,23,43
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=11 pos=94 distinct=3538944 decrypted=73858432 peak=16384 integrated=31003944640 calls=282 distinct_selected=8 counts=47,36,25,38,26,43,23,44
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=12 pos=95 distinct=3538944 decrypted=74644160 peak=16384 integrated=31333607904 calls=285 distinct_selected=8 counts=47,37,25,38,26,43,24,45
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=13 pos=96 distinct=3538944 decrypted=75429888 peak=16384 integrated=31663274048 calls=288 distinct_selected=8 counts=47,37,25,39,26,44,24,46
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=14 pos=97 distinct=3538944 decrypted=76215616 peak=16384 integrated=31993319200 calls=291 distinct_selected=8 counts=47,37,25,40,26,44,24,48
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=15 pos=98 distinct=3538944 decrypted=77001344 peak=16384 integrated=32321999520 calls=294 distinct_selected=8 counts=48,38,25,40,26,45,24,48
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=16 pos=99 distinct=3538944 decrypted=77787072 peak=16384 integrated=32652373920 calls=297 distinct_selected=8 counts=48,38,25,40,27,46,24,49
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=17 pos=100 distinct=3538944 decrypted=78572800 peak=16384 integrated=32981799968 calls=300 distinct_selected=8 counts=48,38,26,41,27,47,24,49
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=18 pos=101 distinct=3538944 decrypted=79358528 peak=16384 integrated=33311611776 calls=303 distinct_selected=8 counts=48,38,26,41,28,48,25,49
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=19 pos=102 distinct=3538944 decrypted=80144256 peak=16384 integrated=33640131808 calls=306 distinct_selected=8 counts=49,38,27,41,28,48,26,49
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=20 pos=103 distinct=3538944 decrypted=80929984 peak=16384 integrated=33967385504 calls=309 distinct_selected=8 counts=50,38,27,41,29,48,26,50
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=21 pos=104 distinct=3538944 decrypted=81715712 peak=16384 integrated=34296743424 calls=312 distinct_selected=8 counts=51,38,28,41,29,48,26,51
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=22 pos=105 distinct=3538944 decrypted=82501440 peak=16384 integrated=34626794976 calls=315 distinct_selected=8 counts=51,38,28,41,30,49,26,52
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=23 pos=106 distinct=3538944 decrypted=83287168 peak=16384 integrated=34956143072 calls=318 distinct_selected=8 counts=51,38,28,42,30,49,27,53
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=24 pos=107 distinct=3538944 decrypted=84072896 peak=16384 integrated=35284455008 calls=321 distinct_selected=8 counts=51,38,28,43,30,49,28,54
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=25 pos=108 distinct=3538944 decrypted=84858624 peak=16384 integrated=35613197760 calls=324 distinct_selected=8 counts=51,39,29,43,31,49,28,54
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=26 pos=109 distinct=3538944 decrypted=85644352 peak=16384 integrated=35943183680 calls=327 distinct_selected=8 counts=51,39,30,43,33,49,28,54
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=27 pos=110 distinct=3538944 decrypted=86430080 peak=16384 integrated=36272316864 calls=330 distinct_selected=8 counts=51,39,31,44,33,50,28,54
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=28 pos=111 distinct=3538944 decrypted=87215808 peak=16384 integrated=36600906240 calls=333 distinct_selected=8 counts=51,40,32,44,33,51,28,54
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=29 pos=112 distinct=3538944 decrypted=88001536 peak=16384 integrated=36929423168 calls=336 distinct_selected=8 counts=51,40,32,46,33,51,28,55
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=30 pos=113 distinct=3538944 decrypted=88787264 peak=16384 integrated=37258288512 calls=339 distinct_selected=8 counts=51,40,32,47,33,51,28,57
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=31 pos=114 distinct=3538944 decrypted=89572992 peak=16384 integrated=37587402272 calls=342 distinct_selected=8 counts=51,40,32,48,33,53,28,57
+STUDY pkg=/sdcard/real/pkg8k prompt=1 token=32 pos=115 distinct=3538944 decrypted=90358720 peak=16384 integrated=37916149536 calls=345 distinct_selected=8 counts=51,40,32,49,33,55,28,57
+STUDY pkg=/sdcard/real/pkg8k prompt=2 start pos=143 distinct=3538944 decrypted=112359104 counts=59,51,38,59,36,72,33,81
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=1 pos=144 distinct=3538944 decrypted=113144832 peak=16384 integrated=47481023424 calls=432 distinct_selected=8 counts=59,51,38,59,37,73,34,81
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=2 pos=145 distinct=3538944 decrypted=113930560 peak=16384 integrated=47809281472 calls=435 distinct_selected=8 counts=59,51,39,60,37,73,35,81
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=3 pos=146 distinct=3538944 decrypted=114716288 peak=16384 integrated=48139580928 calls=438 distinct_selected=8 counts=60,51,39,60,38,73,35,82
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=4 pos=147 distinct=3538944 decrypted=115502016 peak=16384 integrated=48469524064 calls=441 distinct_selected=8 counts=61,51,40,60,38,73,35,83
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=5 pos=148 distinct=3538944 decrypted=116287744 peak=16384 integrated=48798702720 calls=444 distinct_selected=8 counts=61,51,40,60,39,74,35,84
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=6 pos=149 distinct=3538944 decrypted=117073472 peak=16384 integrated=49128166016 calls=447 distinct_selected=8 counts=61,51,40,61,39,74,36,85
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=7 pos=150 distinct=3538944 decrypted=117859200 peak=16384 integrated=49456942016 calls=450 distinct_selected=8 counts=61,51,40,63,40,74,36,85
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=8 pos=151 distinct=3538944 decrypted=118644928 peak=16384 integrated=49786029632 calls=453 distinct_selected=8 counts=61,53,41,63,40,74,36,85
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=9 pos=152 distinct=3538944 decrypted=119430656 peak=16384 integrated=50114993120 calls=456 distinct_selected=8 counts=61,53,41,65,40,74,36,86
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=10 pos=153 distinct=3538944 decrypted=120216384 peak=16384 integrated=50443045088 calls=459 distinct_selected=8 counts=61,53,41,65,40,75,38,86
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=11 pos=154 distinct=3538944 decrypted=121002112 peak=16384 integrated=50774270016 calls=462 distinct_selected=8 counts=61,54,41,65,40,77,38,86
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=12 pos=155 distinct=3538944 decrypted=121787840 peak=16384 integrated=51103336896 calls=465 distinct_selected=8 counts=61,55,41,65,41,78,38,86
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=13 pos=156 distinct=3538944 decrypted=122573568 peak=16384 integrated=51431957920 calls=468 distinct_selected=8 counts=62,55,42,65,41,78,39,86
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=14 pos=157 distinct=3538944 decrypted=123359296 peak=16384 integrated=51759517856 calls=471 distinct_selected=8 counts=62,56,42,65,41,78,39,88
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=15 pos=158 distinct=3538944 decrypted=124145024 peak=16384 integrated=52087647296 calls=474 distinct_selected=8 counts=62,56,42,66,42,78,39,89
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=16 pos=159 distinct=3538944 decrypted=124930752 peak=16384 integrated=52416692544 calls=477 distinct_selected=8 counts=62,56,42,67,42,78,39,91
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=17 pos=160 distinct=3538944 decrypted=125716480 peak=16384 integrated=52745836032 calls=480 distinct_selected=8 counts=62,56,42,68,43,79,39,91
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=18 pos=161 distinct=3538944 decrypted=126502208 peak=16384 integrated=53073688864 calls=483 distinct_selected=8 counts=62,58,42,68,43,79,39,92
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=19 pos=162 distinct=3538944 decrypted=127287936 peak=16384 integrated=53402410528 calls=486 distinct_selected=8 counts=62,59,42,70,43,79,39,92
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=20 pos=163 distinct=3538944 decrypted=128073664 peak=16384 integrated=53730445568 calls=489 distinct_selected=8 counts=63,59,43,70,43,79,39,93
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=21 pos=164 distinct=3538944 decrypted=128859392 peak=16384 integrated=54058254144 calls=492 distinct_selected=8 counts=64,59,43,71,43,79,39,94
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=22 pos=165 distinct=3538944 decrypted=129645120 peak=16384 integrated=54388716960 calls=495 distinct_selected=8 counts=64,59,44,71,43,80,39,95
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=23 pos=166 distinct=3538944 decrypted=130430848 peak=16384 integrated=54717567232 calls=498 distinct_selected=8 counts=65,59,44,73,43,80,39,95
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=24 pos=167 distinct=3538944 decrypted=131216576 peak=16384 integrated=55046483040 calls=501 distinct_selected=8 counts=65,60,44,74,44,80,39,95
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=25 pos=168 distinct=3538944 decrypted=132002304 peak=16384 integrated=55377144032 calls=504 distinct_selected=8 counts=66,60,44,74,44,80,41,95
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=26 pos=169 distinct=3538944 decrypted=132788032 peak=16384 integrated=55707124960 calls=507 distinct_selected=8 counts=67,60,44,75,44,80,41,96
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=27 pos=170 distinct=3538944 decrypted=133573760 peak=16384 integrated=56036731552 calls=510 distinct_selected=8 counts=68,62,44,75,44,80,41,96
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=28 pos=171 distinct=3538944 decrypted=134359488 peak=16384 integrated=56366641120 calls=513 distinct_selected=8 counts=68,63,44,76,45,80,41,96
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=29 pos=172 distinct=3538944 decrypted=135145216 peak=16384 integrated=56695695744 calls=516 distinct_selected=8 counts=68,64,45,76,45,81,41,96
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=30 pos=173 distinct=3538944 decrypted=135930944 peak=16384 integrated=57025893440 calls=519 distinct_selected=8 counts=68,64,46,76,45,81,42,97
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=31 pos=174 distinct=3538944 decrypted=136716672 peak=16384 integrated=57355694912 calls=522 distinct_selected=8 counts=68,64,46,76,45,82,42,99
+STUDY pkg=/sdcard/real/pkg8k prompt=2 token=32 pos=175 distinct=3538944 decrypted=137502400 peak=16384 integrated=57684701536 calls=525 distinct_selected=8 counts=68,64,47,77,46,82,42,99
+STUDY pkg=/sdcard/real/pkg8k prompt=3 start pos=205 distinct=3538944 decrypted=161074240 counts=78,77,56,93,52,91,51,117
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=1 pos=206 distinct=3538944 decrypted=161859968 peak=16384 integrated=67892869024 calls=618 distinct_selected=8 counts=78,77,56,93,53,92,52,117
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=2 pos=207 distinct=3538944 decrypted=162645696 peak=16384 integrated=68220399072 calls=621 distinct_selected=8 counts=78,78,57,93,54,92,52,117
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=3 pos=208 distinct=3538944 decrypted=163431424 peak=16384 integrated=68549170016 calls=624 distinct_selected=8 counts=79,78,57,93,55,92,52,118
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=4 pos=209 distinct=3538944 decrypted=164217152 peak=16384 integrated=68879132192 calls=627 distinct_selected=8 counts=80,78,58,93,55,92,52,119
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=5 pos=210 distinct=3538944 decrypted=165002880 peak=16384 integrated=69209702016 calls=630 distinct_selected=8 counts=80,79,58,93,56,93,52,119
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=6 pos=211 distinct=3538944 decrypted=165788608 peak=16384 integrated=69540007744 calls=633 distinct_selected=8 counts=80,79,58,94,56,93,53,120
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=7 pos=212 distinct=3538944 decrypted=166574336 peak=16384 integrated=69869488064 calls=636 distinct_selected=8 counts=80,79,58,96,57,93,53,120
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=8 pos=213 distinct=3538944 decrypted=167360064 peak=16384 integrated=70196880544 calls=639 distinct_selected=8 counts=80,80,59,97,57,93,53,120
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=9 pos=214 distinct=3538944 decrypted=168145792 peak=16384 integrated=70525370176 calls=642 distinct_selected=8 counts=80,80,59,99,57,93,53,121
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=10 pos=215 distinct=3538944 decrypted=168931520 peak=16384 integrated=70853724704 calls=645 distinct_selected=8 counts=80,80,59,99,57,94,55,121
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=11 pos=216 distinct=3538944 decrypted=169717248 peak=16384 integrated=71183576064 calls=648 distinct_selected=8 counts=80,81,59,99,57,96,55,121
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=12 pos=217 distinct=3538944 decrypted=170502976 peak=16384 integrated=71513359776 calls=651 distinct_selected=8 counts=80,82,59,99,58,97,55,121
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=13 pos=218 distinct=3538944 decrypted=171288704 peak=16384 integrated=71843666592 calls=654 distinct_selected=8 counts=81,82,60,99,58,97,56,121
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=14 pos=219 distinct=3538944 decrypted=172074432 peak=16384 integrated=72173524896 calls=657 distinct_selected=8 counts=81,83,60,100,58,97,56,122
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=15 pos=220 distinct=3538944 decrypted=172860160 peak=16384 integrated=72502140864 calls=660 distinct_selected=8 counts=81,83,60,102,58,97,56,123
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=16 pos=221 distinct=3538944 decrypted=173645888 peak=16384 integrated=72831001184 calls=663 distinct_selected=8 counts=81,83,60,103,58,97,56,125
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=17 pos=222 distinct=3538944 decrypted=174431616 peak=16384 integrated=73162077536 calls=666 distinct_selected=8 counts=81,83,61,104,58,98,56,125
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=18 pos=223 distinct=3538944 decrypted=175217344 peak=16384 integrated=73491705984 calls=669 distinct_selected=8 counts=81,85,61,105,58,98,56,125
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=19 pos=224 distinct=3538944 decrypted=176003072 peak=16384 integrated=73821651712 calls=672 distinct_selected=8 counts=81,86,61,107,58,98,56,125
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=20 pos=225 distinct=3538944 decrypted=176788800 peak=16384 integrated=74149900544 calls=675 distinct_selected=8 counts=82,86,62,107,58,98,56,126
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=21 pos=226 distinct=3538944 decrypted=177574528 peak=16384 integrated=74479816672 calls=678 distinct_selected=8 counts=83,86,62,108,58,98,56,127
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=22 pos=227 distinct=3538944 decrypted=178360256 peak=16384 integrated=74809223552 calls=681 distinct_selected=8 counts=83,86,63,108,58,99,56,128
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=23 pos=228 distinct=3538944 decrypted=179145984 peak=16384 integrated=75139129568 calls=684 distinct_selected=8 counts=84,86,63,110,58,99,56,128
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=24 pos=229 distinct=3538944 decrypted=179931712 peak=16384 integrated=75466620352 calls=687 distinct_selected=8 counts=84,87,63,111,59,99,56,128
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=25 pos=230 distinct=3538944 decrypted=180717440 peak=16384 integrated=75794319808 calls=690 distinct_selected=8 counts=85,87,63,111,59,99,58,128
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=26 pos=231 distinct=3538944 decrypted=181503168 peak=16384 integrated=76123870432 calls=693 distinct_selected=8 counts=86,87,63,112,59,99,58,129
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=27 pos=232 distinct=3538944 decrypted=182288896 peak=16384 integrated=76452887264 calls=696 distinct_selected=8 counts=87,89,63,112,59,99,58,129
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=28 pos=233 distinct=3538944 decrypted=183074624 peak=16384 integrated=76783148320 calls=699 distinct_selected=8 counts=87,90,63,113,60,99,58,129
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=29 pos=234 distinct=3538944 decrypted=183860352 peak=16384 integrated=77112855552 calls=702 distinct_selected=8 counts=87,90,63,115,61,99,58,129
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=30 pos=235 distinct=3538944 decrypted=184646080 peak=16384 integrated=77441607584 calls=705 distinct_selected=8 counts=87,90,63,115,62,99,59,130
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=31 pos=236 distinct=3538944 decrypted=185431808 peak=16384 integrated=77771281184 calls=708 distinct_selected=8 counts=87,90,63,115,62,100,59,132
+STUDY pkg=/sdcard/real/pkg8k prompt=3 token=32 pos=237 distinct=3538944 decrypted=186217536 peak=16384 integrated=78099328928 calls=711 distinct_selected=8 counts=87,90,64,116,63,100,59,132
+STUDY pkg=/sdcard/real/pkg8k prompt=4 start pos=259 distinct=3538944 decrypted=203503552 counts=99,96,71,118,73,109,67,144
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=1 pos=260 distinct=3538944 decrypted=204289280 peak=16384 integrated=85691527392 calls=780 distinct_selected=8 counts=99,96,71,119,73,109,67,146
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=2 pos=261 distinct=3538944 decrypted=205075008 peak=16384 integrated=86022080256 calls=783 distinct_selected=8 counts=99,96,71,119,75,109,67,147
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=3 pos=262 distinct=3538944 decrypted=205860736 peak=16384 integrated=86350047072 calls=786 distinct_selected=8 counts=100,97,72,119,75,109,67,147
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=4 pos=263 distinct=3538944 decrypted=206646464 peak=16384 integrated=86679288736 calls=789 distinct_selected=8 counts=100,98,72,119,75,110,68,147
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=5 pos=264 distinct=3538944 decrypted=207432192 peak=16384 integrated=87009299104 calls=792 distinct_selected=8 counts=100,98,72,119,75,111,69,148
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=6 pos=265 distinct=3538944 decrypted=208217920 peak=16384 integrated=87339503264 calls=795 distinct_selected=8 counts=100,98,72,120,75,111,70,149
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=7 pos=266 distinct=3538944 decrypted=209003648 peak=16384 integrated=87667055168 calls=798 distinct_selected=8 counts=100,98,73,120,76,112,70,149
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=8 pos=267 distinct=3538944 decrypted=209789376 peak=16384 integrated=87995799776 calls=801 distinct_selected=8 counts=100,98,74,120,78,112,70,149
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=9 pos=268 distinct=3538944 decrypted=210575104 peak=16384 integrated=88324284224 calls=804 distinct_selected=8 counts=100,98,75,121,78,113,70,149
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=10 pos=269 distinct=3538944 decrypted=211360832 peak=16384 integrated=88653237984 calls=807 distinct_selected=8 counts=100,99,76,121,78,113,70,150
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=11 pos=270 distinct=3538944 decrypted=212146560 peak=16384 integrated=88983135200 calls=810 distinct_selected=8 counts=101,99,76,122,78,113,70,151
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=12 pos=271 distinct=3538944 decrypted=212932288 peak=16384 integrated=89311992320 calls=813 distinct_selected=8 counts=102,99,76,122,79,113,70,152
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=13 pos=272 distinct=3538944 decrypted=213718016 peak=16384 integrated=89641211104 calls=816 distinct_selected=8 counts=103,99,76,122,80,113,70,153
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=14 pos=273 distinct=3538944 decrypted=214503744 peak=16384 integrated=89970764256 calls=819 distinct_selected=8 counts=105,99,76,122,80,113,70,154
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=15 pos=274 distinct=3538944 decrypted=215289472 peak=16384 integrated=90300332864 calls=822 distinct_selected=8 counts=106,100,76,123,80,113,70,154
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=16 pos=275 distinct=3538944 decrypted=216075200 peak=16384 integrated=90629332288 calls=825 distinct_selected=8 counts=106,101,77,124,80,113,70,154
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=17 pos=276 distinct=3538944 decrypted=216860928 peak=16384 integrated=90959308256 calls=828 distinct_selected=8 counts=106,101,78,124,81,113,71,154
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=18 pos=277 distinct=3538944 decrypted=217646656 peak=16384 integrated=91288571520 calls=831 distinct_selected=8 counts=107,101,78,124,81,115,71,154
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=19 pos=278 distinct=3538944 decrypted=218432384 peak=16384 integrated=91618453312 calls=834 distinct_selected=8 counts=108,101,78,124,81,116,71,155
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=20 pos=279 distinct=3538944 decrypted=219218112 peak=16384 integrated=91947242400 calls=837 distinct_selected=8 counts=108,101,78,125,81,118,71,155
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=21 pos=280 distinct=3538944 decrypted=220003840 peak=16384 integrated=92276954464 calls=840 distinct_selected=8 counts=108,102,78,126,82,118,71,155
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=22 pos=281 distinct=3538944 decrypted=220789568 peak=16384 integrated=92605753120 calls=843 distinct_selected=8 counts=108,103,78,126,82,119,71,156
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=23 pos=282 distinct=3538944 decrypted=221575296 peak=16384 integrated=92934592352 calls=846 distinct_selected=8 counts=109,103,78,126,82,120,72,156
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=24 pos=283 distinct=3538944 decrypted=222361024 peak=16384 integrated=93264108128 calls=849 distinct_selected=8 counts=110,103,78,127,82,120,72,157
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=25 pos=284 distinct=3538944 decrypted=223146752 peak=16384 integrated=93592792416 calls=852 distinct_selected=8 counts=111,103,78,127,82,121,72,158
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=26 pos=285 distinct=3538944 decrypted=223932480 peak=16384 integrated=93922192864 calls=855 distinct_selected=8 counts=111,103,78,128,84,121,72,158
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=27 pos=286 distinct=3538944 decrypted=224718208 peak=16384 integrated=94251015360 calls=858 distinct_selected=8 counts=111,104,78,128,84,122,72,159
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=28 pos=287 distinct=3538944 decrypted=225503936 peak=16384 integrated=94580539840 calls=861 distinct_selected=8 counts=113,104,78,128,84,123,72,159
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=29 pos=288 distinct=3538944 decrypted=226289664 peak=16384 integrated=94908666560 calls=864 distinct_selected=8 counts=114,105,78,128,84,124,72,159
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=30 pos=289 distinct=3538944 decrypted=227075392 peak=16384 integrated=95239826912 calls=867 distinct_selected=8 counts=116,105,78,128,85,124,72,159
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=31 pos=290 distinct=3538944 decrypted=227861120 peak=16384 integrated=95568632320 calls=870 distinct_selected=8 counts=117,105,78,128,85,124,73,160
+STUDY pkg=/sdcard/real/pkg8k prompt=4 token=32 pos=291 distinct=3538944 decrypted=228646848 peak=16384 integrated=95897408384 calls=873 distinct_selected=8 counts=117,106,78,129,85,125,73,160
+STUDY pkg=/sdcard/real/pkg8k prompt=5 start pos=320 distinct=3538944 decrypted=251432960 counts=130,118,88,137,91,137,85,174
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=1 pos=321 distinct=3538944 decrypted=252218688 peak=16384 integrated=105783584544 calls=963 distinct_selected=8 counts=130,118,89,137,91,137,86,175
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=2 pos=322 distinct=3538944 decrypted=253004416 peak=16384 integrated=106113434048 calls=966 distinct_selected=8 counts=131,118,89,138,91,137,86,176
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=3 pos=323 distinct=3538944 decrypted=253790144 peak=16384 integrated=106443275040 calls=969 distinct_selected=8 counts=132,118,89,138,91,138,86,177
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=4 pos=324 distinct=3538944 decrypted=254575872 peak=16384 integrated=106772754592 calls=972 distinct_selected=8 counts=132,118,89,139,93,138,86,177
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=5 pos=325 distinct=3538944 decrypted=255361600 peak=16384 integrated=107101252896 calls=975 distinct_selected=8 counts=132,119,90,139,93,138,86,178
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=6 pos=326 distinct=3538944 decrypted=256147328 peak=16384 integrated=107430127840 calls=978 distinct_selected=8 counts=133,119,90,139,94,139,86,178
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=7 pos=327 distinct=3538944 decrypted=256933056 peak=16384 integrated=107759326400 calls=981 distinct_selected=8 counts=134,120,90,139,94,140,86,178
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=8 pos=328 distinct=3538944 decrypted=257718784 peak=16384 integrated=108088985024 calls=984 distinct_selected=8 counts=135,120,90,139,96,140,86,178
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=9 pos=329 distinct=3538944 decrypted=258504512 peak=16384 integrated=108418737600 calls=987 distinct_selected=8 counts=136,120,90,139,96,140,87,179
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=10 pos=330 distinct=3538944 decrypted=259290240 peak=16384 integrated=108749582688 calls=990 distinct_selected=8 counts=137,121,90,139,97,140,87,179
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=11 pos=331 distinct=3538944 decrypted=260075968 peak=16384 integrated=109078819232 calls=993 distinct_selected=8 counts=137,121,90,139,98,141,88,179
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=12 pos=332 distinct=3538944 decrypted=260861696 peak=16384 integrated=109408363488 calls=996 distinct_selected=8 counts=137,122,91,140,98,141,88,179
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=13 pos=333 distinct=3538944 decrypted=261647424 peak=16384 integrated=109737867360 calls=999 distinct_selected=8 counts=139,122,91,140,99,141,88,179
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=14 pos=334 distinct=3538944 decrypted=262433152 peak=16384 integrated=110067400192 calls=1002 distinct_selected=8 counts=139,122,92,140,99,141,89,180
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=15 pos=335 distinct=3538944 decrypted=263218880 peak=16384 integrated=110397419296 calls=1005 distinct_selected=8 counts=140,123,92,140,99,141,89,181
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=16 pos=336 distinct=3538944 decrypted=264004608 peak=16384 integrated=110728264128 calls=1008 distinct_selected=8 counts=140,123,92,141,99,141,90,182
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=17 pos=337 distinct=3538944 decrypted=264790336 peak=16384 integrated=111057896864 calls=1011 distinct_selected=8 counts=140,124,92,142,99,141,91,182
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=18 pos=338 distinct=3538944 decrypted=265576064 peak=16384 integrated=111388732480 calls=1014 distinct_selected=8 counts=140,125,92,143,100,141,91,182
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=19 pos=339 distinct=3538944 decrypted=266361792 peak=16384 integrated=111719152544 calls=1017 distinct_selected=8 counts=140,125,92,145,101,141,91,182
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=20 pos=340 distinct=3538944 decrypted=267147520 peak=16384 integrated=112046311680 calls=1020 distinct_selected=8 counts=140,125,92,145,101,142,93,182
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=21 pos=341 distinct=3538944 decrypted=267933248 peak=16384 integrated=112374287648 calls=1023 distinct_selected=8 counts=140,125,92,145,102,144,93,182
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=22 pos=342 distinct=3538944 decrypted=268718976 peak=16384 integrated=112702318048 calls=1026 distinct_selected=8 counts=140,126,92,146,102,145,93,182
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=23 pos=343 distinct=3538944 decrypted=269504704 peak=16384 integrated=113029896800 calls=1029 distinct_selected=8 counts=141,126,93,146,102,145,94,182
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=24 pos=344 distinct=3538944 decrypted=270290432 peak=16384 integrated=113359872992 calls=1032 distinct_selected=8 counts=141,127,93,146,102,145,94,184
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=25 pos=345 distinct=3538944 decrypted=271076160 peak=16384 integrated=113689620672 calls=1035 distinct_selected=8 counts=141,127,93,148,102,145,94,185
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=26 pos=346 distinct=3538944 decrypted=271861888 peak=16384 integrated=114019416032 calls=1038 distinct_selected=8 counts=141,127,93,148,102,145,94,188
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=27 pos=347 distinct=3538944 decrypted=272647616 peak=16384 integrated=114347968352 calls=1041 distinct_selected=8 counts=141,127,93,149,103,146,94,188
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=28 pos=348 distinct=3538944 decrypted=273433344 peak=16384 integrated=114678451040 calls=1044 distinct_selected=8 counts=141,129,93,150,103,146,94,188
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=29 pos=349 distinct=3538944 decrypted=274219072 peak=16384 integrated=115005837824 calls=1047 distinct_selected=8 counts=141,130,93,152,103,146,94,188
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=30 pos=350 distinct=3538944 decrypted=275004800 peak=16384 integrated=115336528224 calls=1050 distinct_selected=8 counts=142,130,94,152,103,146,94,189
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=31 pos=351 distinct=3538944 decrypted=275790528 peak=16384 integrated=115664435264 calls=1053 distinct_selected=8 counts=143,130,94,153,103,146,94,190
+STUDY pkg=/sdcard/real/pkg8k prompt=5 token=32 pos=352 distinct=3538944 decrypted=276576256 peak=16384 integrated=115991961216 calls=1056 distinct_selected=8 counts=144,130,95,153,104,146,94,190
+rotary table 512 x 32 built in 108096 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+STUDY pkg=/sdcard/real/pkg4k tile=4096 experts=8 tokens=32 prompts=6 expert_full=e0:442368,e1:442368,e2:442368,e3:442368,e4:442368,e5:442368,e6:442368,e7:442368 full_total=3538944 B
+attn worker ready on core 1 (caller 0, policy auto)
+STUDY pkg=/sdcard/real/pkg4k prompt=0 start pos=17 distinct=3263552 decrypted=12667584 counts=8,7,4,7,6,5,7,7
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=1 pos=18 distinct=3263552 decrypted=13412736 peak=8192 integrated=3626478624 calls=54 distinct_selected=8 counts=10,7,4,7,6,5,8,7
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=2 pos=19 distinct=3397824 decrypted=14157888 peak=8192 integrated=3829847072 calls=57 distinct_selected=8 counts=10,8,5,7,6,5,9,7
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=3 pos=20 distinct=3397824 decrypted=14903040 peak=8192 integrated=4032129344 calls=60 distinct_selected=8 counts=11,8,6,7,6,5,10,7
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=4 pos=21 distinct=3397824 decrypted=15648192 peak=8192 integrated=4234347808 calls=63 distinct_selected=8 counts=12,9,6,7,6,5,10,8
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=5 pos=22 distinct=3397824 decrypted=16393344 peak=8192 integrated=4434788768 calls=66 distinct_selected=8 counts=12,9,6,7,6,7,11,8
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=6 pos=23 distinct=3397824 decrypted=17138496 peak=8192 integrated=4634786944 calls=69 distinct_selected=8 counts=12,10,6,7,7,8,11,8
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=7 pos=24 distinct=3397824 decrypted=17883648 peak=8192 integrated=4834971744 calls=72 distinct_selected=8 counts=12,10,6,9,7,8,11,9
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=8 pos=25 distinct=3397824 decrypted=18628800 peak=8192 integrated=5035816448 calls=75 distinct_selected=8 counts=12,11,7,9,7,9,11,9
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=9 pos=26 distinct=3397824 decrypted=19373952 peak=8192 integrated=5236810048 calls=78 distinct_selected=8 counts=12,11,7,10,7,9,11,11
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=10 pos=27 distinct=3538944 decrypted=20119104 peak=8192 integrated=5438161600 calls=81 distinct_selected=8 counts=12,11,8,10,9,9,11,11
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=11 pos=28 distinct=3538944 decrypted=20864256 peak=8192 integrated=5638438848 calls=84 distinct_selected=8 counts=12,11,9,10,11,9,11,11
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=12 pos=29 distinct=3538944 decrypted=21609408 peak=8192 integrated=5838890432 calls=87 distinct_selected=8 counts=12,11,10,10,11,10,11,12
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=13 pos=30 distinct=3538944 decrypted=22354560 peak=8192 integrated=6040317984 calls=90 distinct_selected=8 counts=12,12,11,10,11,10,11,13
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=14 pos=31 distinct=3538944 decrypted=23099712 peak=8192 integrated=6239545088 calls=93 distinct_selected=8 counts=12,12,11,10,11,11,11,15
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=15 pos=32 distinct=3538944 decrypted=23844864 peak=8192 integrated=6441719392 calls=96 distinct_selected=8 counts=13,12,11,10,12,11,11,16
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=16 pos=33 distinct=3538944 decrypted=24590016 peak=8192 integrated=6642674240 calls=99 distinct_selected=8 counts=14,12,11,10,13,11,11,17
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=17 pos=34 distinct=3538944 decrypted=25335168 peak=8192 integrated=6842428800 calls=102 distinct_selected=8 counts=16,12,11,10,13,11,11,18
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=18 pos=35 distinct=3538944 decrypted=26080320 peak=8192 integrated=7042410688 calls=105 distinct_selected=8 counts=17,13,11,11,13,11,11,18
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=19 pos=36 distinct=3538944 decrypted=26825472 peak=8192 integrated=7243239488 calls=108 distinct_selected=8 counts=17,14,12,12,13,11,11,18
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=20 pos=37 distinct=3538944 decrypted=27570624 peak=8192 integrated=7444992480 calls=111 distinct_selected=8 counts=17,14,13,12,14,11,12,18
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=21 pos=38 distinct=3538944 decrypted=28315776 peak=8192 integrated=7646337664 calls=114 distinct_selected=8 counts=18,14,13,12,14,13,12,18
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=22 pos=39 distinct=3538944 decrypted=29060928 peak=8192 integrated=7846532768 calls=117 distinct_selected=8 counts=19,14,13,12,14,14,12,19
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=23 pos=40 distinct=3538944 decrypted=29806080 peak=8192 integrated=8048305824 calls=120 distinct_selected=8 counts=19,14,13,13,14,16,12,19
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=24 pos=41 distinct=3538944 decrypted=30551232 peak=8192 integrated=8250972352 calls=123 distinct_selected=8 counts=19,14,13,15,14,17,12,19
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=25 pos=42 distinct=3538944 decrypted=31296384 peak=8192 integrated=8451799648 calls=126 distinct_selected=8 counts=19,15,13,15,14,18,12,20
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=26 pos=43 distinct=3538944 decrypted=32041536 peak=8192 integrated=8653392512 calls=129 distinct_selected=8 counts=20,15,13,15,14,19,13,20
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=27 pos=44 distinct=3538944 decrypted=32786688 peak=8192 integrated=8855576512 calls=132 distinct_selected=8 counts=21,15,13,16,14,19,13,21
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=28 pos=45 distinct=3538944 decrypted=33531840 peak=8192 integrated=9057630816 calls=135 distinct_selected=8 counts=21,16,13,16,14,20,13,22
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=29 pos=46 distinct=3538944 decrypted=34276992 peak=8192 integrated=9258318208 calls=138 distinct_selected=8 counts=21,17,13,16,15,20,13,23
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=30 pos=47 distinct=3538944 decrypted=35022144 peak=8192 integrated=9460585184 calls=141 distinct_selected=8 counts=21,18,13,16,15,21,13,24
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=31 pos=48 distinct=3538944 decrypted=35767296 peak=8192 integrated=9660748864 calls=144 distinct_selected=8 counts=22,18,13,16,16,22,13,24
+STUDY pkg=/sdcard/real/pkg4k prompt=0 token=32 pos=49 distinct=3538944 decrypted=36512448 peak=8192 integrated=9861171168 calls=147 distinct_selected=8 counts=23,19,13,16,16,23,13,24
+STUDY pkg=/sdcard/real/pkg4k prompt=1 start pos=83 distinct=3538944 decrypted=61847616 counts=42,31,21,32,23,42,21,37
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=1 pos=84 distinct=3538944 decrypted=62592768 peak=8192 integrated=16896869600 calls=252 distinct_selected=8 counts=42,31,21,33,23,42,22,38
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=2 pos=85 distinct=3538944 decrypted=63337920 peak=8192 integrated=17098347136 calls=255 distinct_selected=8 counts=42,32,22,33,23,42,22,39
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=3 pos=86 distinct=3538944 decrypted=64083072 peak=8192 integrated=17298632064 calls=258 distinct_selected=8 counts=43,33,22,33,24,42,22,39
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=4 pos=87 distinct=3538944 decrypted=64828224 peak=8192 integrated=17498467712 calls=261 distinct_selected=8 counts=43,33,23,34,25,42,22,39
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=5 pos=88 distinct=3538944 decrypted=65573376 peak=8192 integrated=17698927488 calls=264 distinct_selected=8 counts=45,33,23,34,26,42,22,39
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=6 pos=89 distinct=3538944 decrypted=66318528 peak=8192 integrated=17899960672 calls=267 distinct_selected=8 counts=45,33,24,36,26,42,22,39
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=7 pos=90 distinct=3538944 decrypted=67063680 peak=8192 integrated=18100236704 calls=270 distinct_selected=8 counts=45,34,25,36,26,42,22,40
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=8 pos=91 distinct=3538944 decrypted=67808832 peak=8192 integrated=18300253248 calls=273 distinct_selected=8 counts=45,35,25,36,26,42,23,41
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=9 pos=92 distinct=3538944 decrypted=68553984 peak=8192 integrated=18500036928 calls=276 distinct_selected=8 counts=45,35,25,38,26,42,23,42
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=10 pos=93 distinct=3538944 decrypted=69299136 peak=8192 integrated=18700316128 calls=279 distinct_selected=8 counts=46,35,25,38,26,43,23,43
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=11 pos=94 distinct=3538944 decrypted=70044288 peak=8192 integrated=18901144960 calls=282 distinct_selected=8 counts=47,36,25,38,26,43,23,44
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=12 pos=95 distinct=3538944 decrypted=70789440 peak=8192 integrated=19101586624 calls=285 distinct_selected=8 counts=47,37,25,38,26,43,24,45
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=13 pos=96 distinct=3538944 decrypted=71534592 peak=8192 integrated=19302176992 calls=288 distinct_selected=8 counts=47,37,25,39,26,44,24,46
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=14 pos=97 distinct=3538944 decrypted=72279744 peak=8192 integrated=19502427872 calls=291 distinct_selected=8 counts=47,37,25,40,26,44,24,48
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=15 pos=98 distinct=3538944 decrypted=73024896 peak=8192 integrated=19702541920 calls=294 distinct_selected=8 counts=48,38,25,40,26,45,24,48
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=16 pos=99 distinct=3538944 decrypted=73770048 peak=8192 integrated=19902285504 calls=297 distinct_selected=8 counts=48,38,25,40,27,46,24,49
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=17 pos=100 distinct=3538944 decrypted=74515200 peak=8192 integrated=20102477056 calls=300 distinct_selected=8 counts=48,38,26,41,27,47,24,49
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=18 pos=101 distinct=3538944 decrypted=75260352 peak=8192 integrated=20303378816 calls=303 distinct_selected=8 counts=48,38,26,41,28,48,25,49
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=19 pos=102 distinct=3538944 decrypted=76005504 peak=8192 integrated=20505579904 calls=306 distinct_selected=8 counts=49,38,27,41,28,48,26,49
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=20 pos=103 distinct=3538944 decrypted=76750656 peak=8192 integrated=20706662784 calls=309 distinct_selected=8 counts=50,38,27,41,29,48,26,50
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=21 pos=104 distinct=3538944 decrypted=77495808 peak=8192 integrated=20908010400 calls=312 distinct_selected=8 counts=51,38,28,41,29,48,26,51
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=22 pos=105 distinct=3538944 decrypted=78240960 peak=8192 integrated=21108322432 calls=315 distinct_selected=8 counts=51,38,28,41,30,49,26,52
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=23 pos=106 distinct=3538944 decrypted=78986112 peak=8192 integrated=21308380192 calls=318 distinct_selected=8 counts=51,38,28,42,30,49,27,53
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=24 pos=107 distinct=3538944 decrypted=79731264 peak=8192 integrated=21509401024 calls=321 distinct_selected=8 counts=51,38,28,43,30,49,28,54
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=25 pos=108 distinct=3538944 decrypted=80476416 peak=8192 integrated=21710007808 calls=324 distinct_selected=8 counts=51,39,29,43,31,49,28,54
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=26 pos=109 distinct=3538944 decrypted=81221568 peak=8192 integrated=21910820384 calls=327 distinct_selected=8 counts=51,39,30,43,33,49,28,54
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=27 pos=110 distinct=3538944 decrypted=81966720 peak=8192 integrated=22112141472 calls=330 distinct_selected=8 counts=51,39,31,44,33,50,28,54
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=28 pos=111 distinct=3538944 decrypted=82711872 peak=8192 integrated=22312687840 calls=333 distinct_selected=8 counts=51,40,32,44,33,51,28,54
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=29 pos=112 distinct=3538944 decrypted=83457024 peak=8192 integrated=22513152640 calls=336 distinct_selected=8 counts=51,40,32,46,33,51,28,55
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=30 pos=113 distinct=3538944 decrypted=84202176 peak=8192 integrated=22713856352 calls=339 distinct_selected=8 counts=51,40,32,47,33,51,28,57
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=31 pos=114 distinct=3538944 decrypted=84947328 peak=8192 integrated=22916109152 calls=342 distinct_selected=8 counts=51,40,32,48,33,53,28,57
+STUDY pkg=/sdcard/real/pkg4k prompt=1 token=32 pos=115 distinct=3538944 decrypted=85692480 peak=8192 integrated=23115238560 calls=345 distinct_selected=8 counts=51,40,32,49,33,55,28,57
+STUDY pkg=/sdcard/real/pkg4k prompt=2 start pos=143 distinct=3538944 decrypted=106556736 counts=59,51,38,59,36,72,33,81
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=1 pos=144 distinct=3538944 decrypted=107301888 peak=8192 integrated=28970575520 calls=432 distinct_selected=8 counts=59,51,38,59,37,73,34,81
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=2 pos=145 distinct=3538944 decrypted=108047040 peak=8192 integrated=29172339648 calls=435 distinct_selected=8 counts=59,51,39,60,37,73,35,81
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=3 pos=146 distinct=3538944 decrypted=108792192 peak=8192 integrated=29372946624 calls=438 distinct_selected=8 counts=60,51,39,60,38,73,35,82
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=4 pos=147 distinct=3538944 decrypted=109537344 peak=8192 integrated=29575310528 calls=441 distinct_selected=8 counts=61,51,40,60,38,73,35,83
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=5 pos=148 distinct=3538944 decrypted=110282496 peak=8192 integrated=29775758592 calls=444 distinct_selected=8 counts=61,51,40,60,39,74,35,84
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=6 pos=149 distinct=3538944 decrypted=111027648 peak=8192 integrated=29977912832 calls=447 distinct_selected=8 counts=61,51,40,61,39,74,36,85
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=7 pos=150 distinct=3538944 decrypted=111772800 peak=8192 integrated=30178195936 calls=450 distinct_selected=8 counts=61,51,40,63,40,74,36,85
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=8 pos=151 distinct=3538944 decrypted=112517952 peak=8192 integrated=30380531744 calls=453 distinct_selected=8 counts=61,53,41,63,40,74,36,85
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=9 pos=152 distinct=3538944 decrypted=113263104 peak=8192 integrated=30581372704 calls=456 distinct_selected=8 counts=61,53,41,65,40,74,36,86
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=10 pos=153 distinct=3538944 decrypted=114008256 peak=8192 integrated=30782280704 calls=459 distinct_selected=8 counts=61,53,41,65,40,75,38,86
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=11 pos=154 distinct=3538944 decrypted=114753408 peak=8192 integrated=30983634496 calls=462 distinct_selected=8 counts=61,54,41,65,40,77,38,86
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=12 pos=155 distinct=3538944 decrypted=115498560 peak=8192 integrated=31183891552 calls=465 distinct_selected=8 counts=61,55,41,65,41,78,38,86
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=13 pos=156 distinct=3538944 decrypted=116243712 peak=8192 integrated=31385976864 calls=468 distinct_selected=8 counts=62,55,42,65,41,78,39,86
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=14 pos=157 distinct=3538944 decrypted=116988864 peak=8192 integrated=31586570048 calls=471 distinct_selected=8 counts=62,56,42,65,41,78,39,88
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=15 pos=158 distinct=3538944 decrypted=117734016 peak=8192 integrated=31787160800 calls=474 distinct_selected=8 counts=62,56,42,66,42,78,39,89
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=16 pos=159 distinct=3538944 decrypted=118479168 peak=8192 integrated=31989480864 calls=477 distinct_selected=8 counts=62,56,42,67,42,78,39,91
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=17 pos=160 distinct=3538944 decrypted=119224320 peak=8192 integrated=32190723392 calls=480 distinct_selected=8 counts=62,56,42,68,43,79,39,91
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=18 pos=161 distinct=3538944 decrypted=119969472 peak=8192 integrated=32390544192 calls=483 distinct_selected=8 counts=62,58,42,68,43,79,39,92
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=19 pos=162 distinct=3538944 decrypted=120714624 peak=8192 integrated=32591207008 calls=486 distinct_selected=8 counts=62,59,42,70,43,79,39,92
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=20 pos=163 distinct=3538944 decrypted=121459776 peak=8192 integrated=32793754112 calls=489 distinct_selected=8 counts=63,59,43,70,43,79,39,93
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=21 pos=164 distinct=3538944 decrypted=122204928 peak=8192 integrated=32995099488 calls=492 distinct_selected=8 counts=64,59,43,71,43,79,39,94
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=22 pos=165 distinct=3538944 decrypted=122950080 peak=8192 integrated=33196107424 calls=495 distinct_selected=8 counts=64,59,44,71,43,80,39,95
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=23 pos=166 distinct=3538944 decrypted=123695232 peak=8192 integrated=33396234112 calls=498 distinct_selected=8 counts=65,59,44,73,43,80,39,95
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=24 pos=167 distinct=3538944 decrypted=124440384 peak=8192 integrated=33596483552 calls=501 distinct_selected=8 counts=65,60,44,74,44,80,39,95
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=25 pos=168 distinct=3538944 decrypted=125185536 peak=8192 integrated=33795519392 calls=504 distinct_selected=8 counts=66,60,44,74,44,80,41,95
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=26 pos=169 distinct=3538944 decrypted=125930688 peak=8192 integrated=33996772128 calls=507 distinct_selected=8 counts=67,60,44,75,44,80,41,96
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=27 pos=170 distinct=3538944 decrypted=126675840 peak=8192 integrated=34197744960 calls=510 distinct_selected=8 counts=68,62,44,75,44,80,41,96
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=28 pos=171 distinct=3538944 decrypted=127420992 peak=8192 integrated=34398830592 calls=513 distinct_selected=8 counts=68,63,44,76,45,80,41,96
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=29 pos=172 distinct=3538944 decrypted=128166144 peak=8192 integrated=34599456064 calls=516 distinct_selected=8 counts=68,64,45,76,45,81,41,96
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=30 pos=173 distinct=3538944 decrypted=128911296 peak=8192 integrated=34799971552 calls=519 distinct_selected=8 counts=68,64,46,76,45,81,42,97
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=31 pos=174 distinct=3538944 decrypted=129656448 peak=8192 integrated=35000306304 calls=522 distinct_selected=8 counts=68,64,46,76,45,82,42,99
+STUDY pkg=/sdcard/real/pkg4k prompt=2 token=32 pos=175 distinct=3538944 decrypted=130401600 peak=8192 integrated=35200907968 calls=525 distinct_selected=8 counts=68,64,47,77,46,82,42,99
+STUDY pkg=/sdcard/real/pkg4k prompt=3 start pos=205 distinct=3538944 decrypted=152756160 counts=78,77,56,93,52,91,51,117
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=1 pos=206 distinct=3538944 decrypted=153501312 peak=8192 integrated=41423045696 calls=618 distinct_selected=8 counts=78,77,56,93,53,92,52,117
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=2 pos=207 distinct=3538944 decrypted=154246464 peak=8192 integrated=41625644704 calls=621 distinct_selected=8 counts=78,78,57,93,54,92,52,117
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=3 pos=208 distinct=3538944 decrypted=154991616 peak=8192 integrated=41825632192 calls=624 distinct_selected=8 counts=79,78,57,93,55,92,52,118
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=4 pos=209 distinct=3538944 decrypted=155736768 peak=8192 integrated=42025459936 calls=627 distinct_selected=8 counts=80,78,58,93,55,92,52,119
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=5 pos=210 distinct=3538944 decrypted=156481920 peak=8192 integrated=42226381152 calls=630 distinct_selected=8 counts=80,79,58,93,56,93,52,119
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=6 pos=211 distinct=3538944 decrypted=157227072 peak=8192 integrated=42429188800 calls=633 distinct_selected=8 counts=80,79,58,94,56,93,53,120
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=7 pos=212 distinct=3538944 decrypted=157972224 peak=8192 integrated=42630621504 calls=636 distinct_selected=8 counts=80,79,58,96,57,93,53,120
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=8 pos=213 distinct=3538944 decrypted=158717376 peak=8192 integrated=42832258336 calls=639 distinct_selected=8 counts=80,80,59,97,57,93,53,120
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=9 pos=214 distinct=3538944 decrypted=159462528 peak=8192 integrated=43033988224 calls=642 distinct_selected=8 counts=80,80,59,99,57,93,53,121
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=10 pos=215 distinct=3538944 decrypted=160207680 peak=8192 integrated=43235721088 calls=645 distinct_selected=8 counts=80,80,59,99,57,94,55,121
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=11 pos=216 distinct=3538944 decrypted=160952832 peak=8192 integrated=43435903424 calls=648 distinct_selected=8 counts=80,81,59,99,57,96,55,121
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=12 pos=217 distinct=3538944 decrypted=161697984 peak=8192 integrated=43639351488 calls=651 distinct_selected=8 counts=80,82,59,99,58,97,55,121
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=13 pos=218 distinct=3538944 decrypted=162443136 peak=8192 integrated=43839220896 calls=654 distinct_selected=8 counts=81,82,60,99,58,97,56,121
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=14 pos=219 distinct=3538944 decrypted=163188288 peak=8192 integrated=44039790912 calls=657 distinct_selected=8 counts=81,83,60,100,58,97,56,122
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=15 pos=220 distinct=3538944 decrypted=163933440 peak=8192 integrated=44239832736 calls=660 distinct_selected=8 counts=81,83,60,102,58,97,56,123
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=16 pos=221 distinct=3538944 decrypted=164678592 peak=8192 integrated=44440606624 calls=663 distinct_selected=8 counts=81,83,60,103,58,97,56,125
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=17 pos=222 distinct=3538944 decrypted=165423744 peak=8192 integrated=44641815104 calls=666 distinct_selected=8 counts=81,83,61,104,58,98,56,125
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=18 pos=223 distinct=3538944 decrypted=166168896 peak=8192 integrated=44843329632 calls=669 distinct_selected=8 counts=81,85,61,105,58,98,56,125
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=19 pos=224 distinct=3538944 decrypted=166914048 peak=8192 integrated=45043972160 calls=672 distinct_selected=8 counts=81,86,61,107,58,98,56,125
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=20 pos=225 distinct=3538944 decrypted=167659200 peak=8192 integrated=45245572672 calls=675 distinct_selected=8 counts=82,86,62,107,58,98,56,126
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=21 pos=226 distinct=3538944 decrypted=168404352 peak=8192 integrated=45446187968 calls=678 distinct_selected=8 counts=83,86,62,108,58,98,56,127
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=22 pos=227 distinct=3538944 decrypted=169149504 peak=8192 integrated=45647219936 calls=681 distinct_selected=8 counts=83,86,63,108,58,99,56,128
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=23 pos=228 distinct=3538944 decrypted=169894656 peak=8192 integrated=45847016768 calls=684 distinct_selected=8 counts=84,86,63,110,58,99,56,128
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=24 pos=229 distinct=3538944 decrypted=170639808 peak=8192 integrated=46047177376 calls=687 distinct_selected=8 counts=84,87,63,111,59,99,56,128
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=25 pos=230 distinct=3538944 decrypted=171384960 peak=8192 integrated=46247308992 calls=690 distinct_selected=8 counts=85,87,63,111,59,99,58,128
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=26 pos=231 distinct=3538944 decrypted=172130112 peak=8192 integrated=46448640480 calls=693 distinct_selected=8 counts=86,87,63,112,59,99,58,129
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=27 pos=232 distinct=3538944 decrypted=172875264 peak=8192 integrated=46649705344 calls=696 distinct_selected=8 counts=87,89,63,112,59,99,58,129
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=28 pos=233 distinct=3538944 decrypted=173620416 peak=8192 integrated=46850157984 calls=699 distinct_selected=8 counts=87,90,63,113,60,99,58,129
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=29 pos=234 distinct=3538944 decrypted=174365568 peak=8192 integrated=47051501024 calls=702 distinct_selected=8 counts=87,90,63,115,61,99,58,129
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=30 pos=235 distinct=3538944 decrypted=175110720 peak=8192 integrated=47252075488 calls=705 distinct_selected=8 counts=87,90,63,115,62,99,59,130
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=31 pos=236 distinct=3538944 decrypted=175855872 peak=8192 integrated=47452485120 calls=708 distinct_selected=8 counts=87,90,63,115,62,100,59,132
+STUDY pkg=/sdcard/real/pkg4k prompt=3 token=32 pos=237 distinct=3538944 decrypted=176601024 peak=8192 integrated=47653516896 calls=711 distinct_selected=8 counts=87,90,64,116,63,100,59,132
+STUDY pkg=/sdcard/real/pkg4k prompt=4 start pos=259 distinct=3538944 decrypted=192994368 counts=99,96,71,118,73,109,67,144
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=1 pos=260 distinct=3538944 decrypted=193739520 peak=8192 integrated=52294559744 calls=780 distinct_selected=8 counts=99,96,71,119,73,109,67,146
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=2 pos=261 distinct=3538944 decrypted=194484672 peak=8192 integrated=52496213120 calls=783 distinct_selected=8 counts=99,96,71,119,75,109,67,147
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=3 pos=262 distinct=3538944 decrypted=195229824 peak=8192 integrated=52700232640 calls=786 distinct_selected=8 counts=100,97,72,119,75,109,67,147
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=4 pos=263 distinct=3538944 decrypted=195974976 peak=8192 integrated=52901336672 calls=789 distinct_selected=8 counts=100,98,72,119,75,110,68,147
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=5 pos=264 distinct=3538944 decrypted=196720128 peak=8192 integrated=53102883840 calls=792 distinct_selected=8 counts=100,98,72,119,75,111,69,148
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=6 pos=265 distinct=3538944 decrypted=197465280 peak=8192 integrated=53303015328 calls=795 distinct_selected=8 counts=100,98,72,120,75,111,70,149
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=7 pos=266 distinct=3538944 decrypted=198210432 peak=8192 integrated=53503990496 calls=798 distinct_selected=8 counts=100,98,73,120,76,112,70,149
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=8 pos=267 distinct=3538944 decrypted=198955584 peak=8192 integrated=53706405984 calls=801 distinct_selected=8 counts=100,98,74,120,78,112,70,149
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=9 pos=268 distinct=3538944 decrypted=199700736 peak=8192 integrated=53906198112 calls=804 distinct_selected=8 counts=100,98,75,121,78,113,70,149
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=10 pos=269 distinct=3538944 decrypted=200445888 peak=8192 integrated=54107460864 calls=807 distinct_selected=8 counts=100,99,76,121,78,113,70,150
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=11 pos=270 distinct=3538944 decrypted=201191040 peak=8192 integrated=54308041600 calls=810 distinct_selected=8 counts=101,99,76,122,78,113,70,151
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=12 pos=271 distinct=3538944 decrypted=201936192 peak=8192 integrated=54509213376 calls=813 distinct_selected=8 counts=102,99,76,122,79,113,70,152
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=13 pos=272 distinct=3538944 decrypted=202681344 peak=8192 integrated=54709896768 calls=816 distinct_selected=8 counts=103,99,76,122,80,113,70,153
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=14 pos=273 distinct=3538944 decrypted=203426496 peak=8192 integrated=54911234624 calls=819 distinct_selected=8 counts=105,99,76,122,80,113,70,154
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=15 pos=274 distinct=3538944 decrypted=204171648 peak=8192 integrated=55111705888 calls=822 distinct_selected=8 counts=106,100,76,123,80,113,70,154
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=16 pos=275 distinct=3538944 decrypted=204916800 peak=8192 integrated=55314271008 calls=825 distinct_selected=8 counts=106,101,77,124,80,113,70,154
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=17 pos=276 distinct=3538944 decrypted=205661952 peak=8192 integrated=55515564416 calls=828 distinct_selected=8 counts=106,101,78,124,81,113,71,154
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=18 pos=277 distinct=3538944 decrypted=206407104 peak=8192 integrated=55717484064 calls=831 distinct_selected=8 counts=107,101,78,124,81,115,71,154
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=19 pos=278 distinct=3538944 decrypted=207152256 peak=8192 integrated=55916675488 calls=834 distinct_selected=8 counts=108,101,78,124,81,116,71,155
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=20 pos=279 distinct=3538944 decrypted=207897408 peak=8192 integrated=56119548928 calls=837 distinct_selected=8 counts=108,101,78,125,81,118,71,155
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=21 pos=280 distinct=3538944 decrypted=208642560 peak=8192 integrated=56320313152 calls=840 distinct_selected=8 counts=108,102,78,126,82,118,71,155
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=22 pos=281 distinct=3538944 decrypted=209387712 peak=8192 integrated=56522589568 calls=843 distinct_selected=8 counts=108,103,78,126,82,119,71,156
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=23 pos=282 distinct=3538944 decrypted=210132864 peak=8192 integrated=56723577216 calls=846 distinct_selected=8 counts=109,103,78,126,82,120,72,156
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=24 pos=283 distinct=3538944 decrypted=210878016 peak=8192 integrated=56925772576 calls=849 distinct_selected=8 counts=110,103,78,127,82,120,72,157
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=25 pos=284 distinct=3538944 decrypted=211623168 peak=8192 integrated=57126956384 calls=852 distinct_selected=8 counts=111,103,78,127,82,121,72,158
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=26 pos=285 distinct=3538944 decrypted=212368320 peak=8192 integrated=57328121344 calls=855 distinct_selected=8 counts=111,103,78,128,84,121,72,158
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=27 pos=286 distinct=3538944 decrypted=213113472 peak=8192 integrated=57529266400 calls=858 distinct_selected=8 counts=111,104,78,128,84,122,72,159
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=28 pos=287 distinct=3538944 decrypted=213858624 peak=8192 integrated=57730293184 calls=861 distinct_selected=8 counts=113,104,78,128,84,123,72,159
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=29 pos=288 distinct=3538944 decrypted=214603776 peak=8192 integrated=57930985952 calls=864 distinct_selected=8 counts=114,105,78,128,84,124,72,159
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=30 pos=289 distinct=3538944 decrypted=215348928 peak=8192 integrated=58132261120 calls=867 distinct_selected=8 counts=116,105,78,128,85,124,72,159
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=31 pos=290 distinct=3538944 decrypted=216094080 peak=8192 integrated=58331507456 calls=870 distinct_selected=8 counts=117,105,78,128,85,124,73,160
+STUDY pkg=/sdcard/real/pkg4k prompt=4 token=32 pos=291 distinct=3538944 decrypted=216839232 peak=8192 integrated=58533305696 calls=873 distinct_selected=8 counts=117,106,78,129,85,125,73,160
+STUDY pkg=/sdcard/real/pkg4k prompt=5 start pos=320 distinct=3538944 decrypted=238448640 counts=130,118,88,137,91,137,85,174
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=1 pos=321 distinct=3538944 decrypted=239193792 peak=8192 integrated=64570164160 calls=963 distinct_selected=8 counts=130,118,89,137,91,137,86,175
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=2 pos=322 distinct=3538944 decrypted=239938944 peak=8192 integrated=64770730496 calls=966 distinct_selected=8 counts=131,118,89,138,91,137,86,176
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=3 pos=323 distinct=3538944 decrypted=240684096 peak=8192 integrated=64970519968 calls=969 distinct_selected=8 counts=132,118,89,138,91,138,86,177
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=4 pos=324 distinct=3538944 decrypted=241429248 peak=8192 integrated=65171220352 calls=972 distinct_selected=8 counts=132,118,89,139,93,138,86,177
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=5 pos=325 distinct=3538944 decrypted=242174400 peak=8192 integrated=65371509792 calls=975 distinct_selected=8 counts=132,119,90,139,93,138,86,178
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=6 pos=326 distinct=3538944 decrypted=242919552 peak=8192 integrated=65572283872 calls=978 distinct_selected=8 counts=133,119,90,139,94,139,86,178
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=7 pos=327 distinct=3538944 decrypted=243664704 peak=8192 integrated=65772858560 calls=981 distinct_selected=8 counts=134,120,90,139,94,140,86,178
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=8 pos=328 distinct=3538944 decrypted=244409856 peak=8192 integrated=65974785792 calls=984 distinct_selected=8 counts=135,120,90,139,96,140,86,178
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=9 pos=329 distinct=3538944 decrypted=245155008 peak=8192 integrated=66176779424 calls=987 distinct_selected=8 counts=136,120,90,139,96,140,87,179
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=10 pos=330 distinct=3538944 decrypted=245900160 peak=8192 integrated=66377636608 calls=990 distinct_selected=8 counts=137,121,90,139,97,140,87,179
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=11 pos=331 distinct=3538944 decrypted=246645312 peak=8192 integrated=66580334560 calls=993 distinct_selected=8 counts=137,121,90,139,98,141,88,179
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=12 pos=332 distinct=3538944 decrypted=247390464 peak=8192 integrated=66781253376 calls=996 distinct_selected=8 counts=137,122,91,140,98,141,88,179
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=13 pos=333 distinct=3538944 decrypted=248135616 peak=8192 integrated=66981366400 calls=999 distinct_selected=8 counts=139,122,91,140,99,141,88,179
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=14 pos=334 distinct=3538944 decrypted=248880768 peak=8192 integrated=67181779136 calls=1002 distinct_selected=8 counts=139,122,92,140,99,141,89,180
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=15 pos=335 distinct=3538944 decrypted=249625920 peak=8192 integrated=67382585568 calls=1005 distinct_selected=8 counts=140,123,92,140,99,141,89,181
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=16 pos=336 distinct=3538944 decrypted=250371072 peak=8192 integrated=67584595200 calls=1008 distinct_selected=8 counts=140,123,92,141,99,141,90,182
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=17 pos=337 distinct=3538944 decrypted=251116224 peak=8192 integrated=67786348352 calls=1011 distinct_selected=8 counts=140,124,92,142,99,141,91,182
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=18 pos=338 distinct=3538944 decrypted=251861376 peak=8192 integrated=67988408896 calls=1014 distinct_selected=8 counts=140,125,92,143,100,141,91,182
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=19 pos=339 distinct=3538944 decrypted=252606528 peak=8192 integrated=68190424288 calls=1017 distinct_selected=8 counts=140,125,92,145,101,141,91,182
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=20 pos=340 distinct=3538944 decrypted=253351680 peak=8192 integrated=68391570880 calls=1020 distinct_selected=8 counts=140,125,92,145,101,142,93,182
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=21 pos=341 distinct=3538944 decrypted=254096832 peak=8192 integrated=68591896320 calls=1023 distinct_selected=8 counts=140,125,92,145,102,144,93,182
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=22 pos=342 distinct=3538944 decrypted=254841984 peak=8192 integrated=68792141088 calls=1026 distinct_selected=8 counts=140,126,92,146,102,145,93,182
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=23 pos=343 distinct=3538944 decrypted=255587136 peak=8192 integrated=68991932064 calls=1029 distinct_selected=8 counts=141,126,93,146,102,145,94,182
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=24 pos=344 distinct=3538944 decrypted=256332288 peak=8192 integrated=69193186208 calls=1032 distinct_selected=8 counts=141,127,93,146,102,145,94,184
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=25 pos=345 distinct=3538944 decrypted=257077440 peak=8192 integrated=69393950112 calls=1035 distinct_selected=8 counts=141,127,93,148,102,145,94,185
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=26 pos=346 distinct=3538944 decrypted=257822592 peak=8192 integrated=69594220000 calls=1038 distinct_selected=8 counts=141,127,93,148,102,145,94,188
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=27 pos=347 distinct=3538944 decrypted=258567744 peak=8192 integrated=69795809728 calls=1041 distinct_selected=8 counts=141,127,93,149,103,146,94,188
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=28 pos=348 distinct=3538944 decrypted=259312896 peak=8192 integrated=69996724544 calls=1044 distinct_selected=8 counts=141,129,93,150,103,146,94,188
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=29 pos=349 distinct=3538944 decrypted=260058048 peak=8192 integrated=70197536256 calls=1047 distinct_selected=8 counts=141,130,93,152,103,146,94,188
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=30 pos=350 distinct=3538944 decrypted=260803200 peak=8192 integrated=70399034784 calls=1050 distinct_selected=8 counts=142,130,94,152,103,146,94,189
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=31 pos=351 distinct=3538944 decrypted=261548352 peak=8192 integrated=70600021088 calls=1053 distinct_selected=8 counts=143,130,94,153,103,146,94,190
+STUDY pkg=/sdcard/real/pkg4k prompt=5 token=32 pos=352 distinct=3538944 decrypted=262293504 peak=8192 integrated=70801727360 calls=1056 distinct_selected=8 counts=144,130,95,153,104,146,94,190
+rotary table 512 x 32 built in 108096 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=16384 dma=1
+STUDY pkg=/sdcard/real/pkg16k tile=16384 experts=8 tokens=32 prompts=6 expert_full=e0:442368,e1:442368,e2:442368,e3:442368,e4:442368,e5:442368,e6:442368,e7:442368 full_total=3538944 B
+attn worker ready on core 1 (caller 0, policy auto)
+STUDY pkg=/sdcard/real/pkg16k prompt=0 start pos=17 distinct=3310848 decrypted=12318336 counts=8,7,4,7,6,5,7,7
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=1 pos=18 distinct=3310848 decrypted=13042944 peak=25216 integrated=8065692096 calls=54 distinct_selected=8 counts=10,7,4,7,6,5,8,7
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=2 pos=19 distinct=3408768 decrypted=13767552 peak=25216 integrated=8513807232 calls=57 distinct_selected=8 counts=10,8,5,7,6,5,9,7
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=3 pos=20 distinct=3408768 decrypted=14492160 peak=25216 integrated=8960470336 calls=60 distinct_selected=8 counts=11,8,6,7,6,5,10,7
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=4 pos=21 distinct=3408768 decrypted=15216768 peak=25216 integrated=9409235136 calls=63 distinct_selected=8 counts=12,9,6,7,6,5,10,8
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=5 pos=22 distinct=3408768 decrypted=15941376 peak=25216 integrated=9857922688 calls=66 distinct_selected=8 counts=12,9,6,7,6,7,11,8
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=6 pos=23 distinct=3408768 decrypted=16665984 peak=25216 integrated=10308029568 calls=69 distinct_selected=8 counts=12,10,6,7,7,8,11,8
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=7 pos=24 distinct=3408768 decrypted=17390592 peak=25216 integrated=10757588800 calls=72 distinct_selected=8 counts=12,10,6,9,7,8,11,9
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=8 pos=25 distinct=3408768 decrypted=18115200 peak=25216 integrated=11207178112 calls=75 distinct_selected=8 counts=12,11,7,9,7,9,11,9
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=9 pos=26 distinct=3408768 decrypted=18839808 peak=25216 integrated=11656101760 calls=78 distinct_selected=8 counts=12,11,7,10,7,9,11,11
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=10 pos=27 distinct=3538944 decrypted=19564416 peak=25216 integrated=12103960064 calls=81 distinct_selected=8 counts=12,11,8,10,9,9,11,11
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=11 pos=28 distinct=3538944 decrypted=20289024 peak=25216 integrated=12553964736 calls=84 distinct_selected=8 counts=12,11,9,10,11,9,11,11
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=12 pos=29 distinct=3538944 decrypted=21013632 peak=25216 integrated=13003183232 calls=87 distinct_selected=8 counts=12,11,10,10,11,10,11,12
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=13 pos=30 distinct=3538944 decrypted=21738240 peak=25216 integrated=13452605952 calls=90 distinct_selected=8 counts=12,12,11,10,11,10,11,13
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=14 pos=31 distinct=3538944 decrypted=22462848 peak=25216 integrated=13900062592 calls=93 distinct_selected=8 counts=12,12,11,10,11,11,11,15
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=15 pos=32 distinct=3538944 decrypted=23187456 peak=25216 integrated=14348839552 calls=96 distinct_selected=8 counts=13,12,11,10,12,11,11,16
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=16 pos=33 distinct=3538944 decrypted=23912064 peak=25216 integrated=14797914048 calls=99 distinct_selected=8 counts=14,12,11,10,13,11,11,17
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=17 pos=34 distinct=3538944 decrypted=24636672 peak=25216 integrated=15247187136 calls=102 distinct_selected=8 counts=16,12,11,10,13,11,11,18
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=18 pos=35 distinct=3538944 decrypted=25361280 peak=25216 integrated=15696443776 calls=105 distinct_selected=8 counts=17,13,11,11,13,11,11,18
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=19 pos=36 distinct=3538944 decrypted=26085888 peak=25216 integrated=16142826496 calls=108 distinct_selected=8 counts=17,14,12,12,13,11,11,18
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=20 pos=37 distinct=3538944 decrypted=26810496 peak=25216 integrated=16592664192 calls=111 distinct_selected=8 counts=17,14,13,12,14,11,12,18
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=21 pos=38 distinct=3538944 decrypted=27535104 peak=25216 integrated=17042827648 calls=114 distinct_selected=8 counts=18,14,13,12,14,13,12,18
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=22 pos=39 distinct=3538944 decrypted=28259712 peak=25216 integrated=17491345024 calls=117 distinct_selected=8 counts=19,14,13,12,14,14,12,19
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=23 pos=40 distinct=3538944 decrypted=28984320 peak=25216 integrated=17940252224 calls=120 distinct_selected=8 counts=19,14,13,13,14,16,12,19
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=24 pos=41 distinct=3538944 decrypted=29708928 peak=25216 integrated=18387940032 calls=123 distinct_selected=8 counts=19,14,13,15,14,17,12,19
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=25 pos=42 distinct=3538944 decrypted=30433536 peak=25216 integrated=18836475520 calls=126 distinct_selected=8 counts=19,15,13,15,14,18,12,20
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=26 pos=43 distinct=3538944 decrypted=31158144 peak=25216 integrated=19284973184 calls=129 distinct_selected=8 counts=20,15,13,15,14,19,13,20
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=27 pos=44 distinct=3538944 decrypted=31882752 peak=25216 integrated=19732098048 calls=132 distinct_selected=8 counts=21,15,13,16,14,19,13,21
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=28 pos=45 distinct=3538944 decrypted=32607360 peak=25216 integrated=20178761984 calls=135 distinct_selected=8 counts=21,16,13,16,14,20,13,22
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=29 pos=46 distinct=3538944 decrypted=33331968 peak=25216 integrated=20628284160 calls=138 distinct_selected=8 counts=21,17,13,16,15,20,13,23
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=30 pos=47 distinct=3538944 decrypted=34056576 peak=25216 integrated=21073158592 calls=141 distinct_selected=8 counts=21,18,13,16,15,21,13,24
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=31 pos=48 distinct=3538944 decrypted=34781184 peak=25216 integrated=21522586624 calls=144 distinct_selected=8 counts=22,18,13,16,16,22,13,24
+STUDY pkg=/sdcard/real/pkg16k prompt=0 token=32 pos=49 distinct=3538944 decrypted=35505792 peak=25216 integrated=21971473856 calls=147 distinct_selected=8 counts=23,19,13,16,16,23,13,24
+STUDY pkg=/sdcard/real/pkg16k prompt=1 start pos=83 distinct=3538944 decrypted=60142464 counts=42,31,21,32,23,42,21,37
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=1 pos=84 distinct=3538944 decrypted=60867072 peak=25216 integrated=37660435328 calls=252 distinct_selected=8 counts=42,31,21,33,23,42,22,38
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=2 pos=85 distinct=3538944 decrypted=61591680 peak=25216 integrated=38106519360 calls=255 distinct_selected=8 counts=42,32,22,33,23,42,22,39
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=3 pos=86 distinct=3538944 decrypted=62316288 peak=25216 integrated=38553966272 calls=258 distinct_selected=8 counts=43,33,22,33,24,42,22,39
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=4 pos=87 distinct=3538944 decrypted=63040896 peak=25216 integrated=39002628160 calls=261 distinct_selected=8 counts=43,33,23,34,25,42,22,39
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=5 pos=88 distinct=3538944 decrypted=63765504 peak=25216 integrated=39449821120 calls=264 distinct_selected=8 counts=45,33,23,34,26,42,22,39
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=6 pos=89 distinct=3538944 decrypted=64490112 peak=25216 integrated=39897454912 calls=267 distinct_selected=8 counts=45,33,24,36,26,42,22,39
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=7 pos=90 distinct=3538944 decrypted=65214720 peak=25216 integrated=40346664384 calls=270 distinct_selected=8 counts=45,34,25,36,26,42,22,40
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=8 pos=91 distinct=3538944 decrypted=65939328 peak=25216 integrated=40795027200 calls=273 distinct_selected=8 counts=45,35,25,36,26,42,23,41
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=9 pos=92 distinct=3538944 decrypted=66663936 peak=25216 integrated=41243824128 calls=276 distinct_selected=8 counts=45,35,25,38,26,42,23,42
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=10 pos=93 distinct=3538944 decrypted=67388544 peak=25216 integrated=41690979968 calls=279 distinct_selected=8 counts=46,35,25,38,26,43,23,43
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=11 pos=94 distinct=3538944 decrypted=68113152 peak=25216 integrated=42140816768 calls=282 distinct_selected=8 counts=47,36,25,38,26,43,23,44
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=12 pos=95 distinct=3538944 decrypted=68837760 peak=25216 integrated=42589553280 calls=285 distinct_selected=8 counts=47,37,25,38,26,43,24,45
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=13 pos=96 distinct=3538944 decrypted=69562368 peak=25216 integrated=43037963136 calls=288 distinct_selected=8 counts=47,37,25,39,26,44,24,46
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=14 pos=97 distinct=3538944 decrypted=70286976 peak=25216 integrated=43485951936 calls=291 distinct_selected=8 counts=47,37,25,40,26,44,24,48
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=15 pos=98 distinct=3538944 decrypted=71011584 peak=25216 integrated=43934990912 calls=294 distinct_selected=8 counts=48,38,25,40,26,45,24,48
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=16 pos=99 distinct=3538944 decrypted=71736192 peak=25216 integrated=44383624576 calls=297 distinct_selected=8 counts=48,38,25,40,27,46,24,49
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=17 pos=100 distinct=3538944 decrypted=72460800 peak=25216 integrated=44831771776 calls=300 distinct_selected=8 counts=48,38,26,41,27,47,24,49
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=18 pos=101 distinct=3538944 decrypted=73185408 peak=25216 integrated=45278735488 calls=303 distinct_selected=8 counts=48,38,26,41,28,48,25,49
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=19 pos=102 distinct=3538944 decrypted=73910016 peak=25216 integrated=45727230976 calls=306 distinct_selected=8 counts=49,38,27,41,28,48,26,49
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=20 pos=103 distinct=3538944 decrypted=74634624 peak=25216 integrated=46176257024 calls=309 distinct_selected=8 counts=50,38,27,41,29,48,26,50
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=21 pos=104 distinct=3538944 decrypted=75359232 peak=25216 integrated=46625066304 calls=312 distinct_selected=8 counts=51,38,28,41,29,48,26,51
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=22 pos=105 distinct=3538944 decrypted=76083840 peak=25216 integrated=47071269376 calls=315 distinct_selected=8 counts=51,38,28,41,30,49,26,52
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=23 pos=106 distinct=3538944 decrypted=76808448 peak=25216 integrated=47519179136 calls=318 distinct_selected=8 counts=51,38,28,42,30,49,27,53
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=24 pos=107 distinct=3538944 decrypted=77533056 peak=25216 integrated=47965907648 calls=321 distinct_selected=8 counts=51,38,28,43,30,49,28,54
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=25 pos=108 distinct=3538944 decrypted=78257664 peak=25216 integrated=48415076480 calls=324 distinct_selected=8 counts=51,39,29,43,31,49,28,54
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=26 pos=109 distinct=3538944 decrypted=78982272 peak=25216 integrated=48864442944 calls=327 distinct_selected=8 counts=51,39,30,43,33,49,28,54
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=27 pos=110 distinct=3538944 decrypted=79706880 peak=25216 integrated=49314048640 calls=330 distinct_selected=8 counts=51,39,31,44,33,50,28,54
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=28 pos=111 distinct=3538944 decrypted=80431488 peak=25216 integrated=49762027328 calls=333 distinct_selected=8 counts=51,40,32,44,33,51,28,54
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=29 pos=112 distinct=3538944 decrypted=81156096 peak=25216 integrated=50209759808 calls=336 distinct_selected=8 counts=51,40,32,46,33,51,28,55
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=30 pos=113 distinct=3538944 decrypted=81880704 peak=25216 integrated=50658601408 calls=339 distinct_selected=8 counts=51,40,32,47,33,51,28,57
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=31 pos=114 distinct=3538944 decrypted=82605312 peak=25216 integrated=51105170048 calls=342 distinct_selected=8 counts=51,40,32,48,33,53,28,57
+STUDY pkg=/sdcard/real/pkg16k prompt=1 token=32 pos=115 distinct=3538944 decrypted=83329920 peak=25216 integrated=51554277376 calls=345 distinct_selected=8 counts=51,40,32,49,33,55,28,57
+STUDY pkg=/sdcard/real/pkg16k prompt=2 start pos=143 distinct=3538944 decrypted=103618944 counts=59,51,38,59,36,72,33,81
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=1 pos=144 distinct=3538944 decrypted=104343552 peak=25216 integrated=64555426240 calls=432 distinct_selected=8 counts=59,51,38,59,37,73,34,81
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=2 pos=145 distinct=3538944 decrypted=105068160 peak=25216 integrated=65004876928 calls=435 distinct_selected=8 counts=59,51,39,60,37,73,35,81
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=3 pos=146 distinct=3538944 decrypted=105792768 peak=25216 integrated=65450697856 calls=438 distinct_selected=8 counts=60,51,39,60,38,73,35,82
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=4 pos=147 distinct=3538944 decrypted=106517376 peak=25216 integrated=65899569344 calls=441 distinct_selected=8 counts=61,51,40,60,38,73,35,83
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=5 pos=148 distinct=3538944 decrypted=107241984 peak=25216 integrated=66349875264 calls=444 distinct_selected=8 counts=61,51,40,60,39,74,35,84
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=6 pos=149 distinct=3538944 decrypted=107966592 peak=25216 integrated=66797346816 calls=447 distinct_selected=8 counts=61,51,40,61,39,74,36,85
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=7 pos=150 distinct=3538944 decrypted=108691200 peak=25216 integrated=67246260800 calls=450 distinct_selected=8 counts=61,51,40,63,40,74,36,85
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=8 pos=151 distinct=3538944 decrypted=109415808 peak=25216 integrated=67695728576 calls=453 distinct_selected=8 counts=61,53,41,63,40,74,36,85
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=9 pos=152 distinct=3538944 decrypted=110140416 peak=25216 integrated=68143831040 calls=456 distinct_selected=8 counts=61,53,41,65,40,74,36,86
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=10 pos=153 distinct=3538944 decrypted=110865024 peak=25216 integrated=68592825856 calls=459 distinct_selected=8 counts=61,53,41,65,40,75,38,86
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=11 pos=154 distinct=3538944 decrypted=111589632 peak=25216 integrated=69041941696 calls=462 distinct_selected=8 counts=61,54,41,65,40,77,38,86
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=12 pos=155 distinct=3538944 decrypted=112314240 peak=25216 integrated=69491291776 calls=465 distinct_selected=8 counts=61,55,41,65,41,78,38,86
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=13 pos=156 distinct=3538944 decrypted=113038848 peak=25216 integrated=69940591168 calls=468 distinct_selected=8 counts=62,55,42,65,41,78,39,86
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=14 pos=157 distinct=3538944 decrypted=113763456 peak=25216 integrated=70388975744 calls=471 distinct_selected=8 counts=62,56,42,65,41,78,39,88
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=15 pos=158 distinct=3538944 decrypted=114488064 peak=25216 integrated=70839814592 calls=474 distinct_selected=8 counts=62,56,42,66,42,78,39,89
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=16 pos=159 distinct=3538944 decrypted=115212672 peak=25216 integrated=71286742144 calls=477 distinct_selected=8 counts=62,56,42,67,42,78,39,91
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=17 pos=160 distinct=3538944 decrypted=115937280 peak=25216 integrated=71736782976 calls=480 distinct_selected=8 counts=62,56,42,68,43,79,39,91
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=18 pos=161 distinct=3538944 decrypted=116661888 peak=25216 integrated=72186480064 calls=483 distinct_selected=8 counts=62,58,42,68,43,79,39,92
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=19 pos=162 distinct=3538944 decrypted=117386496 peak=25216 integrated=72635856064 calls=486 distinct_selected=8 counts=62,59,42,70,43,79,39,92
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=20 pos=163 distinct=3538944 decrypted=118111104 peak=25216 integrated=73083231552 calls=489 distinct_selected=8 counts=63,59,43,70,43,79,39,93
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=21 pos=164 distinct=3538944 decrypted=118835712 peak=25216 integrated=73533176256 calls=492 distinct_selected=8 counts=64,59,43,71,43,79,39,94
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=22 pos=165 distinct=3538944 decrypted=119560320 peak=25216 integrated=73979902336 calls=495 distinct_selected=8 counts=64,59,44,71,43,80,39,95
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=23 pos=166 distinct=3538944 decrypted=120284928 peak=25216 integrated=74425594688 calls=498 distinct_selected=8 counts=65,59,44,73,43,80,39,95
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=24 pos=167 distinct=3538944 decrypted=121009536 peak=25216 integrated=74876818112 calls=501 distinct_selected=8 counts=65,60,44,74,44,80,39,95
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=25 pos=168 distinct=3538944 decrypted=121734144 peak=25216 integrated=75324972352 calls=504 distinct_selected=8 counts=66,60,44,74,44,80,41,95
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=26 pos=169 distinct=3538944 decrypted=122458752 peak=25216 integrated=75773041216 calls=507 distinct_selected=8 counts=67,60,44,75,44,80,41,96
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=27 pos=170 distinct=3538944 decrypted=123183360 peak=25216 integrated=76218322688 calls=510 distinct_selected=8 counts=68,62,44,75,44,80,41,96
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=28 pos=171 distinct=3538944 decrypted=123907968 peak=25216 integrated=76667448384 calls=513 distinct_selected=8 counts=68,63,44,76,45,80,41,96
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=29 pos=172 distinct=3538944 decrypted=124632576 peak=25216 integrated=77115925696 calls=516 distinct_selected=8 counts=68,64,45,76,45,81,41,96
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=30 pos=173 distinct=3538944 decrypted=125357184 peak=25216 integrated=77563372352 calls=519 distinct_selected=8 counts=68,64,46,76,45,81,42,97
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=31 pos=174 distinct=3538944 decrypted=126081792 peak=25216 integrated=78011024768 calls=522 distinct_selected=8 counts=68,64,46,76,45,82,42,99
+STUDY pkg=/sdcard/real/pkg16k prompt=2 token=32 pos=175 distinct=3538944 decrypted=126806400 peak=25216 integrated=78460500352 calls=525 distinct_selected=8 counts=68,64,47,77,46,82,42,99
+STUDY pkg=/sdcard/real/pkg16k prompt=3 start pos=205 distinct=3538944 decrypted=148544640 counts=78,77,56,93,52,91,51,117
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=1 pos=206 distinct=3538944 decrypted=149269248 peak=25216 integrated=92371213056 calls=618 distinct_selected=8 counts=78,77,56,93,53,92,52,117
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=2 pos=207 distinct=3538944 decrypted=149993856 peak=25216 integrated=92820139712 calls=621 distinct_selected=8 counts=78,78,57,93,54,92,52,117
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=3 pos=208 distinct=3538944 decrypted=150718464 peak=25216 integrated=93268892544 calls=624 distinct_selected=8 counts=79,78,57,93,55,92,52,118
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=4 pos=209 distinct=3538944 decrypted=151443072 peak=25216 integrated=93719746304 calls=627 distinct_selected=8 counts=80,78,58,93,55,92,52,119
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=5 pos=210 distinct=3538944 decrypted=152167680 peak=25216 integrated=94168811200 calls=630 distinct_selected=8 counts=80,79,58,93,56,93,52,119
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=6 pos=211 distinct=3538944 decrypted=152892288 peak=25216 integrated=94616626624 calls=633 distinct_selected=8 counts=80,79,58,94,56,93,53,120
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=7 pos=212 distinct=3538944 decrypted=153616896 peak=25216 integrated=95065334976 calls=636 distinct_selected=8 counts=80,79,58,96,57,93,53,120
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=8 pos=213 distinct=3538944 decrypted=154341504 peak=25216 integrated=95514981632 calls=639 distinct_selected=8 counts=80,80,59,97,57,93,53,120
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=9 pos=214 distinct=3538944 decrypted=155066112 peak=25216 integrated=95963438912 calls=642 distinct_selected=8 counts=80,80,59,99,57,93,53,121
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=10 pos=215 distinct=3538944 decrypted=155790720 peak=25216 integrated=96411999104 calls=645 distinct_selected=8 counts=80,80,59,99,57,94,55,121
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=11 pos=216 distinct=3538944 decrypted=156515328 peak=25216 integrated=96858911936 calls=648 distinct_selected=8 counts=80,81,59,99,57,96,55,121
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=12 pos=217 distinct=3538944 decrypted=157239936 peak=25216 integrated=97307804416 calls=651 distinct_selected=8 counts=80,82,59,99,58,97,55,121
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=13 pos=218 distinct=3538944 decrypted=157964544 peak=25216 integrated=97756615040 calls=654 distinct_selected=8 counts=81,82,60,99,58,97,56,121
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=14 pos=219 distinct=3538944 decrypted=158689152 peak=25216 integrated=98204395968 calls=657 distinct_selected=8 counts=81,83,60,100,58,97,56,122
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=15 pos=220 distinct=3538944 decrypted=159413760 peak=25216 integrated=98652587008 calls=660 distinct_selected=8 counts=81,83,60,102,58,97,56,123
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=16 pos=221 distinct=3538944 decrypted=160138368 peak=25216 integrated=99101158400 calls=663 distinct_selected=8 counts=81,83,60,103,58,97,56,125
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=17 pos=222 distinct=3538944 decrypted=160862976 peak=25216 integrated=99549833856 calls=666 distinct_selected=8 counts=81,83,61,104,58,98,56,125
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=18 pos=223 distinct=3538944 decrypted=161587584 peak=25216 integrated=99996815296 calls=669 distinct_selected=8 counts=81,85,61,105,58,98,56,125
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=19 pos=224 distinct=3538944 decrypted=162312192 peak=25216 integrated=100447934016 calls=672 distinct_selected=8 counts=81,86,61,107,58,98,56,125
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=20 pos=225 distinct=3538944 decrypted=163036800 peak=25216 integrated=100894507392 calls=675 distinct_selected=8 counts=82,86,62,107,58,98,56,126
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=21 pos=226 distinct=3538944 decrypted=163761408 peak=25216 integrated=101342341824 calls=678 distinct_selected=8 counts=83,86,62,108,58,98,56,127
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=22 pos=227 distinct=3538944 decrypted=164486016 peak=25216 integrated=101789085120 calls=681 distinct_selected=8 counts=83,86,63,108,58,99,56,128
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=23 pos=228 distinct=3538944 decrypted=165210624 peak=25216 integrated=102237698816 calls=684 distinct_selected=8 counts=84,86,63,110,58,99,56,128
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=24 pos=229 distinct=3538944 decrypted=165935232 peak=25216 integrated=102685810240 calls=687 distinct_selected=8 counts=84,87,63,111,59,99,56,128
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=25 pos=230 distinct=3538944 decrypted=166659840 peak=25216 integrated=103134937536 calls=690 distinct_selected=8 counts=85,87,63,111,59,99,58,128
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=26 pos=231 distinct=3538944 decrypted=167384448 peak=25216 integrated=103583953472 calls=693 distinct_selected=8 counts=86,87,63,112,59,99,58,129
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=27 pos=232 distinct=3538944 decrypted=168109056 peak=25216 integrated=104033513792 calls=696 distinct_selected=8 counts=87,89,63,112,59,99,58,129
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=28 pos=233 distinct=3538944 decrypted=168833664 peak=25216 integrated=104482109632 calls=699 distinct_selected=8 counts=87,90,63,113,60,99,58,129
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=29 pos=234 distinct=3538944 decrypted=169558272 peak=25216 integrated=104931266752 calls=702 distinct_selected=8 counts=87,90,63,115,61,99,58,129
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=30 pos=235 distinct=3538944 decrypted=170282880 peak=25216 integrated=105379376256 calls=705 distinct_selected=8 counts=87,90,63,115,62,99,59,130
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=31 pos=236 distinct=3538944 decrypted=171007488 peak=25216 integrated=105827678912 calls=708 distinct_selected=8 counts=87,90,63,115,62,100,59,132
+STUDY pkg=/sdcard/real/pkg16k prompt=3 token=32 pos=237 distinct=3538944 decrypted=171732096 peak=25216 integrated=106275417088 calls=711 distinct_selected=8 counts=87,90,64,116,63,100,59,132
+STUDY pkg=/sdcard/real/pkg16k prompt=4 start pos=259 distinct=3538944 decrypted=187673472 counts=99,96,71,118,73,109,67,144
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=1 pos=260 distinct=3538944 decrypted=188398080 peak=25216 integrated=116590912640 calls=780 distinct_selected=8 counts=99,96,71,119,73,109,67,146
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=2 pos=261 distinct=3538944 decrypted=189122688 peak=25216 integrated=117039175616 calls=783 distinct_selected=8 counts=99,96,71,119,75,109,67,147
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=3 pos=262 distinct=3538944 decrypted=189847296 peak=25216 integrated=117488079104 calls=786 distinct_selected=8 counts=100,97,72,119,75,109,67,147
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=4 pos=263 distinct=3538944 decrypted=190571904 peak=25216 integrated=117935125696 calls=789 distinct_selected=8 counts=100,98,72,119,75,110,68,147
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=5 pos=264 distinct=3538944 decrypted=191296512 peak=25216 integrated=118384571200 calls=792 distinct_selected=8 counts=100,98,72,119,75,111,69,148
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=6 pos=265 distinct=3538944 decrypted=192021120 peak=25216 integrated=118833425792 calls=795 distinct_selected=8 counts=100,98,72,120,75,111,70,149
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=7 pos=266 distinct=3538944 decrypted=192745728 peak=25216 integrated=119282114176 calls=798 distinct_selected=8 counts=100,98,73,120,76,112,70,149
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=8 pos=267 distinct=3538944 decrypted=193470336 peak=25216 integrated=119728944960 calls=801 distinct_selected=8 counts=100,98,74,120,78,112,70,149
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=9 pos=268 distinct=3538944 decrypted=194194944 peak=25216 integrated=120177627008 calls=804 distinct_selected=8 counts=100,98,75,121,78,113,70,149
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=10 pos=269 distinct=3538944 decrypted=194919552 peak=25216 integrated=120625805312 calls=807 distinct_selected=8 counts=100,99,76,121,78,113,70,150
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=11 pos=270 distinct=3538944 decrypted=195644160 peak=25216 integrated=121073914688 calls=810 distinct_selected=8 counts=101,99,76,122,78,113,70,151
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=12 pos=271 distinct=3538944 decrypted=196368768 peak=25216 integrated=121520635520 calls=813 distinct_selected=8 counts=102,99,76,122,79,113,70,152
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=13 pos=272 distinct=3538944 decrypted=197093376 peak=25216 integrated=121971070400 calls=816 distinct_selected=8 counts=103,99,76,122,80,113,70,153
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=14 pos=273 distinct=3538944 decrypted=197817984 peak=25216 integrated=122422545280 calls=819 distinct_selected=8 counts=105,99,76,122,80,113,70,154
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=15 pos=274 distinct=3538944 decrypted=198542592 peak=25216 integrated=122870207936 calls=822 distinct_selected=8 counts=106,100,76,123,80,113,70,154
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=16 pos=275 distinct=3538944 decrypted=199267200 peak=25216 integrated=123317827520 calls=825 distinct_selected=8 counts=106,101,77,124,80,113,70,154
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=17 pos=276 distinct=3538944 decrypted=199991808 peak=25216 integrated=123768424192 calls=828 distinct_selected=8 counts=106,101,78,124,81,113,71,154
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=18 pos=277 distinct=3538944 decrypted=200716416 peak=25216 integrated=124216750592 calls=831 distinct_selected=8 counts=107,101,78,124,81,115,71,154
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=19 pos=278 distinct=3538944 decrypted=201441024 peak=25216 integrated=124665602304 calls=834 distinct_selected=8 counts=108,101,78,124,81,116,71,155
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=20 pos=279 distinct=3538944 decrypted=202165632 peak=25216 integrated=125114263744 calls=837 distinct_selected=8 counts=108,101,78,125,81,118,71,155
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=21 pos=280 distinct=3538944 decrypted=202890240 peak=25216 integrated=125561238208 calls=840 distinct_selected=8 counts=108,102,78,126,82,118,71,155
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=22 pos=281 distinct=3538944 decrypted=203614848 peak=25216 integrated=126010102976 calls=843 distinct_selected=8 counts=108,103,78,126,82,119,71,156
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=23 pos=282 distinct=3538944 decrypted=204339456 peak=25216 integrated=126462230912 calls=846 distinct_selected=8 counts=109,103,78,126,82,120,72,156
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=24 pos=283 distinct=3538944 decrypted=205064064 peak=25216 integrated=126910004032 calls=849 distinct_selected=8 counts=110,103,78,127,82,120,72,157
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=25 pos=284 distinct=3538944 decrypted=205788672 peak=25216 integrated=127356535296 calls=852 distinct_selected=8 counts=111,103,78,127,82,121,72,158
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=26 pos=285 distinct=3538944 decrypted=206513280 peak=25216 integrated=127804227072 calls=855 distinct_selected=8 counts=111,103,78,128,84,121,72,158
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=27 pos=286 distinct=3538944 decrypted=207237888 peak=25216 integrated=128252484416 calls=858 distinct_selected=8 counts=111,104,78,128,84,122,72,159
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=28 pos=287 distinct=3538944 decrypted=207962496 peak=25216 integrated=128700146304 calls=861 distinct_selected=8 counts=113,104,78,128,84,123,72,159
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=29 pos=288 distinct=3538944 decrypted=208687104 peak=25216 integrated=129149648576 calls=864 distinct_selected=8 counts=114,105,78,128,84,124,72,159
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=30 pos=289 distinct=3538944 decrypted=209411712 peak=25216 integrated=129598475136 calls=867 distinct_selected=8 counts=116,105,78,128,85,124,72,159
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=31 pos=290 distinct=3538944 decrypted=210136320 peak=25216 integrated=130046047488 calls=870 distinct_selected=8 counts=117,105,78,128,85,124,73,160
+STUDY pkg=/sdcard/real/pkg16k prompt=4 token=32 pos=291 distinct=3538944 decrypted=210860928 peak=25216 integrated=130493701056 calls=873 distinct_selected=8 counts=117,106,78,129,85,125,73,160
+STUDY pkg=/sdcard/real/pkg16k prompt=5 start pos=320 distinct=3538944 decrypted=231874560 counts=130,118,88,137,91,137,85,174
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=1 pos=321 distinct=3538944 decrypted=232599168 peak=25216 integrated=143952633600 calls=963 distinct_selected=8 counts=130,118,89,137,91,137,86,175
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=2 pos=322 distinct=3538944 decrypted=233323776 peak=25216 integrated=144398054144 calls=966 distinct_selected=8 counts=131,118,89,138,91,137,86,176
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=3 pos=323 distinct=3538944 decrypted=234048384 peak=25216 integrated=144845400384 calls=969 distinct_selected=8 counts=132,118,89,138,91,138,86,177
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=4 pos=324 distinct=3538944 decrypted=234772992 peak=25216 integrated=145293704064 calls=972 distinct_selected=8 counts=132,118,89,139,93,138,86,177
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=5 pos=325 distinct=3538944 decrypted=235497600 peak=25216 integrated=145742255616 calls=975 distinct_selected=8 counts=132,119,90,139,93,138,86,178
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=6 pos=326 distinct=3538944 decrypted=236222208 peak=25216 integrated=146191373568 calls=978 distinct_selected=8 counts=133,119,90,139,94,139,86,178
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=7 pos=327 distinct=3538944 decrypted=236946816 peak=25216 integrated=146637310912 calls=981 distinct_selected=8 counts=134,120,90,139,94,140,86,178
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=8 pos=328 distinct=3538944 decrypted=237671424 peak=25216 integrated=147086140416 calls=984 distinct_selected=8 counts=135,120,90,139,96,140,86,178
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=9 pos=329 distinct=3538944 decrypted=238396032 peak=25216 integrated=147534784704 calls=987 distinct_selected=8 counts=136,120,90,139,96,140,87,179
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=10 pos=330 distinct=3538944 decrypted=239120640 peak=25216 integrated=147981581376 calls=990 distinct_selected=8 counts=137,121,90,139,97,140,87,179
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=11 pos=331 distinct=3538944 decrypted=239845248 peak=25216 integrated=148428468096 calls=993 distinct_selected=8 counts=137,121,90,139,98,141,88,179
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=12 pos=332 distinct=3538944 decrypted=240569856 peak=25216 integrated=148877537408 calls=996 distinct_selected=8 counts=137,122,91,140,98,141,88,179
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=13 pos=333 distinct=3538944 decrypted=241294464 peak=25216 integrated=149326144064 calls=999 distinct_selected=8 counts=139,122,91,140,99,141,88,179
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=14 pos=334 distinct=3538944 decrypted=242019072 peak=25216 integrated=149774120704 calls=1002 distinct_selected=8 counts=139,122,92,140,99,141,89,180
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=15 pos=335 distinct=3538944 decrypted=242743680 peak=25216 integrated=150222014208 calls=1005 distinct_selected=8 counts=140,123,92,140,99,141,89,181
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=16 pos=336 distinct=3538944 decrypted=243468288 peak=25216 integrated=150670219392 calls=1008 distinct_selected=8 counts=140,123,92,141,99,141,90,182
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=17 pos=337 distinct=3538944 decrypted=244192896 peak=25216 integrated=151117351808 calls=1011 distinct_selected=8 counts=140,124,92,142,99,141,91,182
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=18 pos=338 distinct=3538944 decrypted=244917504 peak=25216 integrated=151565146496 calls=1014 distinct_selected=8 counts=140,125,92,143,100,141,91,182
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=19 pos=339 distinct=3538944 decrypted=245642112 peak=25216 integrated=152014827456 calls=1017 distinct_selected=8 counts=140,125,92,145,101,141,91,182
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=20 pos=340 distinct=3538944 decrypted=246366720 peak=25216 integrated=152464091328 calls=1020 distinct_selected=8 counts=140,125,92,145,101,142,93,182
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=21 pos=341 distinct=3538944 decrypted=247091328 peak=25216 integrated=152912935936 calls=1023 distinct_selected=8 counts=140,125,92,145,102,144,93,182
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=22 pos=342 distinct=3538944 decrypted=247815936 peak=25216 integrated=153361977792 calls=1026 distinct_selected=8 counts=140,126,92,146,102,145,93,182
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=23 pos=343 distinct=3538944 decrypted=248540544 peak=25216 integrated=153808727488 calls=1029 distinct_selected=8 counts=141,126,93,146,102,145,94,182
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=24 pos=344 distinct=3538944 decrypted=249265152 peak=25216 integrated=154255584576 calls=1032 distinct_selected=8 counts=141,127,93,146,102,145,94,184
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=25 pos=345 distinct=3538944 decrypted=249989760 peak=25216 integrated=154704563136 calls=1035 distinct_selected=8 counts=141,127,93,148,102,145,94,185
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=26 pos=346 distinct=3538944 decrypted=250714368 peak=25216 integrated=155152462848 calls=1038 distinct_selected=8 counts=141,127,93,148,102,145,94,188
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=27 pos=347 distinct=3538944 decrypted=251438976 peak=25216 integrated=155599976960 calls=1041 distinct_selected=8 counts=141,127,93,149,103,146,94,188
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=28 pos=348 distinct=3538944 decrypted=252163584 peak=25216 integrated=156047527040 calls=1044 distinct_selected=8 counts=141,129,93,150,103,146,94,188
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=29 pos=349 distinct=3538944 decrypted=252888192 peak=25216 integrated=156496046592 calls=1047 distinct_selected=8 counts=141,130,93,152,103,146,94,188
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=30 pos=350 distinct=3538944 decrypted=253612800 peak=25216 integrated=156942895808 calls=1050 distinct_selected=8 counts=142,130,94,152,103,146,94,189
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=31 pos=351 distinct=3538944 decrypted=254337408 peak=25216 integrated=157390820160 calls=1053 distinct_selected=8 counts=143,130,94,153,103,146,94,190
+STUDY pkg=/sdcard/real/pkg16k prompt=5 token=32 pos=352 distinct=3538944 decrypted=255062016 peak=25216 integrated=157838800064 calls=1056 distinct_selected=8 counts=144,130,95,153,104,146,94,190
+INFO  energy: BLOCKED, no current-sense instrument (docs/ENERGY.md)
+PASS  0 failure(s)
+MOE_STREAM_EXEC_DONE
+I (223230) main_task: Returned from app_main()
