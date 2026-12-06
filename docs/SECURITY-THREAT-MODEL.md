@@ -123,7 +123,10 @@ M3 extension: selective decryption under the shared DEK. The signed
 per-expert entries and the authenticated `MOE1` header form the expert
 directory, so the device authenticates one expert without reading the others.
 Normal inference decrypts only the routed experts and never holds every
-expert in plaintext at once. This is not cryptographic isolation: all experts
+expert in plaintext at once. That is a per-decision property: it does not bound
+the cumulative set of experts exposed over a long session. The multi-prompt
+study shows the union saturating during the first prompt for the 8-expert,
+3-layer checkpoint. This is not cryptographic isolation either: all experts
 still share the package DEK, so a compromised running device can reach any
 expert the package authorises. Per-expert envelopes, which would isolate
 experts cryptographically and support per-expert licensing, were evaluated
@@ -218,7 +221,7 @@ The M2 implementation and the measured 4/8/16/32 KiB curve are in
 | P5 Device binding | RSA-OAEP envelope | Unwrap with the matching key only | M1c |
 | P6 Version enforcement | Signed version, HMAC-authenticated NVS floor, eFuse epoch | Downgrade rejection below the anchored epoch; the accepted rollback window is measured and documented | M4 |
 | P7 Measurement report | RSA_DS signature over measured fields | Verifier checks a fresh nonce | M4 |
-| MoE selectivity | Signed per-expert ranges and roots, selective decryption under the shared DEK | Only routed experts are read and decrypted; synthetic host proof | M3 |
+| MoE selectivity | Signed per-expert ranges and roots, selective decryption under the shared DEK | Only routed experts are read and decrypted per routing decision; the cumulative union can saturate; synthetic and real hardware proof | M3 |
 
 ## Out of scope
 

@@ -138,6 +138,20 @@ One expert runs at a time. The q8 tile, the scale tile and the optional joined
 scale rows of one expert are the only expert plaintext resident at once. The
 router entry is read one layer at a time and released before the FFN starts.
 
+The claim is per routing decision, not a cumulative-confidentiality claim:
+
+- No unselected expert payload is read during a routing decision.
+- Simultaneous expert plaintext stays at one tile set: q8, scale and joined
+  scale rows.
+- Only the selected experts' weights are decrypted for that decision.
+
+`expert_distinct_bytes` is a diagnostic, not a promise. It is cumulative and
+will reach the full expert set once every expert has been routed at least once.
+The six-prompt routing study in
+[`PERFORMANCE-ATTRIBUTION.md`](PERFORMANCE-ATTRIBUTION.md) shows that for the
+8-expert, 3-layer checkpoint this happens during the first prompt's prefill, so
+no long-term cumulative confidentiality should be claimed for that geometry.
+
 The secure path does not reuse the core `moe.c` staging code. It keeps the
 package entry indices and the tile sources, so there is no sidecar arena, no
 hot set and no PSRAM copy of an expert. The deterministic selection rule is
@@ -449,10 +463,13 @@ captures produced the same 16 greedy tokens as the resident dense path at top-1
 and top-2, at 8 KiB and 4 KiB.
 
 All eight experts were selected at least once over the 16-token sequence, so
-`expert_distinct_bytes` reached the full 3,538,944 B set. The read observer
-still saw zero hits inside an unselected expert range, and peak expert
-plaintext stayed at one tile: 16,384 B at 8 KiB and 8,192 B at 4 KiB. The five
-negative cases failed closed on the real package.
+the cumulative diagnostic reached the full 3,538,944 B set. That is exactly why
+the claim is stated per decision and not as a long-term cumulative bound. The
+read observer still saw zero hits inside an unselected expert range, and peak
+expert plaintext stayed at one tile: 16,384 B at 8 KiB and 8,192 B at 4 KiB.
+The five negative cases failed closed on the real package. A later six-prompt
+study confirmed that the cumulative union saturates during the first prompt;
+see [`PERFORMANCE-ATTRIBUTION.md`](PERFORMANCE-ATTRIBUTION.md).
 
 Throughput including tokenizer encode: secure 4.91 tok/s at 8 KiB top-1 and
 4.10 at 4 KiB top-1, against 23.69 dense. Top-2 is 2.73 and 2.22 against 12.16.
