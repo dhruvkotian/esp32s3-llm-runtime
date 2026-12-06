@@ -1,0 +1,473 @@
+{
+  "attribution": {
+    "pkg4k": {
+      "crypto_vs_plain_us": 1948052,
+      "deltas_vs_read_only_us": {
+        "auth_only": 1102484,
+        "crypto_nocompute": 1944929,
+        "full": 1993223,
+        "plain_tiled": 45171,
+        "read_only": 0
+      },
+      "outside_tile_us": 2560639,
+      "stage_share_pct": {},
+      "tile_share_pct": 0.0,
+      "tile_us": 0,
+      "wall_us": 2560639
+    },
+    "pkg8k": {
+      "crypto_vs_plain_us": 1557730,
+      "deltas_vs_read_only_us": {
+        "auth_only": 814554,
+        "crypto_nocompute": 1553381,
+        "full": 1603098,
+        "plain_tiled": 45368,
+        "read_only": 0
+      },
+      "outside_tile_us": 2226799,
+      "stage_share_pct": {},
+      "tile_share_pct": 0.0,
+      "tile_us": 0,
+      "wall_us": 2226799
+    }
+  },
+  "dense_tok_per_s": 23.67,
+  "dense_us": 675984,
+  "packages": {
+    "pkg4k": {
+      "modes": {
+        "auth_only": {
+          "exposure": {
+            "backbone_cipher": 2640264,
+            "expert_cipher": 24828672,
+            "expert_distinct": 442368,
+            "expert_peak": 8192,
+            "expert_plain": 24590016
+          },
+          "outside_tile_us": 1669900,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 2.4707724425887267,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            9.58,
+            9.58,
+            9.58,
+            9.58,
+            9.58,
+            9.58,
+            9.58,
+            9.58,
+            9.58
+          ],
+          "tok_per_s_median": 9.58,
+          "unselected": 693,
+          "wall_us": [
+            1670126,
+            1669891,
+            1669900,
+            1669830,
+            1670024,
+            1669834,
+            1669754,
+            1669924,
+            1670060
+          ],
+          "wall_us_median": 1669900
+        },
+        "crypto_nocompute": {
+          "exposure": {
+            "backbone_cipher": 2640264,
+            "expert_cipher": 24828672,
+            "expert_distinct": 2995008,
+            "expert_peak": 8192,
+            "expert_plain": 24590016
+          },
+          "outside_tile_us": 2512345,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 3.7158555729984304,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            6.37,
+            6.37,
+            6.37,
+            6.37,
+            6.37,
+            6.37,
+            6.37,
+            6.37,
+            6.37
+          ],
+          "tok_per_s_median": 6.37,
+          "unselected": 693,
+          "wall_us": [
+            2512355,
+            2512288,
+            2512439,
+            2513056,
+            2511838,
+            2512512,
+            2511403,
+            2512345,
+            2512243
+          ],
+          "wall_us_median": 2512345
+        },
+        "full": {
+          "exposure": {
+            "backbone_cipher": 2640264,
+            "expert_cipher": 24828672,
+            "expert_distinct": 3538944,
+            "expert_peak": 8192,
+            "expert_plain": 24590016
+          },
+          "outside_tile_us": 2560639,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 3.7872000000000003,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            6.25,
+            6.25,
+            6.25,
+            6.25,
+            6.25,
+            6.25,
+            6.25,
+            6.24,
+            6.25
+          ],
+          "tok_per_s_median": 6.25,
+          "unselected": 693,
+          "wall_us": [
+            2561079,
+            2560554,
+            2560425,
+            2560639,
+            2561806,
+            2560648,
+            2559878,
+            2562233,
+            2560158
+          ],
+          "wall_us_median": 2560639
+        },
+        "plain_tiled": {
+          "exposure": {
+            "backbone_cipher": 2640264,
+            "expert_cipher": 24828672,
+            "expert_distinct": 442368,
+            "expert_peak": 8192,
+            "expert_plain": 24590016
+          },
+          "outside_tile_us": 612587,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 0.9062021439509954,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            26.12,
+            26.12,
+            26.12,
+            26.12,
+            26.12,
+            26.12,
+            26.12,
+            26.12,
+            26.12
+          ],
+          "tok_per_s_median": 26.12,
+          "unselected": 693,
+          "wall_us": [
+            612580,
+            612645,
+            612567,
+            612590,
+            612548,
+            612601,
+            612587,
+            612587,
+            612517
+          ],
+          "wall_us_median": 612587
+        },
+        "read_only": {
+          "exposure": {
+            "backbone_cipher": 2640264,
+            "expert_cipher": 24828672,
+            "expert_distinct": 1404576,
+            "expert_peak": 8192,
+            "expert_plain": 24590016
+          },
+          "outside_tile_us": 567416,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 0.8393617021276597,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            28.2,
+            28.2,
+            28.2,
+            28.19,
+            28.2,
+            28.19,
+            28.2,
+            28.2,
+            28.2
+          ],
+          "tok_per_s_median": 28.2,
+          "unselected": 693,
+          "wall_us": [
+            567471,
+            567371,
+            567389,
+            567506,
+            567367,
+            567496,
+            567438,
+            567416,
+            567391
+          ],
+          "wall_us_median": 567416
+        }
+      },
+      "tile": 4096
+    },
+    "pkg8k": {
+      "modes": {
+        "auth_only": {
+          "exposure": {
+            "backbone_cipher": 3784176,
+            "expert_cipher": 26055744,
+            "expert_distinct": 442368,
+            "expert_peak": 16384,
+            "expert_plain": 25929024
+          },
+          "outside_tile_us": 1438255,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 2.1285971223021587,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            11.12,
+            11.12,
+            11.12,
+            11.13,
+            11.12,
+            11.12,
+            11.12,
+            11.12,
+            11.13
+          ],
+          "tok_per_s_median": 11.12,
+          "unselected": 693,
+          "wall_us": [
+            1438523,
+            1438372,
+            1438422,
+            1438111,
+            1438255,
+            1438226,
+            1438207,
+            1438503,
+            1438155
+          ],
+          "wall_us_median": 1438255
+        },
+        "crypto_nocompute": {
+          "exposure": {
+            "backbone_cipher": 3784176,
+            "expert_cipher": 26055744,
+            "expert_distinct": 3040288,
+            "expert_peak": 16384,
+            "expert_plain": 25929024
+          },
+          "outside_tile_us": 2177082,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 3.2204081632653065,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            7.35,
+            7.35,
+            7.35,
+            7.35,
+            7.35,
+            7.35,
+            7.35,
+            7.35,
+            7.35
+          ],
+          "tok_per_s_median": 7.35,
+          "unselected": 693,
+          "wall_us": [
+            2176812,
+            2177325,
+            2176794,
+            2177082,
+            2177060,
+            2177139,
+            2177819,
+            2176780,
+            2177288
+          ],
+          "wall_us_median": 2177082
+        },
+        "full": {
+          "exposure": {
+            "backbone_cipher": 3784176,
+            "expert_cipher": 26055744,
+            "expert_distinct": 3538944,
+            "expert_peak": 16384,
+            "expert_plain": 25929024
+          },
+          "outside_tile_us": 2226799,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 3.2920723226703754,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            7.18,
+            7.19,
+            7.19,
+            7.18,
+            7.18,
+            7.19,
+            7.19,
+            7.19,
+            7.19
+          ],
+          "tok_per_s_median": 7.19,
+          "unselected": 693,
+          "wall_us": [
+            2227262,
+            2226640,
+            2226856,
+            2227656,
+            2227108,
+            2226704,
+            2226799,
+            2226375,
+            2226440
+          ],
+          "wall_us_median": 2226799
+        },
+        "plain_tiled": {
+          "exposure": {
+            "backbone_cipher": 3784176,
+            "expert_cipher": 26055744,
+            "expert_distinct": 442368,
+            "expert_peak": 16384,
+            "expert_plain": 25929024
+          },
+          "outside_tile_us": 669069,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 0.9899623588456713,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            23.91,
+            23.91,
+            23.91,
+            23.91,
+            23.91,
+            23.91,
+            23.91,
+            23.91,
+            23.91
+          ],
+          "tok_per_s_median": 23.91,
+          "unselected": 693,
+          "wall_us": [
+            669067,
+            669069,
+            669177,
+            669093,
+            669147,
+            669047,
+            669159,
+            669069,
+            669069
+          ],
+          "wall_us_median": 669069
+        },
+        "read_only": {
+          "exposure": {
+            "backbone_cipher": 3784176,
+            "expert_cipher": 26055744,
+            "expert_distinct": 2067456,
+            "expert_peak": 16384,
+            "expert_plain": 25929024
+          },
+          "outside_tile_us": 623701,
+          "route_calls": 99,
+          "selected": 99,
+          "slowdown": 0.9228070175438597,
+          "stage": {},
+          "stages": {},
+          "tile_share_pct": 0.0,
+          "tile_stage_share_pct": {},
+          "tok_per_s": [
+            25.65,
+            25.65,
+            25.65,
+            25.65,
+            25.65,
+            25.65,
+            25.65,
+            25.65,
+            25.65
+          ],
+          "tok_per_s_median": 25.65,
+          "unselected": 693,
+          "wall_us": [
+            623721,
+            623737,
+            623702,
+            623696,
+            623701,
+            623689,
+            623706,
+            623687,
+            623691
+          ],
+          "wall_us_median": 623701
+        }
+      },
+      "tile": 8192
+    }
+  },
+  "sources": [
+    "logs/perf/20261206T090745Z/control/serial_r1.log",
+    "logs/perf/20261206T090745Z/control/serial_r2.log",
+    "logs/perf/20261206T090745Z/control/serial_r3.log"
+  ]
+}

@@ -4,11 +4,21 @@
 #include "secure/rt_sec_model.h"
 
 #include <string.h>
+#include <sys/stat.h>
 
 #include "core/rt_tile_source.h"
 #include "platform/rt_platform.h"
 
 static const char *TAG = "sec_model";
+
+static int rt_sec_model_open_impl(rt_sec_model_t *m,
+                                  const uint8_t *manifest, size_t manifest_len,
+                                  const uint8_t *payload, size_t payload_len,
+                                  const char *payload_path,
+                                  const char *publisher_pem,
+                                  const char *device_pem,
+                                  const rt_sec_crypto_ops_t *ops, int ctx,
+                                  uint32_t bench);
 
 static qmat_t *qmat_for_id(llm_t *m, uint16_t id)
 {
@@ -190,7 +200,41 @@ int rt_sec_model_open_ex(rt_sec_model_t *m,
                          const rt_sec_crypto_ops_t *ops, int ctx,
                          uint32_t bench)
 {
-    if (!m || !manifest || !payload || !publisher_pem || !device_pem || !ops) {
+    return rt_sec_model_open_impl(m, manifest, manifest_len, payload,
+                                  payload_len, NULL, publisher_pem, device_pem,
+                                  ops, ctx, bench);
+}
+
+int rt_sec_model_open_file_ex(rt_sec_model_t *m,
+                              const uint8_t *manifest, size_t manifest_len,
+                              const char *payload_path,
+                              const char *publisher_pem, const char *device_pem,
+                              const rt_sec_crypto_ops_t *ops, int ctx,
+                              uint32_t bench)
+{
+    if (!payload_path) {
+        return RT_SEC_ERR_ARG;
+    }
+    struct stat sb;
+    if (stat(payload_path, &sb) != 0 || sb.st_size < 0) {
+        return RT_SEC_ERR_IO;
+    }
+    return rt_sec_model_open_impl(m, manifest, manifest_len, NULL,
+                                  (size_t)sb.st_size, payload_path,
+                                  publisher_pem, device_pem, ops, ctx, bench);
+}
+
+static int rt_sec_model_open_impl(rt_sec_model_t *m,
+                                  const uint8_t *manifest, size_t manifest_len,
+                                  const uint8_t *payload, size_t payload_len,
+                                  const char *payload_path,
+                                  const char *publisher_pem,
+                                  const char *device_pem,
+                                  const rt_sec_crypto_ops_t *ops, int ctx,
+                                  uint32_t bench)
+{
+    if (!m || !manifest || (!payload && !payload_path) || !publisher_pem ||
+        !device_pem || !ops) {
         return RT_SEC_ERR_ARG;
     }
     memset(m, 0, sizeof(*m));
@@ -216,7 +260,11 @@ int rt_sec_model_open_ex(rt_sec_model_t *m,
         return rc;
     }
     m->keys_open = true;
-    rc = rt_sec_payload_open_mem(&m->payload, payload, payload_len);
+    if (payload_path) {
+        rc = rt_sec_payload_open_file(&m->payload, payload_path, payload_len);
+    } else {
+        rc = rt_sec_payload_open_mem(&m->payload, payload, payload_len);
+    }
     if (rc != RT_SEC_OK) {
         rt_sec_model_close(m);
         return rc;

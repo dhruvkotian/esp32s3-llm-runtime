@@ -7,7 +7,9 @@ current-sense instrument is attached.
 
 This document answers one question: where does the cost of encrypted selective
 execution go? It does not propose a new format, and it does not change the M3
-architecture. The measurements came before any optimisation.
+architecture. The attribution in the first part was captured before any
+optimisation; the performance milestone section records the changes that
+followed and keeps the original numbers as the comparison point.
 
 ## Method
 
@@ -167,6 +169,196 @@ times from the control tables.
 not a separate additive stage. Time outside tile fetch, router and
 accumulation is 116 ms at 8 KiB and 112 ms at 4 KiB.
 
+## Performance milestone
+
+Status on branch `perf/m3-stage-profiling`: **PASS** for the measured
+reductions, the fine-grained attribution and the 64-token regression. Energy
+stays **BLOCKED**. This section is the optimisation pass. The attribution above
+it was captured before any optimisation and remains the comparison point.
+
+### Fine-grained attribution
+
+The first step split each hot call into setup and work. Medians are per event
+from three profiled captures of the real artifact, 16 greedy tokens, full mode.
+Counts are 5,115 at 8 KiB and 8,745 at 4 KiB.
+
+| Part | 8 KiB us | 4 KiB us | Note |
+|---|---:|---:|---|
+| HMAC total | 248 | 206 | |
+| HMAC setup | 43 | 42 | 17% to 20% of HMAC |
+| HMAC update | 117 | 78 | 38% to 47% |
+| HMAC finish | 62 | 62 | 25% to 30% |
+| HMAC free | 12 | 11 | 5% |
+| AES total | 192 | 120 | |
+| AES setup | 1 | 1 | about 1% |
+| AES process | 182 | 111 | 93% to 95% |
+| AES free | 2 | 2 | 1% to 2% |
+| Payload read | 111 | 67 | PSRAM to internal copy |
+| Wipe | 171 | 86 | byte-at-a-time volatile loop |
+
+The read sub-stages separate offset seeking (`read_seek`), the byte move
+(`read_call`, which includes the driver wait for a file and is the PSRAM copy
+for a memory image), and the optional observer. Neither path exposes a separate
+cache synchronisation call, so any storage wait sits inside `read_call`.
+
+The fixed per-call cost was the target. HMAC setup, keyed start and teardown
+were paid on every tile although the key is constant within an entry. The wipe
+was the slowest part of release and dominated the read-only mode.
+
+### Changes
+
+1. **HMAC keyed state.** The backend precomputes the SHA-256 state after the
+   ipad block and after the opad block once per entry. Each tile clones both
+   states, hashes AAD and ciphertext in full, and finishes the inner and outer
+   hashes. Every tile still gets a complete HMAC over AAD and ciphertext.
+   `mbedtls_md_clone` is not used: it copies the digest context but not the
+   HMAC opad, so a finish on the clone would use the wrong outer pad. The
+   implementation clones the SHA-256 contexts directly.
+2. **AES round keys.** The backend keeps the AES-256 key schedule for the
+   package DEK for the life of an entry. Each tile still starts from its own
+   counter with a zeroed stream block. Only the repeated key schedule is
+   removed.
+3. **Wipe.** The plaintext erase uses volatile 32-bit stores after aligning
+   the head, then volatile bytes for the tail. Every byte is still overwritten
+   and the stores stay volatile, so the erasure guarantee is unchanged.
+4. **File-backed read position.** The file payload source tracks the current
+   offset and skips `lseek` when the next tile is sequential. A tile reader
+   opens its own descriptor so the q8 and scale streams do not force each
+   other backwards through FAT. This is for the storage study; the acceptance
+   path keeps ciphertext in PSRAM.
+5. **Stack placement.** The model and MoE state are about 15 KiB together. The
+   apps keep them in static storage rather than on the 16 KiB main-task stack
+   now that each reader carries a little more state. Behaviour is unchanged.
+
+None of these removes authentication, changes a tag, reuses a counter or skips
+an erase. The fail-closed ordering is the same: read, authenticate, decrypt,
+consume, wipe.
+
+### Result
+
+Uninstrumented control build, real artifact, 16 greedy tokens, medians over
+three captures:
+
+| Mode | 8 KiB tok/s | 8 KiB ms | 4 KiB tok/s | 4 KiB ms |
+|---|---:|---:|---:|---:|
+| full | 7.19 | 2227 | 6.25 | 2561 |
+| plain_tiled | 23.91 | 669 | 26.12 | 613 |
+| auth_only | 11.12 | 1438 | 9.58 | 1670 |
+| crypto_nocompute | 7.35 | 2177 | 6.37 | 2512 |
+| read_only | 25.65 | 624 | 28.20 | 567 |
+
+| Metric | Before | After | Change |
+|---|---:|---:|---:|
+| 8 KiB full tok/s | 5.25 | 7.19 | +37% |
+| 4 KiB full tok/s | 4.50 | 6.25 | +39% |
+| 8 KiB full wall | 3050 ms | 2227 ms | -27% |
+| 4 KiB full wall | 3553 ms | 2561 ms | -28% |
+| 8 KiB HMAC median | 248 us | 180 us | -27% |
+| 4 KiB HMAC median | 206 us | 142 us | -31% |
+| 8 KiB wipe median | 171 us | 44 us | -74% |
+| 4 KiB wipe median | 86 us | 22 us | -74% |
+| 8 KiB AES median | 192 us | 187 us | -3% |
+| 4 KiB AES median | 120 us | 117 us | -3% |
+
+Mode rates are from the uninstrumented control build. Stage medians are from
+the profiled builds before and after the change; they carry the profiler
+overhead and are compared to each other, not to the control wall time.
+
+The post-optimisation full-mode split, from the control deltas:
+
+| Component | 8 KiB ms | 8 KiB share | 4 KiB ms | 4 KiB share |
+|---|---:|---:|---:|---:|
+| Read and wipe | 624 | 28.0% | 567 | 22.1% |
+| HMAC | 814 | 36.6% | 1103 | 43.1% |
+| AES-CTR | 739 | 33.2% | 842 | 32.9% |
+| int8 kernel | 50 | 2.2% | 49 | 1.9% |
+
+The split is constructed from control-mode deltas, so the four components sum
+to the full wall time at both tile sizes. Mode differences are not perfectly
+additive at the kernel level. HMAC is still the largest component, but its
+absolute time fell and the fixed setup and teardown cost is gone.
+
+### Investigated and not adopted
+
+- **Double buffering: SKIPPED.** The tile pipeline is synchronous and
+  single-threaded, and the tile is consumed immediately after authentication. A
+  safe overlap needs a second authenticated plaintext buffer and a
+  producer/consumer handshake that keeps the wipe order. On the production
+  memory path read is 15% to 19% of the full run, and the measured kernel plus
+  router is small, so the overlap cannot pay for the extra resident plaintext
+  and the new failure modes. The file-backed study is storage-bound (read is
+  82% to 86% of full wall before optimisation and 86% to 90% after) and could
+  use readahead, but that path is not used by the acceptance app.
+- **Larger contiguous AES blocks: SKIPPED.** Each tile is authenticated
+  independently, and the 8 KiB tile is already one contiguous CTR transfer.
+  Merging tiles would either weaken the per-tile tag or add a second
+  authentication layer, so the tile stays the unit.
+- **AES setup reuse: PASS.** Setup was about 1% of AES. The stage median moved
+  from 192 us to 187 us at 8 KiB and from 120 us to 117 us at 4 KiB, which is
+  within run-to-run variation. The key schedule is still built once per entry
+  rather than once per tile.
+- **File-backed read position: PASS.** Implemented for the study. The
+  acceptance path still loads ciphertext into PSRAM once. The per-tile read
+  there is a PSRAM copy, now about 15% to 19% of the run.
+
+### File-backed storage study
+
+The same artifact and the same five modes were run with `payload.bin` read from
+the SD card per tile instead of held in PSRAM. This path is not used by the
+acceptance app; it exists to measure the storage term. The pre-optimisation
+capture has three profiled runs and the post-optimisation capture has one, with
+three repetitions per mode. Full-mode rates are profiled, so compare them to
+each other rather than to the control build.
+
+| Package | Build | full tok/s | Wall ms | Read median us | Seek events | Seek total ms | Read share |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 8 KiB | pre | 0.57 | 27993 | 5172 | 5115 | 5693 | 85.5% |
+| 8 KiB | post | 0.67 | 23889 | 4511 | 3531 | 3287 | 90.1% |
+| 4 KiB | pre | 0.46 | 34777 | 3339 | 8745 | 9891 | 81.7% |
+| 4 KiB | post | 0.58 | 27451 | 2622 | 5400 | 4758 | 86.3% |
+
+The sequential-position tracking removed 31% to 38% of the seek events and 42%
+to 52% of the seek time. The read median fell 13% at 8 KiB and 22% at 4 KiB,
+and full-mode throughput rose 18% and 26%. The remaining read call is still
+17 to 18 seconds of the run, so storage remains the bound and double buffering
+would only trade resident plaintext for a producer/consumer path.
+
+### Sustained 64-token regression
+
+The sustained run decodes 64 greedy tokens and repeats the four configurations.
+All three captures match the dense baseline token for token.
+
+| Package | top | Dense tok/s | Secure tok/s | Slowdown | Peak expert B | Unselected hits |
+|---|---:|---:|---:|---:|---:|---:|
+| 8 KiB | 1 | 40.02 | 11.48 | 3.49x | 16,384 | 0 |
+| 8 KiB | 2 | 19.73 | 6.38 | 3.09x | 16,384 | 0 |
+| 4 KiB | 1 | 40.02 | 9.91 | 4.04x | 8,192 | 0 |
+| 4 KiB | 2 | 19.73 | 5.37 | 3.67x | 8,192 | 0 |
+
+The 64-token window amortises the fixed start-up share over four times as many
+tokens. The earlier 16-token 23.69 tok/s came from the ablation app, whose
+window starts after encode; the acceptance window starts before encode. The two
+windows are not directly comparable, so compare secure and dense inside the
+same run only. The 64-token sequence still selects every expert at least once,
+and every capture reports zero reads inside an unselected range and the five
+fail-closed negatives.
+
+Qualification: **PASS**. Energy per token: **BLOCKED**.
+
+### Instrumentation overhead
+
+The profiled build adds one timestamp pair per event. The control build times
+the same work without it.
+
+| Mode | 8 KiB profiled | 8 KiB control | Overhead | 4 KiB profiled | 4 KiB control | Overhead |
+|---|---:|---:|---:|---:|---:|---:|
+| full | 6.56 | 7.19 | +9.6% | 5.47 | 6.25 | +14.3% |
+| plain_tiled | 21.81 | 23.91 | +9.6% | 22.08 | 26.12 | +18.3% |
+| auth_only | 10.18 | 11.12 | +9.3% | 8.44 | 9.58 | +13.5% |
+| read_only | 23.43 | 25.65 | +9.5% | 23.87 | 28.20 | +18.1% |
+
+The control build supplies the headline numbers.
+
 ## Synthetic fixture
 
 ### Uninstrumented result
@@ -278,10 +470,14 @@ The control build, not the profiled build, supplies the performance numbers.
   behaviour. It does not establish model quality. The tokens matching the dense
   path means the secure path executes the same model, not that the model is
   good.
-- The 16-token sequence happens to select all 8 experts. The defensible
-  selectivity claim is per decision: no unselected expert range was read in any
-  forward pass, and peak plaintext stayed at one expert tile. It is not a claim
-  that no expert is ever exposed over a longer sequence.
+- The 16-token and 64-token sequences happen to select all 8 experts over the
+  sequence. The defensible selectivity claim is per decision: no unselected
+  expert range was read in any forward pass, and peak plaintext stayed at one
+  expert tile. A long sequence will eventually touch every expert range; that
+  does not weaken per-decision selectivity.
+- The file-backed study is a storage ablation, not the acceptance path. It
+  uses one profiled capture with three repetitions per mode, so read its
+  ranking and the seek removal, not its absolute rate as a product number.
 - A host timing is not an S3 measurement. The host probe validates the
   ablation plumbing and the profiler only.
 - The non-`full` modes route differently because they consume ciphertext or

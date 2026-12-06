@@ -60,12 +60,15 @@ static const int PIN_D0 = 40;
 #ifndef MOE_ACCEPT_PKG_B
 #define MOE_ACCEPT_PKG_B "/sdcard/m3/pkg4k"
 #endif
+#ifndef MOE_ACCEPT_TOKENS
+#define MOE_ACCEPT_TOKENS 16
+#endif
 
 static const char *M8_PATH = MOE_ACCEPT_M8;
 static const char *MOE_PATH = MOE_ACCEPT_MOE;
 
 static const char *PROMPT = "Once upon a time";
-static const int MAX_TOKENS = 16;
+static const int MAX_TOKENS = MOE_ACCEPT_TOKENS;
 static const int MAX_PROMPT_IDS = 128;
 static const size_t MAX_MANIFEST = 4u * 1024u * 1024u;
 static const size_t MAX_PAYLOAD = 8u * 1024u * 1024u;
@@ -405,7 +408,9 @@ static bool run_package(const char *dir, size_t expect_tile, int k,
         return false;
     }
 
-    fixture_t fx;
+    // The fixture holds the model and MoE state, about 15 KiB. Keep it out of
+    // the 16 KiB main-task stack.
+    static fixture_t fx;
     int rc = fixture_open(&fx, dir);
     if (rc != RT_SEC_OK) {
         printf("FAIL  %s: open %s\n", dir, rt_sec_strerror(rc));
@@ -603,7 +608,9 @@ static bool run_package(const char *dir, size_t expect_tile, int k,
 
 static void test_tamper_selected(const char *dir)
 {
-    fixture_t fx;
+    // The fixture holds the model and MoE state, about 15 KiB. Keep it out of
+    // the 16 KiB main-task stack.
+    static fixture_t fx;
     int rc = fixture_open(&fx, dir);
     if (rc != RT_SEC_OK) {
         printf("SKIPPED  tamper: open %s\n", rt_sec_strerror(rc));
@@ -634,7 +641,9 @@ static void test_tamper_selected(const char *dir)
 
 static void test_expert_substitution(const char *dir)
 {
-    fixture_t fx;
+    // The fixture holds the model and MoE state, about 15 KiB. Keep it out of
+    // the 16 KiB main-task stack.
+    static fixture_t fx;
     int rc = fixture_open(&fx, dir);
     if (rc != RT_SEC_OK) {
         printf("SKIPPED  substitution: open %s\n", rt_sec_strerror(rc));
@@ -684,7 +693,9 @@ static void test_expert_substitution(const char *dir)
 
 static void test_directory_modification(const char *dir)
 {
-    fixture_t fx;
+    // The fixture holds the model and MoE state, about 15 KiB. Keep it out of
+    // the 16 KiB main-task stack.
+    static fixture_t fx;
     memset(&fx, 0, sizeof(fx));
     int rc = fixture_read(&fx, dir);
     if (rc != RT_SEC_OK) {
@@ -713,7 +724,9 @@ static void test_directory_modification(const char *dir)
 
 static void test_truncated_payload(const char *dir)
 {
-    fixture_t fx;
+    // The fixture holds the model and MoE state, about 15 KiB. Keep it out of
+    // the 16 KiB main-task stack.
+    static fixture_t fx;
     memset(&fx, 0, sizeof(fx));
     int rc = fixture_read(&fx, dir);
     if (rc != RT_SEC_OK || fx.payload_len < 2) {
@@ -740,7 +753,9 @@ static void test_truncated_payload(const char *dir)
 
 static void test_invalid_routing(const char *dir)
 {
-    fixture_t fx;
+    // The fixture holds the model and MoE state, about 15 KiB. Keep it out of
+    // the 16 KiB main-task stack.
+    static fixture_t fx;
     int rc = fixture_open(&fx, dir);
     if (rc != RT_SEC_OK) {
         printf("SKIPPED  routing: open %s\n", rt_sec_strerror(rc));

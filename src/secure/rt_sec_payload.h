@@ -18,6 +18,15 @@ typedef struct {
     int fd;              // -1 for a memory image
     const uint8_t *mem;  // borrowed, only when fd < 0
     size_t len;
+    // Current file offset. Every read goes through this struct, so the next
+    // offset can be tracked and a sequential read can skip lseek. The bytes
+    // read, their offsets and the fail-closed ordering are unchanged.
+    int64_t pos;
+    // Source path, when file-backed. Borrowed: it must stay valid until the
+    // payload is closed. A tile reader opens its own descriptor on the same
+    // path so its sequential position is independent of the q8/scale
+    // interleave. NULL for a memory image.
+    const char *path;
     // Optional read observer. The host gate uses it to prove that an
     // unselected expert's payload range is never read during inference. The
     // device leaves it NULL. It observes reads, it does not change them.
@@ -29,7 +38,7 @@ int rt_sec_payload_open_file(rt_sec_payload_t *p, const char *path,
                              uint64_t expected_len);
 int rt_sec_payload_open_mem(rt_sec_payload_t *p, const uint8_t *data,
                             size_t len);
-int rt_sec_payload_read(const rt_sec_payload_t *p, uint64_t offset, void *dst,
+int rt_sec_payload_read(rt_sec_payload_t *p, uint64_t offset, void *dst,
                         size_t bytes);
 void rt_sec_payload_close(rt_sec_payload_t *p);
 

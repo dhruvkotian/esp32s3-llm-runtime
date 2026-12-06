@@ -1,0 +1,639 @@
+¹ÑÿESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0xb (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2810,len:0x1564
+load:0x403c8700,len:0x4
+load:0x403c8704,len:0xd24
+load:0x403cb700,len:0x2ed4
+entry 0x403c8928
+I (27) boot: ESP-IDF v5.4.4 2nd stage bootloader
+I (27) boot: compile time Dec  6 2026 15:12:55
+I (27) boot: Multicore bootloader
+I (27) boot: chip revision: v0.2
+I (30) boot: efuse block revision: v1.3
+I (33) boot.esp32s3: Boot SPI Speed : 80MHz
+I (37) boot.esp32s3: SPI Mode       : DIO
+I (41) boot.esp32s3: SPI Flash Size : 16MB
+I (45) boot: Enabling RNG early entropy source...
+I (49) boot: Partition Table:
+I (52) boot: ## Label            Usage          Type ST Offset   Length
+I (58) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (65) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (71) boot:  2 factory          factory app      00 00 00010000 00100000
+I (78) boot: End of partition table
+I (81) esp_image: segment 0: paddr=00010020 vaddr=3c050020 size=12c40h ( 76864) map
+I (102) esp_image: segment 1: paddr=00022c68 vaddr=3fc93400 size=0369ch ( 13980) load
+I (105) esp_image: segment 2: paddr=0002630c vaddr=40374000 size=09d0ch ( 40204) load
+I (115) esp_image: segment 3: paddr=00030020 vaddr=42000020 size=451b8h (283064) map
+I (165) esp_image: segment 4: paddr=000751e0 vaddr=4037dd0c size=055f4h ( 22004) load
+I (170) esp_image: segment 5: paddr=0007a7dc vaddr=50000000 size=0001ch (    28) load
+I (176) boot: Loaded app from partition at offset 0x10000
+I (177) boot: Disabling RNG early entropy source...
+I (190) octal_psram: vendor id    : 0x0d (AP)
+I (191) octal_psram: dev id       : 0x02 (generation 3)
+I (191) octal_psram: density      : 0x03 (64 Mbit)
+I (193) octal_psram: good-die     : 0x01 (Pass)
+I (197) octal_psram: Latency      : 0x01 (Fixed)
+I (201) octal_psram: VCC          : 0x01 (3V)
+I (205) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (210) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (215) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (220) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (225) octal_psram: DriveStrength: 0x00 (1/1)
+I (230) MSPI Timing: PSRAM timing tuning index: 5
+I (234) esp_psram: Found 8MB PSRAM device
+I (237) esp_psram: Speed: 80MHz
+I (240) cpu_start: Multicore app
+I (656) esp_psram: SPI SRAM memory test OK
+I (664) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (665) cpu_start: Pro cpu start user code
+I (665) cpu_start: cpu freq: 240000000 Hz
+I (667) app_init: Application information:
+I (671) app_init: Project name:     moe_ablation
+I (675) app_init: App version:      p4.3-runtime-baseline-m3-attr2-
+I (681) app_init: Compile time:     Dec  6 2026 15:11:17
+I (686) app_init: ELF file SHA256:  4786c76a0...
+I (690) app_init: ESP-IDF:          v5.4.4
+I (694) efuse_init: Min chip rev:     v0.0
+I (698) efuse_init: Max chip rev:     v0.99 
+I (702) efuse_init: Chip rev:         v0.2
+I (706) heap_init: Initializing. RAM available for dynamic allocation:
+I (712) heap_init: At 3FC9D1E0 len 0004C530 (305 KiB): RAM
+I (717) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (722) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (728) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (733) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+I (740) spi_flash: detected chip: boya
+I (743) spi_flash: flash io: dio
+I (746) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (752) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (759) main_task: Started on CPU0
+I (762) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (770) main_task: Calling app_main()
+
+=== M2/M3 performance attribution ===
+INFO  model=/sdcard/real/base.m8 sidecar=/sdcard/real/base.moe pkgA=/sdcard/real/pkg8k pkgB=/sdcard/real/pkg4k payload=memory
+I (788) gpio: GPIO[39]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (796) gpio: GPIO[38]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (804) gpio: GPIO[40]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+blob ok: 512000 B, name="trained moe39m 8e e0" build="packer1 0a9aadace180"
+  cfg dim=64 hidden=736 layers=3 heads=8 kv=4 vocab=259 seq=512 ctx=512
+  payload q=477376 scales=21772 norms=1792 tokenizer=6227 @ 500940
+  sanity prompt=0 top0 crc=0x00000000
+exp/silu tables built in 2544 us
+rotary table 512 x 32 built in 108096 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 499148 B (largest block 221184 B), allocating biggest-first
+int8 weights placed: 178176 B internal SRAM, 299200 B PSRAM (slab no)
+tokenizer: vocab=259 max_token_len=7
+blob has no sanity fingerprint
+sidecar ok: 3549184 B, name="trained moe39m 8e" build="trained-moe 1"
+  cfg dim=64 hidden=736 layers=3 experts=8 model_crc=0x00000000
+  version 3, layer_mask 0x00000007
+  router 6144 B, expert 442368 B x 8, w1q=141312 w2q=141312 w3q=141312
+bound 8 experts to 3 of 3 layers (access mode 1: arena copy); arena w1 2208x64/64 w2 192x736/736 w3 2208x64/64
+source resident, policy 0, hot set 0 x 0 B = 0 B
+attn worker ready on core 1 (caller 0, policy auto)
+INFO  dense tokens:47,35,119,107,104,117,104,35,122,100,118,35,100,35,111,108
+DENSE us=675040 tok_per_s=23.70
+rotary table 512 x 32 built in 108109 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=full run=1 tile=8192 us=2439617 tok_per_s=6.56 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=full run=1 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=3538944 expert_peak=16384
+PROF  pkg=pkg8k mode=full run=1 stage=read count=5115 total_us=444990 median_us=112 p95_us=149 max_us=269 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=read_call count=5115 total_us=403380 median_us=103 p95_us=139 max_us=240 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=hmac count=5115 total_us=843867 median_us=180 p95_us=196 max_us=410 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=hmac_aad count=5115 total_us=13379 median_us=2 p95_us=4 max_us=23 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=hmac_setup count=5115 total_us=7141 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=hmac_update count=5115 total_us=524841 median_us=120 p95_us=131 max_us=289 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=hmac_finish count=5115 total_us=221566 median_us=43 p95_us=48 max_us=64 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=aes count=5115 total_us=767433 median_us=187 p95_us=196 max_us=302 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=aes_setup count=5115 total_us=6395 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=aes_process count=5115 total_us=725020 median_us=180 p95_us=187 max_us=286 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=aes_free count=5115 total_us=7875 median_us=2 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=wipe count=5115 total_us=169695 median_us=44 p95_us=48 max_us=56 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=matmul count=2475 total_us=51486 median_us=19 p95_us=30 max_us=35 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=tile_total count=2475 total_us=2290538 median_us=1052 p95_us=1185 max_us=1279 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=router count=99 total_us=52206 median_us=526 p95_us=546 max_us=554 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=expert count=99 total_us=1930819 median_us=19179 p95_us=21130 max_us=21156 overflow=0
+PROF  pkg=pkg8k mode=full run=1 stage=accum count=99 total_us=615 median_us=6 p95_us=8 max_us=11 overflow=0
+rotary table 512 x 32 built in 108110 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=full run=2 tile=8192 us=2440057 tok_per_s=6.56 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=full run=2 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=3538944 expert_peak=16384
+PROF  pkg=pkg8k mode=full run=2 stage=read count=5115 total_us=445018 median_us=111 p95_us=149 max_us=264 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=read_call count=5115 total_us=403226 median_us=103 p95_us=139 max_us=234 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=hmac count=5115 total_us=844788 median_us=181 p95_us=197 max_us=406 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=hmac_aad count=5115 total_us=13419 median_us=2 p95_us=4 max_us=24 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=hmac_setup count=5115 total_us=7095 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=hmac_update count=5115 total_us=525753 median_us=120 p95_us=132 max_us=286 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=hmac_finish count=5115 total_us=221500 median_us=43 p95_us=48 max_us=59 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=aes count=5115 total_us=767069 median_us=187 p95_us=196 max_us=298 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=aes_setup count=5115 total_us=6375 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=aes_process count=5115 total_us=724782 median_us=180 p95_us=187 max_us=284 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=aes_free count=5115 total_us=7849 median_us=2 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=wipe count=5115 total_us=169774 median_us=44 p95_us=48 max_us=56 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=matmul count=2475 total_us=51509 median_us=19 p95_us=30 max_us=35 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=tile_total count=2475 total_us=2291547 median_us=1053 p95_us=1186 max_us=1276 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=router count=99 total_us=51937 median_us=523 p95_us=544 max_us=554 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=expert count=99 total_us=1931600 median_us=19185 p95_us=21129 max_us=21161 overflow=0
+PROF  pkg=pkg8k mode=full run=2 stage=accum count=99 total_us=614 median_us=6 p95_us=8 max_us=8 overflow=0
+rotary table 512 x 32 built in 108111 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=full run=3 tile=8192 us=2439018 tok_per_s=6.56 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=full run=3 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=3538944 expert_peak=16384
+PROF  pkg=pkg8k mode=full run=3 stage=read count=5115 total_us=444317 median_us=110 p95_us=149 max_us=268 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=read_call count=5115 total_us=403280 median_us=103 p95_us=139 max_us=238 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=hmac count=5115 total_us=844168 median_us=180 p95_us=196 max_us=403 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=hmac_aad count=5115 total_us=13412 median_us=2 p95_us=4 max_us=25 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=hmac_setup count=5115 total_us=7117 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=hmac_update count=5115 total_us=524965 median_us=120 p95_us=132 max_us=279 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=hmac_finish count=5115 total_us=221596 median_us=43 p95_us=47 max_us=62 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=aes count=5115 total_us=767459 median_us=187 p95_us=196 max_us=305 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=aes_setup count=5115 total_us=6358 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=aes_process count=5115 total_us=724904 median_us=180 p95_us=187 max_us=289 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=aes_free count=5115 total_us=7864 median_us=2 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=wipe count=5115 total_us=169598 median_us=44 p95_us=47 max_us=56 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=matmul count=2475 total_us=51427 median_us=19 p95_us=30 max_us=35 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=tile_total count=2475 total_us=2290329 median_us=1051 p95_us=1185 max_us=1278 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=router count=99 total_us=52098 median_us=525 p95_us=542 max_us=556 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=expert count=99 total_us=1930997 median_us=19184 p95_us=21129 max_us=21157 overflow=0
+PROF  pkg=pkg8k mode=full run=3 stage=accum count=99 total_us=616 median_us=6 p95_us=8 max_us=10 overflow=0
+rotary table 512 x 32 built in 108117 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=plain_tiled run=1 tile=8192 us=733189 tok_per_s=21.82 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=plain_tiled run=1 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=442368 expert_peak=16384
+PROF  pkg=pkg8k mode=plain_tiled run=1 stage=read count=5115 total_us=420425 median_us=106 p95_us=143 max_us=264 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=1 stage=read_call count=5115 total_us=402088 median_us=102 p95_us=139 max_us=234 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=1 stage=aes count=5115 total_us=4522 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=1 stage=wipe count=5115 total_us=163896 median_us=43 p95_us=44 max_us=51 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=1 stage=matmul count=2475 total_us=51104 median_us=19 p95_us=30 max_us=35 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=1 stage=tile_total count=2475 total_us=669734 median_us=255 p95_us=412 max_us=436 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=1 stage=router count=99 total_us=16343 median_us=164 p95_us=170 max_us=200 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=1 stage=expert count=99 total_us=593455 median_us=5868 p95_us=6457 max_us=6465 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=1 stage=accum count=99 total_us=305 median_us=3 p95_us=3 max_us=8 overflow=0
+rotary table 512 x 32 built in 108109 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=plain_tiled run=2 tile=8192 us=733912 tok_per_s=21.80 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=plain_tiled run=2 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=442368 expert_peak=16384
+PROF  pkg=pkg8k mode=plain_tiled run=2 stage=read count=5115 total_us=420423 median_us=106 p95_us=143 max_us=268 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=2 stage=read_call count=5115 total_us=402059 median_us=102 p95_us=139 max_us=234 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=2 stage=aes count=5115 total_us=4463 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=2 stage=wipe count=5115 total_us=163861 median_us=43 p95_us=44 max_us=52 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=2 stage=matmul count=2475 total_us=51152 median_us=19 p95_us=30 max_us=35 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=2 stage=tile_total count=2475 total_us=669972 median_us=255 p95_us=412 max_us=434 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=2 stage=router count=99 total_us=16347 median_us=164 p95_us=170 max_us=194 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=2 stage=expert count=99 total_us=593559 median_us=5868 p95_us=6457 max_us=6465 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=2 stage=accum count=99 total_us=307 median_us=3 p95_us=4 max_us=7 overflow=0
+rotary table 512 x 32 built in 108113 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=plain_tiled run=3 tile=8192 us=733589 tok_per_s=21.81 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=plain_tiled run=3 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=442368 expert_peak=16384
+PROF  pkg=pkg8k mode=plain_tiled run=3 stage=read count=5115 total_us=420371 median_us=106 p95_us=143 max_us=264 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=3 stage=read_call count=5115 total_us=402009 median_us=102 p95_us=139 max_us=234 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=3 stage=aes count=5115 total_us=4400 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=3 stage=wipe count=5115 total_us=163988 median_us=43 p95_us=44 max_us=54 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=3 stage=matmul count=2475 total_us=51195 median_us=19 p95_us=30 max_us=35 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=3 stage=tile_total count=2475 total_us=669785 median_us=256 p95_us=412 max_us=435 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=3 stage=router count=99 total_us=16431 median_us=165 p95_us=173 max_us=194 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=3 stage=expert count=99 total_us=593459 median_us=5867 p95_us=6462 max_us=6466 overflow=0
+PROF  pkg=pkg8k mode=plain_tiled run=3 stage=accum count=99 total_us=310 median_us=3 p95_us=3 max_us=9 overflow=0
+rotary table 512 x 32 built in 108114 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=auth_only run=1 tile=8192 us=1571560 tok_per_s=10.18 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=auth_only run=1 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=442368 expert_peak=16384
+PROF  pkg=pkg8k mode=auth_only run=1 stage=read count=5115 total_us=423927 median_us=106 p95_us=143 max_us=272 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=read_call count=5115 total_us=402626 median_us=102 p95_us=139 max_us=242 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=hmac count=5115 total_us=804614 median_us=175 p95_us=184 max_us=372 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=hmac_aad count=5115 total_us=12767 median_us=2 p95_us=3 max_us=24 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=hmac_setup count=5115 total_us=7011 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=hmac_update count=5115 total_us=493716 median_us=116 p95_us=122 max_us=266 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=hmac_finish count=5115 total_us=216431 median_us=42 p95_us=47 max_us=58 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=aes count=5115 total_us=4472 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=wipe count=5115 total_us=164617 median_us=43 p95_us=45 max_us=56 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=matmul count=2475 total_us=51240 median_us=19 p95_us=30 max_us=35 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=tile_total count=2475 total_us=1467057 median_us=647 p95_us=770 max_us=836 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=router count=99 total_us=33990 median_us=343 p95_us=351 max_us=377 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=expert count=99 total_us=1242952 median_us=12450 p95_us=13517 max_us=13533 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=1 stage=accum count=99 total_us=366 median_us=3 p95_us=6 max_us=8 overflow=0
+rotary table 512 x 32 built in 108115 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=auth_only run=2 tile=8192 us=1571772 tok_per_s=10.18 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=auth_only run=2 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=442368 expert_peak=16384
+PROF  pkg=pkg8k mode=auth_only run=2 stage=read count=5115 total_us=424638 median_us=106 p95_us=144 max_us=265 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=read_call count=5115 total_us=402797 median_us=102 p95_us=139 max_us=234 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=hmac count=5115 total_us=803994 median_us=175 p95_us=183 max_us=380 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=hmac_aad count=5115 total_us=12820 median_us=2 p95_us=3 max_us=25 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=hmac_setup count=5115 total_us=7020 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=hmac_update count=5115 total_us=493661 median_us=116 p95_us=122 max_us=275 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=hmac_finish count=5115 total_us=216270 median_us=42 p95_us=47 max_us=56 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=aes count=5115 total_us=4492 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=wipe count=5115 total_us=164516 median_us=43 p95_us=45 max_us=55 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=matmul count=2475 total_us=51291 median_us=19 p95_us=30 max_us=37 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=tile_total count=2475 total_us=1467144 median_us=646 p95_us=770 max_us=851 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=router count=99 total_us=33990 median_us=343 p95_us=353 max_us=356 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=expert count=99 total_us=1242925 median_us=12452 p95_us=13510 max_us=13524 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=2 stage=accum count=99 total_us=353 median_us=3 p95_us=6 max_us=8 overflow=0
+rotary table 512 x 32 built in 108112 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=auth_only run=3 tile=8192 us=1571811 tok_per_s=10.18 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=auth_only run=3 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=442368 expert_peak=16384
+PROF  pkg=pkg8k mode=auth_only run=3 stage=read count=5115 total_us=424211 median_us=106 p95_us=143 max_us=269 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=read_call count=5115 total_us=402695 median_us=102 p95_us=139 max_us=239 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=hmac count=5115 total_us=804775 median_us=175 p95_us=184 max_us=379 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=hmac_aad count=5115 total_us=12811 median_us=2 p95_us=3 max_us=23 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=hmac_setup count=5115 total_us=6933 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=hmac_update count=5115 total_us=493940 median_us=116 p95_us=122 max_us=271 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=hmac_finish count=5115 total_us=216289 median_us=42 p95_us=47 max_us=59 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=aes count=5115 total_us=4468 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=wipe count=5115 total_us=164494 median_us=43 p95_us=45 max_us=56 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=matmul count=2475 total_us=51200 median_us=19 p95_us=30 max_us=36 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=tile_total count=2475 total_us=1467230 median_us=646 p95_us=770 max_us=846 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=router count=99 total_us=33979 median_us=343 p95_us=352 max_us=354 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=expert count=99 total_us=1242927 median_us=12450 p95_us=13514 max_us=13528 overflow=0
+PROF  pkg=pkg8k mode=auth_only run=3 stage=accum count=99 total_us=360 median_us=3 p95_us=6 max_us=7 overflow=0
+rotary table 512 x 32 built in 108112 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=crypto_nocompute run=1 tile=8192 us=2383747 tok_per_s=6.71 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=crypto_nocompute run=1 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=3040288 expert_peak=16384
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=read count=5115 total_us=444853 median_us=111 p95_us=149 max_us=264 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=read_call count=5115 total_us=402840 median_us=103 p95_us=139 max_us=233 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=hmac count=5115 total_us=843745 median_us=180 p95_us=198 max_us=397 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=hmac_aad count=5115 total_us=13180 median_us=2 p95_us=4 max_us=24 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=hmac_setup count=5115 total_us=7085 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=hmac_update count=5115 total_us=525091 median_us=120 p95_us=133 max_us=278 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=hmac_finish count=5115 total_us=221466 median_us=43 p95_us=48 max_us=58 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=aes count=5115 total_us=766625 median_us=187 p95_us=196 max_us=302 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=aes_setup count=5115 total_us=6460 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=aes_process count=5115 total_us=724409 median_us=180 p95_us=187 max_us=286 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=aes_free count=5115 total_us=7749 median_us=2 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=wipe count=5115 total_us=169951 median_us=44 p95_us=48 max_us=56 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=tile_total count=2475 total_us=2236977 median_us=1027 p95_us=1159 max_us=1244 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=router count=99 total_us=51560 median_us=520 p95_us=540 max_us=560 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=expert count=99 total_us=1884811 median_us=18711 p95_us=20655 max_us=20675 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=1 stage=accum count=99 total_us=635 median_us=6 p95_us=8 max_us=12 overflow=0
+rotary table 512 x 32 built in 108113 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=crypto_nocompute run=2 tile=8192 us=2384574 tok_per_s=6.71 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=crypto_nocompute run=2 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=3040288 expert_peak=16384
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=read count=5115 total_us=445184 median_us=110 p95_us=149 max_us=270 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=read_call count=5115 total_us=402834 median_us=103 p95_us=139 max_us=240 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=hmac count=5115 total_us=843666 median_us=180 p95_us=196 max_us=397 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=hmac_aad count=5115 total_us=13217 median_us=2 p95_us=4 max_us=24 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=hmac_setup count=5115 total_us=7142 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=hmac_update count=5115 total_us=525027 median_us=120 p95_us=132 max_us=277 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=hmac_finish count=5115 total_us=221632 median_us=43 p95_us=48 max_us=58 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=aes count=5115 total_us=766918 median_us=187 p95_us=196 max_us=304 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=aes_setup count=5115 total_us=6420 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=aes_process count=5115 total_us=724593 median_us=180 p95_us=186 max_us=288 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=aes_free count=5115 total_us=7800 median_us=2 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=wipe count=5115 total_us=169836 median_us=44 p95_us=48 max_us=56 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=tile_total count=2475 total_us=2237662 median_us=1032 p95_us=1158 max_us=1246 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=router count=99 total_us=51665 median_us=520 p95_us=541 max_us=557 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=expert count=99 total_us=1885834 median_us=18715 p95_us=20664 max_us=20669 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=2 stage=accum count=99 total_us=622 median_us=6 p95_us=8 max_us=11 overflow=0
+rotary table 512 x 32 built in 108110 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=crypto_nocompute run=3 tile=8192 us=2383949 tok_per_s=6.71 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=crypto_nocompute run=3 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=3040288 expert_peak=16384
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=read count=5115 total_us=444680 median_us=112 p95_us=149 max_us=263 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=read_call count=5115 total_us=402872 median_us=103 p95_us=139 max_us=233 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=hmac count=5115 total_us=844058 median_us=180 p95_us=197 max_us=404 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=hmac_aad count=5115 total_us=13256 median_us=2 p95_us=4 max_us=24 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=hmac_setup count=5115 total_us=6991 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=hmac_update count=5115 total_us=525171 median_us=120 p95_us=133 max_us=278 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=hmac_finish count=5115 total_us=221542 median_us=43 p95_us=48 max_us=59 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=aes count=5115 total_us=766884 median_us=187 p95_us=196 max_us=299 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=aes_setup count=5115 total_us=6413 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=aes_process count=5115 total_us=724568 median_us=180 p95_us=187 max_us=284 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=aes_free count=5115 total_us=7922 median_us=2 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=wipe count=5115 total_us=169877 median_us=44 p95_us=48 max_us=56 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=tile_total count=2475 total_us=2237007 median_us=1028 p95_us=1158 max_us=1252 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=router count=99 total_us=51792 median_us=522 p95_us=540 max_us=547 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=expert count=99 total_us=1885113 median_us=18713 p95_us=20658 max_us=20668 overflow=0
+PROF  pkg=pkg8k mode=crypto_nocompute run=3 stage=accum count=99 total_us=624 median_us=6 p95_us=8 max_us=12 overflow=0
+rotary table 512 x 32 built in 108109 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=read_only run=1 tile=8192 us=682655 tok_per_s=23.44 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=read_only run=1 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=2067456 expert_peak=16384
+PROF  pkg=pkg8k mode=read_only run=1 stage=read count=5115 total_us=419920 median_us=106 p95_us=143 max_us=263 overflow=0
+PROF  pkg=pkg8k mode=read_only run=1 stage=read_call count=5115 total_us=401574 median_us=102 p95_us=139 max_us=234 overflow=0
+PROF  pkg=pkg8k mode=read_only run=1 stage=aes count=5115 total_us=4465 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=read_only run=1 stage=wipe count=5115 total_us=163904 median_us=43 p95_us=44 max_us=52 overflow=0
+PROF  pkg=pkg8k mode=read_only run=1 stage=tile_total count=2475 total_us=616879 median_us=233 p95_us=384 max_us=408 overflow=0
+PROF  pkg=pkg8k mode=read_only run=1 stage=router count=99 total_us=16351 median_us=165 p95_us=172 max_us=195 overflow=0
+PROF  pkg=pkg8k mode=read_only run=1 stage=expert count=99 total_us=549975 median_us=5423 p95_us=6013 max_us=6018 overflow=0
+PROF  pkg=pkg8k mode=read_only run=1 stage=accum count=99 total_us=307 median_us=3 p95_us=4 max_us=8 overflow=0
+rotary table 512 x 32 built in 108123 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=read_only run=2 tile=8192 us=682358 tok_per_s=23.45 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=read_only run=2 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=2067456 expert_peak=16384
+PROF  pkg=pkg8k mode=read_only run=2 stage=read count=5115 total_us=420063 median_us=106 p95_us=143 max_us=268 overflow=0
+PROF  pkg=pkg8k mode=read_only run=2 stage=read_call count=5115 total_us=401649 median_us=102 p95_us=139 max_us=238 overflow=0
+PROF  pkg=pkg8k mode=read_only run=2 stage=aes count=5115 total_us=4393 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=read_only run=2 stage=wipe count=5115 total_us=163938 median_us=43 p95_us=44 max_us=52 overflow=0
+PROF  pkg=pkg8k mode=read_only run=2 stage=tile_total count=2475 total_us=616848 median_us=233 p95_us=385 max_us=406 overflow=0
+PROF  pkg=pkg8k mode=read_only run=2 stage=router count=99 total_us=16314 median_us=164 p95_us=171 max_us=195 overflow=0
+PROF  pkg=pkg8k mode=read_only run=2 stage=expert count=99 total_us=549882 median_us=5420 p95_us=6011 max_us=6019 overflow=0
+PROF  pkg=pkg8k mode=read_only run=2 stage=accum count=99 total_us=313 median_us=3 p95_us=4 max_us=9 overflow=0
+rotary table 512 x 32 built in 108106 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg8k mode=read_only run=3 tile=8192 us=683026 tok_per_s=23.43 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg8k mode=read_only run=3 backbone_cipher=3784176 expert_cipher=26055744 expert_plain=25929024 expert_distinct=2067456 expert_peak=16384
+PROF  pkg=pkg8k mode=read_only run=3 stage=read count=5115 total_us=420123 median_us=106 p95_us=143 max_us=264 overflow=0
+PROF  pkg=pkg8k mode=read_only run=3 stage=read_call count=5115 total_us=401687 median_us=102 p95_us=139 max_us=234 overflow=0
+PROF  pkg=pkg8k mode=read_only run=3 stage=aes count=5115 total_us=4439 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg8k mode=read_only run=3 stage=wipe count=5115 total_us=163895 median_us=43 p95_us=44 max_us=52 overflow=0
+PROF  pkg=pkg8k mode=read_only run=3 stage=tile_total count=2475 total_us=616988 median_us=234 p95_us=384 max_us=414 overflow=0
+PROF  pkg=pkg8k mode=read_only run=3 stage=router count=99 total_us=16392 median_us=165 p95_us=171 max_us=195 overflow=0
+PROF  pkg=pkg8k mode=read_only run=3 stage=expert count=99 total_us=549956 median_us=5421 p95_us=6012 max_us=6015 overflow=0
+PROF  pkg=pkg8k mode=read_only run=3 stage=accum count=99 total_us=305 median_us=3 p95_us=4 max_us=7 overflow=0
+rotary table 512 x 32 built in 108109 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=full run=1 tile=4096 us=2925697 tok_per_s=5.47 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=full run=1 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=3538944 expert_peak=8192
+PROF  pkg=pkg4k mode=full run=1 stage=read count=8745 total_us=421478 median_us=67 p95_us=83 max_us=163 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=read_call count=8745 total_us=353168 median_us=62 p95_us=72 max_us=131 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=hmac count=8745 total_us=1187892 median_us=142 p95_us=152 max_us=378 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=hmac_aad count=8745 total_us=21728 median_us=2 p95_us=3 max_us=24 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=hmac_setup count=8745 total_us=11945 median_us=1 p95_us=2 max_us=9 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=hmac_update count=8745 total_us=648760 median_us=81 p95_us=90 max_us=254 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=hmac_finish count=8745 total_us=376991 median_us=43 p95_us=47 max_us=56 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=aes count=8745 total_us=884004 median_us=117 p95_us=124 max_us=240 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=aes_setup count=8745 total_us=10927 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=aes_process count=8745 total_us=812183 median_us=109 p95_us=115 max_us=224 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=aes_free count=8745 total_us=13423 median_us=2 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=wipe count=8745 total_us=162554 median_us=22 p95_us=25 max_us=34 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=matmul count=4290 total_us=53222 median_us=15 p95_us=16 max_us=25 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=tile_total count=4290 total_us=2792351 median_us=710 p95_us=779 max_us=1110 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=router count=99 total_us=39464 median_us=427 p95_us=449 max_us=463 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=expert count=99 total_us=2460987 median_us=24869 p95_us=25475 max_us=25504 overflow=0
+PROF  pkg=pkg4k mode=full run=1 stage=accum count=99 total_us=623 median_us=6 p95_us=8 max_us=12 overflow=0
+rotary table 512 x 32 built in 108111 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=full run=2 tile=4096 us=2925368 tok_per_s=5.47 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=full run=2 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=3538944 expert_peak=8192
+PROF  pkg=pkg4k mode=full run=2 stage=read count=8745 total_us=420822 median_us=67 p95_us=82 max_us=151 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=read_call count=8745 total_us=353112 median_us=62 p95_us=72 max_us=121 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=hmac count=8745 total_us=1188839 median_us=142 p95_us=153 max_us=361 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=hmac_aad count=8745 total_us=21398 median_us=2 p95_us=3 max_us=24 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=hmac_setup count=8745 total_us=11907 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=hmac_update count=8745 total_us=649381 median_us=81 p95_us=90 max_us=245 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=hmac_finish count=8745 total_us=377101 median_us=43 p95_us=48 max_us=60 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=aes count=8745 total_us=883313 median_us=117 p95_us=124 max_us=242 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=aes_setup count=8745 total_us=10977 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=aes_process count=8745 total_us=811680 median_us=109 p95_us=115 max_us=226 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=aes_free count=8745 total_us=13401 median_us=2 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=wipe count=8745 total_us=162718 median_us=22 p95_us=25 max_us=34 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=matmul count=4290 total_us=53168 median_us=15 p95_us=16 max_us=26 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=tile_total count=4290 total_us=2792297 median_us=709 p95_us=779 max_us=1118 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=router count=99 total_us=39318 median_us=427 p95_us=450 max_us=463 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=expert count=99 total_us=2460697 median_us=24879 p95_us=25450 max_us=25494 overflow=0
+PROF  pkg=pkg4k mode=full run=2 stage=accum count=99 total_us=626 median_us=6 p95_us=8 max_us=12 overflow=0
+rotary table 512 x 32 built in 108116 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=full run=3 tile=4096 us=2925571 tok_per_s=5.47 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=full run=3 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=3538944 expert_peak=8192
+PROF  pkg=pkg4k mode=full run=3 stage=read count=8745 total_us=420808 median_us=67 p95_us=82 max_us=151 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=read_call count=8745 total_us=353322 median_us=62 p95_us=72 max_us=121 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=hmac count=8745 total_us=1188718 median_us=142 p95_us=153 max_us=360 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=hmac_aad count=8745 total_us=21649 median_us=2 p95_us=3 max_us=24 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=hmac_setup count=8745 total_us=12002 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=hmac_update count=8745 total_us=649256 median_us=81 p95_us=90 max_us=243 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=hmac_finish count=8745 total_us=377155 median_us=43 p95_us=48 max_us=64 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=aes count=8745 total_us=883647 median_us=117 p95_us=123 max_us=232 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=aes_setup count=8745 total_us=10878 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=aes_process count=8745 total_us=811673 median_us=109 p95_us=115 max_us=216 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=aes_free count=8745 total_us=13444 median_us=2 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=wipe count=8745 total_us=162539 median_us=22 p95_us=25 max_us=35 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=matmul count=4290 total_us=53164 median_us=15 p95_us=16 max_us=23 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=tile_total count=4290 total_us=2792389 median_us=709 p95_us=779 max_us=1103 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=router count=99 total_us=39326 median_us=427 p95_us=450 max_us=466 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=expert count=99 total_us=2460978 median_us=24876 p95_us=25455 max_us=25479 overflow=0
+PROF  pkg=pkg4k mode=full run=3 stage=accum count=99 total_us=616 median_us=6 p95_us=8 max_us=11 overflow=0
+rotary table 512 x 32 built in 108106 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=plain_tiled run=1 tile=4096 us=724663 tok_per_s=22.08 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=plain_tiled run=1 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=442368 expert_peak=8192
+PROF  pkg=pkg4k mode=plain_tiled run=1 stage=read count=8745 total_us=382862 median_us=65 p95_us=76 max_us=151 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=1 stage=read_call count=8745 total_us=352028 median_us=62 p95_us=71 max_us=121 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=1 stage=aes count=8745 total_us=7571 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=1 stage=wipe count=8745 total_us=153185 median_us=22 p95_us=23 max_us=31 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=1 stage=matmul count=4290 total_us=52800 median_us=15 p95_us=15 max_us=22 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=1 stage=tile_total count=4290 total_us=665667 median_us=165 p95_us=225 max_us=258 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=1 stage=router count=99 total_us=10637 median_us=120 p95_us=128 max_us=171 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=1 stage=expert count=99 total_us=610927 median_us=6172 p95_us=6326 max_us=6335 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=1 stage=accum count=99 total_us=308 median_us=3 p95_us=4 max_us=8 overflow=0
+rotary table 512 x 32 built in 108109 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=plain_tiled run=2 tile=4096 us=724601 tok_per_s=22.08 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=plain_tiled run=2 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=442368 expert_peak=8192
+PROF  pkg=pkg4k mode=plain_tiled run=2 stage=read count=8745 total_us=382885 median_us=65 p95_us=76 max_us=151 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=2 stage=read_call count=8745 total_us=352109 median_us=62 p95_us=71 max_us=123 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=2 stage=aes count=8745 total_us=7613 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=2 stage=wipe count=8745 total_us=153038 median_us=22 p95_us=23 max_us=30 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=2 stage=matmul count=4290 total_us=52838 median_us=15 p95_us=15 max_us=23 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=2 stage=tile_total count=4290 total_us=665777 median_us=165 p95_us=225 max_us=258 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=2 stage=router count=99 total_us=10636 median_us=120 p95_us=128 max_us=164 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=2 stage=expert count=99 total_us=611043 median_us=6175 p95_us=6327 max_us=6329 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=2 stage=accum count=99 total_us=310 median_us=3 p95_us=4 max_us=8 overflow=0
+rotary table 512 x 32 built in 108111 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=plain_tiled run=3 tile=4096 us=724719 tok_per_s=22.08 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=plain_tiled run=3 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=442368 expert_peak=8192
+PROF  pkg=pkg4k mode=plain_tiled run=3 stage=read count=8745 total_us=382993 median_us=65 p95_us=76 max_us=151 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=3 stage=read_call count=8745 total_us=352178 median_us=62 p95_us=71 max_us=121 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=3 stage=aes count=8745 total_us=7535 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=3 stage=wipe count=8745 total_us=153110 median_us=22 p95_us=23 max_us=30 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=3 stage=matmul count=4290 total_us=52858 median_us=15 p95_us=15 max_us=23 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=3 stage=tile_total count=4290 total_us=665764 median_us=165 p95_us=225 max_us=257 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=3 stage=router count=99 total_us=10643 median_us=120 p95_us=127 max_us=168 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=3 stage=expert count=99 total_us=611064 median_us=6174 p95_us=6330 max_us=6336 overflow=0
+PROF  pkg=pkg4k mode=plain_tiled run=3 stage=accum count=99 total_us=309 median_us=3 p95_us=4 max_us=8 overflow=0
+rotary table 512 x 32 built in 108108 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=auth_only run=1 tile=4096 us=1894855 tok_per_s=8.44 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=auth_only run=1 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=442368 expert_peak=8192
+PROF  pkg=pkg4k mode=auth_only run=1 stage=read count=8745 total_us=387165 median_us=65 p95_us=77 max_us=156 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=read_call count=8745 total_us=352683 median_us=62 p95_us=72 max_us=126 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=hmac count=8745 total_us=1128629 median_us=137 p95_us=143 max_us=343 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=hmac_aad count=8745 total_us=21075 median_us=2 p95_us=3 max_us=23 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=hmac_setup count=8745 total_us=11826 median_us=1 p95_us=2 max_us=9 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=hmac_update count=8745 total_us=601514 median_us=77 p95_us=82 max_us=233 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=hmac_finish count=8745 total_us=368417 median_us=42 p95_us=47 max_us=58 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=aes count=8745 total_us=7571 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=wipe count=8745 total_us=153698 median_us=22 p95_us=23 max_us=34 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=matmul count=4290 total_us=52984 median_us=15 p95_us=16 max_us=23 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=tile_total count=4290 total_us=1798968 median_us=445 p95_us=510 max_us=747 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=router count=99 total_us=25910 median_us=282 p95_us=293 max_us=320 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=expert count=99 total_us=1592239 median_us=16013 p95_us=16413 max_us=16424 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=1 stage=accum count=99 total_us=365 median_us=3 p95_us=6 max_us=8 overflow=0
+rotary table 512 x 32 built in 108108 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=auth_only run=2 tile=4096 us=1894755 tok_per_s=8.44 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=auth_only run=2 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=442368 expert_peak=8192
+PROF  pkg=pkg4k mode=auth_only run=2 stage=read count=8745 total_us=387246 median_us=65 p95_us=77 max_us=156 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=read_call count=8745 total_us=352761 median_us=62 p95_us=72 max_us=126 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=hmac count=8745 total_us=1128288 median_us=137 p95_us=143 max_us=341 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=hmac_aad count=8745 total_us=21189 median_us=2 p95_us=3 max_us=23 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=hmac_setup count=8745 total_us=11875 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=hmac_update count=8745 total_us=601119 median_us=77 p95_us=82 max_us=230 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=hmac_finish count=8745 total_us=368330 median_us=42 p95_us=47 max_us=58 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=aes count=8745 total_us=7593 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=wipe count=8745 total_us=153735 median_us=22 p95_us=23 max_us=35 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=matmul count=4290 total_us=53030 median_us=15 p95_us=16 max_us=22 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=tile_total count=4290 total_us=1798720 median_us=445 p95_us=511 max_us=745 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=router count=99 total_us=25940 median_us=283 p95_us=295 max_us=311 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=expert count=99 total_us=1592138 median_us=16010 p95_us=16411 max_us=16417 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=2 stage=accum count=99 total_us=359 median_us=3 p95_us=6 max_us=8 overflow=0
+rotary table 512 x 32 built in 108108 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=auth_only run=3 tile=4096 us=1895393 tok_per_s=8.44 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=auth_only run=3 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=442368 expert_peak=8192
+PROF  pkg=pkg4k mode=auth_only run=3 stage=read count=8745 total_us=387861 median_us=65 p95_us=77 max_us=161 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=read_call count=8745 total_us=352843 median_us=62 p95_us=72 max_us=131 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=hmac count=8745 total_us=1128137 median_us=137 p95_us=143 max_us=337 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=hmac_aad count=8745 total_us=21170 median_us=2 p95_us=3 max_us=24 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=hmac_setup count=8745 total_us=11844 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=hmac_update count=8745 total_us=601509 median_us=77 p95_us=82 max_us=227 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=hmac_finish count=8745 total_us=368472 median_us=42 p95_us=47 max_us=59 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=aes count=8745 total_us=7635 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=wipe count=8745 total_us=153707 median_us=22 p95_us=23 max_us=35 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=matmul count=4290 total_us=52980 median_us=15 p95_us=16 max_us=23 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=tile_total count=4290 total_us=1799285 median_us=445 p95_us=511 max_us=741 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=router count=99 total_us=25851 median_us=282 p95_us=291 max_us=316 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=expert count=99 total_us=1592209 median_us=16010 p95_us=16411 max_us=16423 overflow=0
+PROF  pkg=pkg4k mode=auth_only run=3 stage=accum count=99 total_us=362 median_us=3 p95_us=6 max_us=8 overflow=0
+rotary table 512 x 32 built in 108117 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=crypto_nocompute run=1 tile=4096 us=2866256 tok_per_s=5.58 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=crypto_nocompute run=1 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=2995008 expert_peak=8192
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=read count=8745 total_us=419650 median_us=67 p95_us=82 max_us=153 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=read_call count=8745 total_us=352672 median_us=62 p95_us=72 max_us=121 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=hmac count=8745 total_us=1187534 median_us=142 p95_us=153 max_us=366 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=hmac_aad count=8745 total_us=21594 median_us=2 p95_us=3 max_us=24 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=hmac_setup count=8745 total_us=12001 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=hmac_update count=8745 total_us=647815 median_us=81 p95_us=90 max_us=244 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=hmac_finish count=8745 total_us=377100 median_us=43 p95_us=48 max_us=59 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=aes count=8745 total_us=884927 median_us=117 p95_us=124 max_us=238 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=aes_setup count=8745 total_us=10982 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=aes_process count=8745 total_us=812431 median_us=109 p95_us=115 max_us=219 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=aes_free count=8745 total_us=13392 median_us=2 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=wipe count=8745 total_us=162560 median_us=22 p95_us=25 max_us=34 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=tile_total count=4290 total_us=2735658 median_us=694 p95_us=763 max_us=1088 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=router count=99 total_us=38474 median_us=418 p95_us=441 max_us=445 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=expert count=99 total_us=2411984 median_us=24374 p95_us=24969 max_us=24985 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=1 stage=accum count=99 total_us=617 median_us=6 p95_us=8 max_us=8 overflow=0
+rotary table 512 x 32 built in 108115 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=crypto_nocompute run=2 tile=4096 us=2866162 tok_per_s=5.58 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=crypto_nocompute run=2 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=2995008 expert_peak=8192
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=read count=8745 total_us=419029 median_us=67 p95_us=82 max_us=150 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=read_call count=8745 total_us=352836 median_us=61 p95_us=72 max_us=121 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=hmac count=8745 total_us=1188004 median_us=142 p95_us=153 max_us=361 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=hmac_aad count=8745 total_us=21772 median_us=2 p95_us=3 max_us=28 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=hmac_setup count=8745 total_us=11966 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=hmac_update count=8745 total_us=647974 median_us=81 p95_us=90 max_us=231 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=hmac_finish count=8745 total_us=377323 median_us=43 p95_us=48 max_us=61 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=aes count=8745 total_us=884340 median_us=117 p95_us=124 max_us=231 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=aes_setup count=8745 total_us=10869 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=aes_process count=8745 total_us=811666 median_us=109 p95_us=115 max_us=213 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=aes_free count=8745 total_us=13446 median_us=2 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=wipe count=8745 total_us=162671 median_us=22 p95_us=25 max_us=34 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=tile_total count=4290 total_us=2734728 median_us=694 p95_us=763 max_us=1078 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=router count=99 total_us=38777 median_us=421 p95_us=445 max_us=458 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=expert count=99 total_us=2411314 median_us=24370 p95_us=24972 max_us=25007 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=2 stage=accum count=99 total_us=626 median_us=6 p95_us=8 max_us=12 overflow=0
+rotary table 512 x 32 built in 108108 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=crypto_nocompute run=3 tile=4096 us=2866843 tok_per_s=5.58 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=crypto_nocompute run=3 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=2995008 expert_peak=8192
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=read count=8745 total_us=419920 median_us=67 p95_us=83 max_us=151 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=read_call count=8745 total_us=352945 median_us=61 p95_us=72 max_us=121 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=hmac count=8745 total_us=1187714 median_us=142 p95_us=153 max_us=364 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=hmac_aad count=8745 total_us=21560 median_us=2 p95_us=3 max_us=24 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=hmac_setup count=8745 total_us=11983 median_us=1 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=hmac_update count=8745 total_us=648146 median_us=81 p95_us=90 max_us=236 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=hmac_finish count=8745 total_us=377130 median_us=43 p95_us=48 max_us=58 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=aes count=8745 total_us=884619 median_us=117 p95_us=124 max_us=231 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=aes_setup count=8745 total_us=10983 median_us=1 p95_us=2 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=aes_process count=8745 total_us=811938 median_us=109 p95_us=115 max_us=215 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=aes_free count=8745 total_us=13417 median_us=2 p95_us=2 max_us=8 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=wipe count=8745 total_us=162781 median_us=22 p95_us=25 max_us=34 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=tile_total count=4290 total_us=2735903 median_us=694 p95_us=763 max_us=1085 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=router count=99 total_us=38525 median_us=419 p95_us=441 max_us=449 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=expert count=99 total_us=2411824 median_us=24375 p95_us=24969 max_us=25006 overflow=0
+PROF  pkg=pkg4k mode=crypto_nocompute run=3 stage=accum count=99 total_us=626 median_us=6 p95_us=8 max_us=13 overflow=0
+rotary table 512 x 32 built in 108119 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=read_only run=1 tile=4096 us=670550 tok_per_s=23.86 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=read_only run=1 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=1404576 expert_peak=8192
+PROF  pkg=pkg4k mode=read_only run=1 stage=read count=8745 total_us=382631 median_us=65 p95_us=76 max_us=156 overflow=0
+PROF  pkg=pkg4k mode=read_only run=1 stage=read_call count=8745 total_us=351728 median_us=61 p95_us=71 max_us=126 overflow=0
+PROF  pkg=pkg4k mode=read_only run=1 stage=aes count=8745 total_us=7596 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=read_only run=1 stage=wipe count=8745 total_us=153029 median_us=22 p95_us=23 max_us=30 overflow=0
+PROF  pkg=pkg4k mode=read_only run=1 stage=tile_total count=4290 total_us=609443 median_us=150 p95_us=210 max_us=248 overflow=0
+PROF  pkg=pkg4k mode=read_only run=1 stage=router count=99 total_us=10622 median_us=120 p95_us=128 max_us=164 overflow=0
+PROF  pkg=pkg4k mode=read_only run=1 stage=expert count=99 total_us=564301 median_us=5709 p95_us=5850 max_us=5856 overflow=0
+PROF  pkg=pkg4k mode=read_only run=1 stage=accum count=99 total_us=306 median_us=3 p95_us=4 max_us=8 overflow=0
+rotary table 512 x 32 built in 108109 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=read_only run=2 tile=4096 us=670414 tok_per_s=23.87 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=read_only run=2 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=1404576 expert_peak=8192
+PROF  pkg=pkg4k mode=read_only run=2 stage=read count=8745 total_us=382770 median_us=65 p95_us=76 max_us=151 overflow=0
+PROF  pkg=pkg4k mode=read_only run=2 stage=read_call count=8745 total_us=351781 median_us=62 p95_us=71 max_us=121 overflow=0
+PROF  pkg=pkg4k mode=read_only run=2 stage=aes count=8745 total_us=7654 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=read_only run=2 stage=wipe count=8745 total_us=153090 median_us=22 p95_us=23 max_us=30 overflow=0
+PROF  pkg=pkg4k mode=read_only run=2 stage=tile_total count=4290 total_us=609467 median_us=150 p95_us=210 max_us=241 overflow=0
+PROF  pkg=pkg4k mode=read_only run=2 stage=router count=99 total_us=10604 median_us=120 p95_us=127 max_us=169 overflow=0
+PROF  pkg=pkg4k mode=read_only run=2 stage=expert count=99 total_us=564435 median_us=5714 p95_us=5852 max_us=5857 overflow=0
+PROF  pkg=pkg4k mode=read_only run=2 stage=accum count=99 total_us=307 median_us=3 p95_us=4 max_us=7 overflow=0
+rotary table 512 x 32 built in 108111 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+MODE  pkg=pkg4k mode=read_only run=3 tile=4096 us=670577 tok_per_s=23.86 route_calls=99 selected=99 unselected=693
+EXPO  pkg=pkg4k mode=read_only run=3 backbone_cipher=2640264 expert_cipher=24828672 expert_plain=24590016 expert_distinct=1404576 expert_peak=8192
+PROF  pkg=pkg4k mode=read_only run=3 stage=read count=8745 total_us=382604 median_us=65 p95_us=76 max_us=151 overflow=0
+PROF  pkg=pkg4k mode=read_only run=3 stage=read_call count=8745 total_us=351648 median_us=62 p95_us=71 max_us=121 overflow=0
+PROF  pkg=pkg4k mode=read_only run=3 stage=aes count=8745 total_us=7614 median_us=1 p95_us=1 max_us=7 overflow=0
+PROF  pkg=pkg4k mode=read_only run=3 stage=wipe count=8745 total_us=153138 median_us=22 p95_us=23 max_us=31 overflow=0
+PROF  pkg=pkg4k mode=read_only run=3 stage=tile_total count=4290 total_us=609489 median_us=150 p95_us=210 max_us=241 overflow=0
+PROF  pkg=pkg4k mode=read_only run=3 stage=router count=99 total_us=10602 median_us=120 p95_us=125 max_us=166 overflow=0
+PROF  pkg=pkg4k mode=read_only run=3 stage=expert count=99 total_us=564411 median_us=5711 p95_us=5852 max_us=5857 overflow=0
+PROF  pkg=pkg4k mode=read_only run=3 stage=accum count=99 total_us=312 median_us=3 p95_us=4 max_us=9 overflow=0
+QUAL  full-mode token equivalence: PASS
+QUAL  energy per token: BLOCKED (no current-sense instrument)
+PASS  0 failure(s)
+ABLATION_DONE
+I (128421) main_task: Returned from app_main()

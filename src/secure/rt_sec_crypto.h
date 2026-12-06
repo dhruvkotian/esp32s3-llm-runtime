@@ -43,6 +43,24 @@ typedef struct {
     // AES-256-CTR, in place. `counter` is the 16-byte initial counter block.
     int (*aes256_ctr)(const uint8_t key[32], const uint8_t counter[16],
                       uint8_t *buf, size_t len);
+
+    // Optional keyed-context fast path for the tile pipeline. When present, a
+    // reader opens one context per entry and authenticates or decrypts every
+    // tile through it. `hmac_verify` must perform a complete HMAC over a || b
+    // with a message state derived from the keyed context, so every tile is
+    // still authenticated; `aes_ctr_ctx` must use only the bound key and the
+    // per-tile counter, so every tile still has its own keystream. When these
+    // are NULL the loader uses the one-shot calls above, and the result and
+    // fail-closed ordering are identical.
+    int (*hmac_open)(void **ctx, const uint8_t *key, size_t key_len);
+    int (*hmac_verify)(void *ctx, const uint8_t *a, size_t a_len,
+                       const uint8_t *b, size_t b_len, uint8_t out[32]);
+    void (*hmac_close)(void *ctx);
+
+    int (*aes_open)(void **ctx, const uint8_t key[32]);
+    int (*aes_ctr_ctx)(void *ctx, const uint8_t counter[16], uint8_t *buf,
+                       size_t len);
+    void (*aes_close)(void *ctx);
 } rt_sec_crypto_ops_t;
 
 // Device backend. Defined in rt_sec_crypto_mbedtls.c, which is compiled only

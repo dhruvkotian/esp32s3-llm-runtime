@@ -54,6 +54,9 @@
 #ifndef ABLATION_PKG_B
 #define ABLATION_PKG_B "/sdcard/m3/pkg4k"
 #endif
+#ifndef ABLATION_FILE_PAYLOAD
+#define ABLATION_FILE_PAYLOAD 0
+#endif
 
 static const char *TAG = "moe_ablation";
 
@@ -80,7 +83,7 @@ static bool mount_sd(void)
     }
     esp_vfs_fat_sdmmc_mount_config_t mc = {};
     mc.format_if_mount_failed = false;
-    mc.max_files = 8;
+    mc.max_files = 64;
     mc.allocation_unit_size = 16 * 1024;
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
@@ -248,6 +251,8 @@ typedef struct {
     size_t manifest_len;
     uint8_t *payload;
     size_t payload_len;
+    char payload_path[256];
+    bool payload_file;
     char *publisher;
     char *device;
 } pkg_files_t;
@@ -276,13 +281,18 @@ static int pkg_load(pkg_files_t *p, const char *dir)
     snprintf(path, sizeof(path), "%s/manifest.bin", dir);
     p->manifest = read_file(path, MAX_MANIFEST, &p->manifest_len);
     snprintf(path, sizeof(path), "%s/payload.bin", dir);
-    p->payload = read_file(path, MAX_PAYLOAD, &p->payload_len);
+    snprintf(p->payload_path, sizeof(p->payload_path), "%s", path);
+    p->payload_file = ABLATION_FILE_PAYLOAD != 0;
+    if (!p->payload_file) {
+        p->payload = read_file(path, MAX_PAYLOAD, &p->payload_len);
+    }
     size_t klen = 0;
     snprintf(path, sizeof(path), "%s/publisher_pub.pem", dir);
     p->publisher = (char *)read_file(path, MAX_KEY, &klen);
     snprintf(path, sizeof(path), "%s/device_key.pem", dir);
     p->device = (char *)read_file(path, MAX_KEY, &klen);
-    if (!p->manifest || !p->payload || !p->publisher || !p->device) {
+    if (!p->manifest || (!p->payload && !p->payload_file) || !p->publisher ||
+        !p->device) {
         pkg_free(p);
         return -1;
     }
@@ -329,13 +339,23 @@ static void print_profile(const char *pkg, const char *mode, int run)
 static void run_mode(const pkg_files_t *p, const char *pkg, const char *mode,
                      uint32_t bench, int run, const int *ref, int ref_n)
 {
-    rt_sec_model_t sm;
-    rt_sec_moe_t smm;
+    // These two structures are roughly 15 KiB together. Keeping them on the
+    // 16 KiB main-task stack left no headroom once the per-reader state grew,
+    // so they live in static storage. run_mode is called sequentially.
+    static rt_sec_model_t sm;
+    static rt_sec_moe_t smm;
     memset(&sm, 0, sizeof(sm));
     memset(&smm, 0, sizeof(smm));
-    int rc = rt_sec_model_open_ex(&sm, p->manifest, p->manifest_len,
-                                  p->payload, p->payload_len, p->publisher,
-                                  p->device, &rt_sec_crypto_mbedtls, 0, bench);
+    int rc;
+    if (p->payload_file) {
+        rc = rt_sec_model_open_file_ex(&sm, p->manifest, p->manifest_len,
+                                       p->payload_path, p->publisher, p->device,
+                                       &rt_sec_crypto_mbedtls, 0, bench);
+    } else {
+        rc = rt_sec_model_open_ex(&sm, p->manifest, p->manifest_len, p->payload,
+                                  p->payload_len, p->publisher, p->device,
+                                  &rt_sec_crypto_mbedtls, 0, bench);
+    }
     if (rc != RT_SEC_OK) {
         printf("FAIL  pkg=%s mode=%s run=%d open rc=%s\n", pkg, mode, run,
                rt_sec_strerror(rc));
@@ -457,8 +477,9 @@ static void run_package(const char *dir, const int *ref, int ref_n)
 void app_main(void)
 {
     printf("\n=== M2/M3 performance attribution ===\n");
-    printf("INFO  model=%s sidecar=%s pkgA=%s pkgB=%s\n", ABLATION_M8,
-           ABLATION_MOE, ABLATION_PKG_A, ABLATION_PKG_B);
+    printf("INFO  model=%s sidecar=%s pkgA=%s pkgB=%s payload=%s\n", ABLATION_M8,
+           ABLATION_MOE, ABLATION_PKG_A, ABLATION_PKG_B,
+           ABLATION_FILE_PAYLOAD ? "file" : "memory");
     if (!mount_sd()) {
         printf("BLOCKED  SD card not mounted\n");
         printf("ABLATION_DONE\n");

@@ -73,7 +73,8 @@ def parse(paths):
                 continue
             match = TOKENS.match(line)
             if match:
-                run["tokens"][int(match.group(1))] = match.group(2).strip()
+                ids = [int(x) for x in match.group(2).split(",") if x.strip()]
+                run["tokens"][int(match.group(1))] = ids
                 continue
             match = SECURE.match(line)
             if match:
@@ -194,9 +195,11 @@ def summarise(runs):
                                 if cell["tok_per_s"] else None)
     status = "PASS" if runs and all(run["status"] == "PASS" for run in runs) \
         else "FAIL"
+    token_count = len(runs[0]["tokens"].get(1, [])) if runs else 0
     return {
         "status": status,
         "runs": len(runs),
+        "token_count": token_count,
         "sources": [run["path"] for run in runs],
         "config": runs[0]["config"] if runs else None,
         "dense": dense,
@@ -220,8 +223,8 @@ def markdown(report):
             "Model: dim %d, hidden %d, %d layers, %d experts."
             % (cfg["dim"], cfg["hidden"], cfg["layers"], cfg["experts"]))
         lines.append("")
-    lines.append("Prompt \"Once upon a time\", 16 greedy tokens, top-1 and "
-                 "top-2, 8 KiB and 4 KiB tiles.")
+    lines.append("Prompt \"Once upon a time\", %d greedy tokens, top-1 and "
+                 "top-2, 8 KiB and 4 KiB tiles." % report["token_count"])
     lines.append("")
     lines.append("| Package | top | tile | dense tok/s | secure tok/s | "
                  "Slowdown | Peak expert B | Unselected hits |")
@@ -235,19 +238,20 @@ def markdown(report):
                     cell["tok_per_s"], cell["slowdown"],
                     cell["peak_expert_bytes"], cell["unselected_hits"]))
     lines.append("")
-    lines.append("All captures report 16 greedy tokens matching the resident "
+    lines.append("All captures report %d greedy tokens matching the resident "
                  "dense baseline at both tile sizes and both top-k settings, "
                  "zero unselected expert reads, and the five fail-closed "
-                 "negative cases.")
+                 "negative cases." % report["token_count"])
     lines.append("")
     lines.append("Qualification: **%s**. Energy: **%s**."
                  % (report["status"], report["energy"]))
     lines.append("")
-    lines.append("The 16-token run selects every expert at least once, so "
+    lines.append("The %d-token run selects every expert at least once, so "
                  "`distinct_expert_bytes` reaches the full expert set for the "
                  "sequence. That is a property of this prompt length, not a "
                  "loss of selectivity: unselected ranges were never read and "
-                 "peak expert plaintext stays at the package tile.")
+                 "peak expert plaintext stays at the package tile."
+                 % report["token_count"])
     return "\n".join(lines)
 
 

@@ -72,7 +72,7 @@ typedef struct {
     const rt_sec_package_t *pkg;
     const rt_sec_keys_t *keys;
     const rt_sec_crypto_ops_t *ops;
-    const rt_sec_payload_t *payload;
+    rt_sec_payload_t *payload;
     uint32_t entry_index;
     uint32_t tile_count;
     uint32_t rows_per_tile;
@@ -90,6 +90,17 @@ typedef struct {
     size_t seen_bytes;
     uint32_t bench;          // RT_SEC_BENCH_* flags, 0 in a normal run
     rt_sec_exposure_t *exp;  // optional shared counters
+    // Per-reader descriptor for a file-backed payload. It keeps this stream's
+    // position independent of the q8/scale interleave, so sequential tiles do
+    // not force backward FAT seeks. Memory images leave this unused.
+    rt_sec_payload_t own_payload;
+    bool owns_payload;
+    // Keyed contexts, present only when the backend provides them and the
+    // corresponding stage is enabled. They are per entry, so the key schedule
+    // and HMAC keyed state are built once and used for every tile in the
+    // entry. Each tile still gets a full HMAC and its own counter block.
+    void *hmac_ctx;
+    void *aes_ctx;
 } rt_sec_tile_reader_t;
 
 #define RT_SEC_NO_TILE 0xFFFFFFFFu
@@ -101,7 +112,7 @@ int rt_sec_tile_reader_open(rt_sec_tile_reader_t *r,
                             const rt_sec_package_t *pkg,
                             const rt_sec_keys_t *keys,
                             const rt_sec_crypto_ops_t *ops,
-                            const rt_sec_payload_t *payload,
+                            rt_sec_payload_t *payload,
                             uint32_t entry_index, uint8_t *buf, size_t cap,
                             rt_sec_exposure_t *exp);
 
@@ -111,7 +122,7 @@ int rt_sec_tile_reader_open_ex(rt_sec_tile_reader_t *r,
                                const rt_sec_package_t *pkg,
                                const rt_sec_keys_t *keys,
                                const rt_sec_crypto_ops_t *ops,
-                               const rt_sec_payload_t *payload,
+                               rt_sec_payload_t *payload,
                                uint32_t entry_index, uint8_t *buf, size_t cap,
                                rt_sec_exposure_t *exp, uint32_t bench);
 
@@ -157,7 +168,7 @@ int rt_sec_qmat_source_open(rt_sec_qmat_source_t *s,
                             const rt_sec_package_t *pkg,
                             const rt_sec_keys_t *keys,
                             const rt_sec_crypto_ops_t *ops,
-                            const rt_sec_payload_t *payload,
+                            rt_sec_payload_t *payload,
                             uint32_t q8_entry, uint32_t scale_entry,
                             uint8_t *q8_buf, size_t q8_cap,
                             uint8_t *scale_buf, size_t scale_cap,
@@ -168,7 +179,7 @@ int rt_sec_qmat_source_open_ex(rt_sec_qmat_source_t *s,
                                const rt_sec_package_t *pkg,
                                const rt_sec_keys_t *keys,
                                const rt_sec_crypto_ops_t *ops,
-                               const rt_sec_payload_t *payload,
+                               rt_sec_payload_t *payload,
                                uint32_t q8_entry, uint32_t scale_entry,
                                uint8_t *q8_buf, size_t q8_cap,
                                uint8_t *scale_buf, size_t scale_cap,

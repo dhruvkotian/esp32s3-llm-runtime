@@ -16,7 +16,7 @@ static void wipe(void *p, size_t bytes)
 int rt_sec_entry_verify(const rt_sec_package_t *pkg,
                         const rt_sec_keys_t *keys,
                         const rt_sec_crypto_ops_t *ops,
-                        const rt_sec_payload_t *payload, uint32_t entry_index,
+                        rt_sec_payload_t *payload, uint32_t entry_index,
                         uint8_t *tile_buf, size_t tile_cap,
                         rt_sec_out_t *out, uint8_t root_out[32])
 {
@@ -123,7 +123,7 @@ fail:
 int rt_sec_verify_package_root(const rt_sec_package_t *pkg,
                                const rt_sec_keys_t *keys,
                                const rt_sec_crypto_ops_t *ops,
-                               const rt_sec_payload_t *payload,
+                               rt_sec_payload_t *payload,
                                uint8_t *tile_buf, size_t tile_cap)
 {
     if (!pkg || !keys || !ops || !payload || !tile_buf) {
@@ -152,7 +152,7 @@ int rt_sec_verify_package_root(const rt_sec_package_t *pkg,
 int rt_sec_reconstruct(const rt_sec_package_t *pkg,
                        const rt_sec_keys_t *keys,
                        const rt_sec_crypto_ops_t *ops,
-                       const rt_sec_payload_t *payload, uint16_t artifact_id,
+                       rt_sec_payload_t *payload, uint16_t artifact_id,
                        uint8_t *dst, size_t dst_cap, size_t *dst_len,
                        uint8_t dst_sha[32], uint8_t *tile_buf,
                        size_t tile_cap)

@@ -10,7 +10,23 @@
 
 static void wipe(void *p, size_t bytes)
 {
+    // Word stores still force the zero write, but move four bytes per
+    // iteration. A byte-at-a-time volatile loop was measured as the slowest
+    // part of tile release; every byte is still overwritten and the stores
+    // stay volatile and ordered, so erasure is unchanged.
+    uint8_t *b = (uint8_t *)p;
     volatile uint8_t *v = (volatile uint8_t *)p;
+    while (bytes && ((uintptr_t)b & 3u)) {
+        *v++ = 0;
+        b++;
+        bytes--;
+    }
+    volatile uint32_t *w = (volatile uint32_t *)b;
+    while (bytes >= 4) {
+        *w++ = 0;
+        bytes -= 4;
+    }
+    v = (volatile uint8_t *)w;
     while (bytes--) {
         *v++ = 0;
     }
@@ -79,7 +95,7 @@ int rt_sec_tile_reader_open(rt_sec_tile_reader_t *r,
                             const rt_sec_package_t *pkg,
                             const rt_sec_keys_t *keys,
                             const rt_sec_crypto_ops_t *ops,
-                            const rt_sec_payload_t *payload,
+                            rt_sec_payload_t *payload,
                             uint32_t entry_index, uint8_t *buf, size_t cap,
                             rt_sec_exposure_t *exp)
 {
@@ -91,7 +107,7 @@ int rt_sec_tile_reader_open_ex(rt_sec_tile_reader_t *r,
                                const rt_sec_package_t *pkg,
                                const rt_sec_keys_t *keys,
                                const rt_sec_crypto_ops_t *ops,
-                               const rt_sec_payload_t *payload,
+                               rt_sec_payload_t *payload,
                                uint32_t entry_index, uint8_t *buf, size_t cap,
                                rt_sec_exposure_t *exp, uint32_t bench)
 {
@@ -122,14 +138,42 @@ int rt_sec_tile_reader_open_ex(rt_sec_tile_reader_t *r,
     r->cursor_tile = RT_SEC_NO_TILE;
     r->exp = exp;
     r->bench = bench;
+    if (payload->fd >= 0 && payload->path) {
+        if (rt_sec_payload_open_file(&r->own_payload, payload->path,
+                                     payload->len) == RT_SEC_OK) {
+            r->own_payload.on_read = payload->on_read;
+            r->own_payload.read_ctx = payload->read_ctx;
+            r->payload = &r->own_payload;
+            r->owns_payload = true;
+        }
+    }
     r->seen_bytes = (entry->tile_count + 7u) / 8u;
     r->seen = rt_alloc(r->seen_bytes ? r->seen_bytes : 1,
                        RT_MEM_INTERNAL | RT_MEM_8BIT);
     if (!r->seen) {
+        if (r->owns_payload) {
+            rt_sec_payload_close(&r->own_payload);
+        }
         memset(r, 0, sizeof(*r));
+        r->cur_tile = RT_SEC_NO_TILE;
         return RT_SEC_ERR_NOMEM;
     }
     memset(r->seen, 0, r->seen_bytes);
+
+    // Build the keyed state once per entry. Every fetch still authenticates
+    // the whole AAD and ciphertext and still uses the tile's own counter. A
+    // backend without the fast path keeps using the one-shot calls.
+    if (!(bench & RT_SEC_BENCH_NO_AUTH) && ops->hmac_open) {
+        if (ops->hmac_open(&r->hmac_ctx, keys->k_mac,
+                           sizeof(keys->k_mac)) != 0) {
+            r->hmac_ctx = NULL;
+        }
+    }
+    if (!(bench & RT_SEC_BENCH_NO_DECRYPT) && ops->aes_open) {
+        if (ops->aes_open(&r->aes_ctx, keys->k_enc) != 0) {
+            r->aes_ctx = NULL;
+        }
+    }
     return RT_SEC_OK;
 }
 
@@ -187,14 +231,22 @@ int rt_sec_tile_reader_fetch(rt_sec_tile_reader_t *r, uint32_t tile_index,
     if (!(r->bench & RT_SEC_BENCH_NO_AUTH)) {
         RT_SEC_PROF_RESTART();
         uint8_t aad[RT_SEC_AAD_BYTES];
+        int64_t aad_t0 = RT_SEC_PROF_NOW();
+        (void)aad_t0;
         rc = rt_sec_tile_aad(r->pkg, entry, tile_index, aad);
+        RT_SEC_PROF_SINCE(RT_SEC_PROF_HMAC_AAD, aad_t0);
         if (rc != RT_SEC_OK) {
             wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
             return rc;
         }
         uint8_t mac[32];
-        rc = r->ops->hmac_sha256(r->keys->k_mac, sizeof(r->keys->k_mac), aad,
-                                 sizeof(aad), r->buf, plain_len, mac);
+        if (r->hmac_ctx && r->ops->hmac_verify) {
+            rc = r->ops->hmac_verify(r->hmac_ctx, aad, sizeof(aad), r->buf,
+                                     plain_len, mac);
+        } else {
+            rc = r->ops->hmac_sha256(r->keys->k_mac, sizeof(r->keys->k_mac),
+                                     aad, sizeof(aad), r->buf, plain_len, mac);
+        }
         if (rc != 0) {
             wipe(mac, sizeof(mac));
             wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
@@ -231,7 +283,12 @@ int rt_sec_tile_reader_fetch(rt_sec_tile_reader_t *r, uint32_t tile_index,
     rt_sec_tile_counter(tile_index, counter);
     RT_SEC_PROF_RESTART();
     if (!(r->bench & RT_SEC_BENCH_NO_DECRYPT)) {
-        rc = r->ops->aes256_ctr(r->keys->k_enc, counter, r->buf, plain_len);
+        if (r->aes_ctx && r->ops->aes_ctr_ctx) {
+            rc = r->ops->aes_ctr_ctx(r->aes_ctx, counter, r->buf, plain_len);
+        } else {
+            rc = r->ops->aes256_ctr(r->keys->k_enc, counter, r->buf,
+                                    plain_len);
+        }
     } else {
         rc = 0;
     }
@@ -270,9 +327,24 @@ void rt_sec_tile_reader_close(rt_sec_tile_reader_t *r)
         return;
     }
     rt_sec_tile_reader_release(r);
+    if (r->hmac_ctx) {
+        if (r->ops && r->ops->hmac_close) {
+            r->ops->hmac_close(r->hmac_ctx);
+        }
+        r->hmac_ctx = NULL;
+    }
+    if (r->aes_ctx) {
+        if (r->ops && r->ops->aes_close) {
+            r->ops->aes_close(r->aes_ctx);
+        }
+        r->aes_ctx = NULL;
+    }
     if (r->seen) {
         wipe(r->seen, r->seen_bytes);
         rt_free(r->seen);
+    }
+    if (r->owns_payload) {
+        rt_sec_payload_close(&r->own_payload);
     }
     memset(r, 0, sizeof(*r));
     r->cur_tile = RT_SEC_NO_TILE;
@@ -406,7 +478,7 @@ int rt_sec_qmat_source_open(rt_sec_qmat_source_t *s,
                             const rt_sec_package_t *pkg,
                             const rt_sec_keys_t *keys,
                             const rt_sec_crypto_ops_t *ops,
-                            const rt_sec_payload_t *payload,
+                            rt_sec_payload_t *payload,
                             uint32_t q8_entry, uint32_t scale_entry,
                             uint8_t *q8_buf, size_t q8_cap,
                             uint8_t *scale_buf, size_t scale_cap,
@@ -423,7 +495,7 @@ int rt_sec_qmat_source_open_ex(rt_sec_qmat_source_t *s,
                                const rt_sec_package_t *pkg,
                                const rt_sec_keys_t *keys,
                                const rt_sec_crypto_ops_t *ops,
-                               const rt_sec_payload_t *payload,
+                               rt_sec_payload_t *payload,
                                uint32_t q8_entry, uint32_t scale_entry,
                                uint8_t *q8_buf, size_t q8_cap,
                                uint8_t *scale_buf, size_t scale_cap,

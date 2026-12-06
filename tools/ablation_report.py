@@ -28,8 +28,12 @@ import statistics
 import sys
 
 MODES = ("full", "plain_tiled", "auth_only", "crypto_nocompute", "read_only")
-STAGES = ("read", "hmac", "aes", "scale_join", "wipe", "matmul", "tile_total",
-          "router", "expert", "accum")
+STAGES = ("read", "read_seek", "read_call", "read_observe",
+          "hmac", "hmac_aad", "hmac_setup", "hmac_update", "hmac_finish",
+          "hmac_free",
+          "aes", "aes_setup", "aes_process", "aes_free",
+          "scale_join", "wipe", "matmul", "tile_total", "router", "expert",
+          "accum")
 # Stages nested inside tile_total. Router and accum run outside it.
 TILE_STAGES = ("read", "hmac", "aes", "scale_join", "wipe", "matmul")
 
@@ -265,6 +269,54 @@ def overhead_section(lines, report, control):
         lines.append("")
 
 
+def fine_section(lines, stages):
+    groups = (
+        ("HMAC", "hmac", ("hmac_aad", "hmac_setup", "hmac_update",
+                          "hmac_finish", "hmac_free")),
+        ("AES-CTR", "aes", ("aes_setup", "aes_process", "aes_free")),
+        ("Payload read", "read", ("read_seek", "read_call", "read_observe")),
+    )
+    present = [g for g in groups
+               if g[1] in stages and any(s in stages for s in g[2])]
+    if not present:
+        return
+    lines.append("#### Fine-grained full-mode breakdown")
+    lines.append("")
+    lines.append("The sub-stages split each hot call into its setup and work "
+                 "parts. Medians are per event; a residual is the whole-call "
+                 "total minus the measured sub-stage totals.")
+    lines.append("")
+    for label, total_name, subs in present:
+        total = stages[total_name]
+        lines.append("| %s part | Count | Total ms | Median us | p95 us | "
+                     "Max us |" % label)
+        lines.append("|---|---:|---:|---:|---:|---:|")
+        measured = 0
+        for name in subs:
+            if name not in stages:
+                continue
+            st = stages[name]
+            measured += st["total_us"]
+            lines.append("| %s | %d | %.1f | %d | %d | %d |" % (
+                name, st["count"], st["total_us"] / 1000.0,
+                st["median_us"], st["p95_us"], st["max_us"]))
+        residual = total["total_us"] - measured
+        lines.append("| other in %s | %d | %.1f | - | - | - |" % (
+            total_name, total["count"],
+            max(residual, 0) / 1000.0))
+        lines.append("")
+        lines.append("%s total: %.0f ms over %d calls. Measured sub-stages "
+                     "cover %.0f ms (%.1f%%); residual %.1f ms (%.1f%%)."
+                     % (label, total["total_us"] / 1000.0, total["count"],
+                        measured / 1000.0,
+                        100.0 * measured / total["total_us"]
+                        if total["total_us"] else 0,
+                        max(residual, 0) / 1000.0,
+                        100.0 * max(residual, 0) / total["total_us"]
+                        if total["total_us"] else 0))
+        lines.append("")
+
+
 def markdown(report, sources, control=None, control_sources=None):
     lines = []
     lines.append("# M2/M3 performance attribution")
@@ -335,6 +387,7 @@ def markdown(report, sources, control=None, control_sources=None):
                          "%.0f ms (attention, sampling and fixed overhead)."
                          % (full["outside_tile_us"] / 1000.0))
             lines.append("")
+            fine_section(lines, stages)
         base = modes.get("read_only")
         if base:
             lines.append("| Mode | Added over read-only (instrumented) |")

@@ -92,6 +92,20 @@ int rt_sec_model_open_ex(rt_sec_model_t *m,
                          const rt_sec_crypto_ops_t *ops, int ctx,
                          uint32_t bench);
 
+// File-backed payload variant. The payload is read from `payload_path` for
+// every tile, so the storage cost is inside the execution window. It is the
+// same authenticated format and the same fail-closed ordering; only the byte
+// source differs. The length is taken from the file and checked against the
+// package before any tile is read. `payload_path` is borrowed and must stay
+// valid until rt_sec_model_close().
+int rt_sec_model_open_file_ex(rt_sec_model_t *m,
+                              const uint8_t *manifest, size_t manifest_len,
+                              const char *payload_path,
+                              const char *publisher_pem,
+                              const char *device_pem,
+                              const rt_sec_crypto_ops_t *ops, int ctx,
+                              uint32_t bench);
+
 // One int8 forward pass. Returns 0, or a negative engine/loader error. A tile
 // that fails authentication sets stream_error and is never consumed.
 int rt_sec_model_forward(rt_sec_model_t *m, int token, int pos, float *logits);

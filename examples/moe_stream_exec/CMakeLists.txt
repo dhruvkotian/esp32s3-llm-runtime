@@ -12,12 +12,14 @@ set(MOE_ACCEPT_M8 "/sdcard/m3/base.m8" CACHE STRING "resident model path")
 set(MOE_ACCEPT_MOE "/sdcard/m3/base.moe" CACHE STRING "MoE sidecar path")
 set(MOE_ACCEPT_PKG_A "/sdcard/m3/pkg8k" CACHE STRING "first package directory")
 set(MOE_ACCEPT_PKG_B "/sdcard/m3/pkg4k" CACHE STRING "second package directory")
+set(MOE_ACCEPT_TOKENS 16 CACHE STRING "greedy tokens per configuration")
 
 add_compile_definitions(
     MOE_ACCEPT_M8="${MOE_ACCEPT_M8}"
     MOE_ACCEPT_MOE="${MOE_ACCEPT_MOE}"
     MOE_ACCEPT_PKG_A="${MOE_ACCEPT_PKG_A}"
-    MOE_ACCEPT_PKG_B="${MOE_ACCEPT_PKG_B}")
+    MOE_ACCEPT_PKG_B="${MOE_ACCEPT_PKG_B}"
+    MOE_ACCEPT_TOKENS=${MOE_ACCEPT_TOKENS})
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(moe_stream_exec)

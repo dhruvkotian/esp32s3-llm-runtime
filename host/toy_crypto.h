@@ -11,6 +11,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "secure/rt_sec_crypto.h"
@@ -94,10 +95,107 @@ static int toy_ctr(const uint8_t key[32], const uint8_t counter[16],
     return 0;
 }
 
+// Keyed fast path. The toy HMAC is SHA(key || a || b), so a context can hold
+// the SHA state after the key and copy it per message. This mirrors the device
+// clone path without pretending to be production HMAC.
+typedef struct {
+    rt_sec_sha256_t base;
+} toy_hmac_ctx_t;
+
+static int toy_hmac_open(void **out, const uint8_t *key, size_t key_len)
+{
+    if (!out || !key) {
+        return -1;
+    }
+    toy_hmac_ctx_t *h = (toy_hmac_ctx_t *)calloc(1, sizeof(*h));
+    if (!h) {
+        return -1;
+    }
+    rt_sec_sha256_init(&h->base);
+    if (key_len) {
+        rt_sec_sha256_update(&h->base, key, key_len);
+    }
+    *out = h;
+    return 0;
+}
+
+static int toy_hmac_verify(void *ctx, const uint8_t *a, size_t a_len,
+                           const uint8_t *b, size_t b_len, uint8_t out[32])
+{
+    toy_hmac_ctx_t *h = (toy_hmac_ctx_t *)ctx;
+    if (!h || !out) {
+        return -1;
+    }
+    rt_sec_sha256_t s = h->base;
+    if (a_len) {
+        rt_sec_sha256_update(&s, a, a_len);
+    }
+    if (b_len) {
+        rt_sec_sha256_update(&s, b, b_len);
+    }
+    rt_sec_sha256_final(&s, out);
+    memset(&s, 0, sizeof(s));
+    return 0;
+}
+
+static void toy_hmac_close(void *ctx)
+{
+    toy_hmac_ctx_t *h = (toy_hmac_ctx_t *)ctx;
+    if (!h) {
+        return;
+    }
+    memset(h, 0, sizeof(*h));
+    free(h);
+}
+
+typedef struct {
+    uint8_t key[32];
+} toy_aes_ctx_t;
+
+static int toy_aes_open(void **out, const uint8_t key[32])
+{
+    if (!out || !key) {
+        return -1;
+    }
+    toy_aes_ctx_t *a = (toy_aes_ctx_t *)calloc(1, sizeof(*a));
+    if (!a) {
+        return -1;
+    }
+    memcpy(a->key, key, sizeof(a->key));
+    *out = a;
+    return 0;
+}
+
+static int toy_aes_ctr_ctx(void *ctx, const uint8_t counter[16], uint8_t *buf,
+                           size_t len)
+{
+    toy_aes_ctx_t *a = (toy_aes_ctx_t *)ctx;
+    if (!a) {
+        return -1;
+    }
+    return toy_ctr(a->key, counter, buf, len);
+}
+
+static void toy_aes_close(void *ctx)
+{
+    toy_aes_ctx_t *a = (toy_aes_ctx_t *)ctx;
+    if (!a) {
+        return;
+    }
+    memset(a, 0, sizeof(*a));
+    free(a);
+}
+
 static const rt_sec_crypto_ops_t TOY_OPS = {
     .verify_pkcs1_sha256 = toy_verify,
     .unwrap_oaep_sha256 = toy_unwrap,
     .hkdf_sha256 = toy_hkdf,
     .hmac_sha256 = toy_hmac,
     .aes256_ctr = toy_ctr,
+    .hmac_open = toy_hmac_open,
+    .hmac_verify = toy_hmac_verify,
+    .hmac_close = toy_hmac_close,
+    .aes_open = toy_aes_open,
+    .aes_ctr_ctx = toy_aes_ctr_ctx,
+    .aes_close = toy_aes_close,
 };

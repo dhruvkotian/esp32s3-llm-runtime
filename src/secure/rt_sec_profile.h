@@ -24,8 +24,19 @@ extern "C" {
 
 enum {
     RT_SEC_PROF_READ = 0,      // payload read into the tile buffer
-    RT_SEC_PROF_HMAC,          // HMAC-SHA256 and tag compare
-    RT_SEC_PROF_AES,           // AES-256-CTR in place
+    RT_SEC_PROF_READ_SEEK,     // lseek inside the file payload source
+    RT_SEC_PROF_READ_CALL,     // read() syscall or memcpy into the tile buffer
+    RT_SEC_PROF_READ_OBSERVE,  // optional read observer callback
+    RT_SEC_PROF_HMAC,          // HMAC-SHA256 and tag compare, whole call
+    RT_SEC_PROF_HMAC_AAD,      // AAD construction in the loader
+    RT_SEC_PROF_HMAC_SETUP,    // md init, setup and keyed start
+    RT_SEC_PROF_HMAC_UPDATE,   // AAD and tile update
+    RT_SEC_PROF_HMAC_FINISH,   // HMAC finalisation
+    RT_SEC_PROF_HMAC_FREE,     // context teardown
+    RT_SEC_PROF_AES,           // AES-256-CTR in place, whole call
+    RT_SEC_PROF_AES_SETUP,     // context init and key schedule
+    RT_SEC_PROF_AES_PROCESS,   // CTR block processing
+    RT_SEC_PROF_AES_FREE,      // context and stream block teardown
     RT_SEC_PROF_SCALE_JOIN,    // q8/scale straddle copy into the join buffer
     RT_SEC_PROF_WIPE,          // plaintext wipe on release
     RT_SEC_PROF_MATMUL,        // tiled int8 matrix kernel

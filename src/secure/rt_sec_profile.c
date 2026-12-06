@@ -31,8 +31,12 @@ static uint32_t *g_samples;
 static uint32_t g_cap;
 
 static const char *const g_names[RT_SEC_PROF_COUNT] = {
-    "read", "hmac", "aes", "scale_join", "wipe",
-    "matmul", "tile_total", "router", "expert", "accum",
+    "read", "read_seek", "read_call", "read_observe",
+    "hmac", "hmac_aad", "hmac_setup", "hmac_update", "hmac_finish",
+    "hmac_free",
+    "aes", "aes_setup", "aes_process", "aes_free",
+    "scale_join", "wipe", "matmul", "tile_total", "router", "expert",
+    "accum",
 };
 
 static int cmp_u32(const void *a, const void *b)
