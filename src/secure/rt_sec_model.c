@@ -179,12 +179,24 @@ int rt_sec_model_open(rt_sec_model_t *m,
                       const char *publisher_pem, const char *device_pem,
                       const rt_sec_crypto_ops_t *ops, int ctx)
 {
+    return rt_sec_model_open_ex(m, manifest, manifest_len, payload, payload_len,
+                                publisher_pem, device_pem, ops, ctx, 0);
+}
+
+int rt_sec_model_open_ex(rt_sec_model_t *m,
+                         const uint8_t *manifest, size_t manifest_len,
+                         const uint8_t *payload, size_t payload_len,
+                         const char *publisher_pem, const char *device_pem,
+                         const rt_sec_crypto_ops_t *ops, int ctx,
+                         uint32_t bench)
+{
     if (!m || !manifest || !payload || !publisher_pem || !device_pem || !ops) {
         return RT_SEC_ERR_ARG;
     }
     memset(m, 0, sizeof(*m));
     m->payload.fd = -1;
     m->ops = ops;
+    m->bench = bench;
     rt_sec_exposure_init(&m->exposure);
     m->ctx = ctx;
 
@@ -295,11 +307,12 @@ int rt_sec_model_open(rt_sec_model_t *m,
             return rc;
         }
         uint32_t slot = (uint32_t)id - 1u;
-        rc = rt_sec_qmat_source_open(&m->sources[slot], &m->pkg, &m->keys,
-                                     ops, &m->payload, q8_entry, scale_entry,
-                                     m->q8_buf, m->q8_cap, m->scale_buf,
-                                     m->scale_cap, m->scale_join,
-                                     m->scale_join_rows, &m->exposure);
+        rc = rt_sec_qmat_source_open_ex(&m->sources[slot], &m->pkg, &m->keys,
+                                        ops, &m->payload, q8_entry,
+                                        scale_entry, m->q8_buf, m->q8_cap,
+                                        m->scale_buf, m->scale_cap,
+                                        m->scale_join, m->scale_join_rows,
+                                        &m->exposure, bench);
         if (rc != RT_SEC_OK) {
             rt_sec_model_close(m);
             return rc;

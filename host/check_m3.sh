@@ -33,7 +33,8 @@ CORE="src/core/llm.c src/core/model_lib.c src/core/moe.c \
 SECURE="src/secure/rt_sec_format.c src/secure/rt_sec_payload.c \
         src/secure/rt_sec_verify.c src/secure/rt_sec_load.c \
         src/secure/rt_sec_stream.c src/secure/rt_sec_model.c \
-        src/secure/rt_sec_moe.c src/secure/rt_sec_dma.c"
+        src/secure/rt_sec_moe.c src/secure/rt_sec_dma.c \
+        src/secure/rt_sec_profile.c"
 HOST="host/m3_probe.c host/dot_s8_host.c host/rt_platform_posix.c"
 
 # shellcheck disable=SC2086
@@ -66,3 +67,14 @@ for tile in 4096 8192 16384 32768; do
     "$BUILD/m3_probe" "$BUILD/wide.m8" "$BUILD/wide.moe" \
         "$BUILD/wide_pkg_$tile"
 done
+
+# Ablation and profiler plumbing. The device app in examples/moe_ablation is
+# the performance harness. This host run only checks that the five modes open,
+# that the full mode reproduces the dense tokens, and that every profiler
+# summary is readable. The toy crypto backend makes no timing claim.
+# shellcheck disable=SC2086
+"$CC" $CFLAGS $CPPFLAGS -DRT_SEC_PROFILE=1 -o "$BUILD/ablation_probe" \
+    host/ablation_probe.c host/dot_s8_host.c host/rt_platform_posix.c \
+    $CORE $SECURE -lm -lpthread
+"$BUILD/ablation_probe" "$BUILD/small.m8" "$BUILD/small.moe" \
+    "$BUILD/small_pkg_8192"

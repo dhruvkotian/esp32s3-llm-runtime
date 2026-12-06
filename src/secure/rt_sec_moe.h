@@ -101,6 +101,10 @@ typedef struct {
 // before rt_sec_model_close().
 int rt_sec_moe_open(rt_sec_moe_t *mm, rt_sec_model_t *m);
 
+// Ablation form. `bench` is RT_SEC_BENCH_* bits and is passed to the router
+// and expert sources. The normal form above passes 0.
+int rt_sec_moe_open_ex(rt_sec_moe_t *mm, rt_sec_model_t *m, uint32_t bench);
+
 // Remove the hook, release every source and wipe the scratch buffer.
 void rt_sec_moe_close(rt_sec_moe_t *mm);
 

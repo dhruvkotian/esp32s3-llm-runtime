@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -39,6 +40,9 @@ typedef struct rt_tile_source {
     // Release the tile returned by the last fetch(). Must wipe any plaintext.
     void (*release)(struct rt_tile_source *src);
     void *ctx;
+    // Benchmark ablation only. When true, rt_tile_matmul fetches and releases
+    // each tile but skips the int8 kernel. A normal source leaves this false.
+    bool no_compute;
 } rt_tile_source_t;
 
 #ifdef __cplusplus

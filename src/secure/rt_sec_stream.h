@@ -56,6 +56,18 @@ typedef struct {
     uint32_t row_stride; // bytes per row
 } rt_sec_tile_view_t;
 
+// Ablation flags for the performance attribution harness. They change only
+// which stages run; the package bytes, tile boundaries, buffers and accounting
+// are unchanged. A normal build passes 0 and takes every stage.
+enum {
+    // Skip HMAC verification and the tag compare. The tile is still read.
+    RT_SEC_BENCH_NO_AUTH = 1u << 0,
+    // Skip AES-CTR. The tile buffer then holds ciphertext.
+    RT_SEC_BENCH_NO_DECRYPT = 1u << 1,
+    // Skip the int8 matrix kernel. The tile is still fetched and released.
+    RT_SEC_BENCH_NO_MATMUL = 1u << 2,
+};
+
 typedef struct {
     const rt_sec_package_t *pkg;
     const rt_sec_keys_t *keys;
@@ -76,6 +88,7 @@ typedef struct {
     uint64_t cursor_off;
     uint8_t *seen;           // bitset of decrypted tile indices
     size_t seen_bytes;
+    uint32_t bench;          // RT_SEC_BENCH_* flags, 0 in a normal run
     rt_sec_exposure_t *exp;  // optional shared counters
 } rt_sec_tile_reader_t;
 
@@ -91,6 +104,16 @@ int rt_sec_tile_reader_open(rt_sec_tile_reader_t *r,
                             const rt_sec_payload_t *payload,
                             uint32_t entry_index, uint8_t *buf, size_t cap,
                             rt_sec_exposure_t *exp);
+
+// Ablation form. `bench` is RT_SEC_BENCH_* bits. The normal form above passes
+// 0 and is the only form a production build uses.
+int rt_sec_tile_reader_open_ex(rt_sec_tile_reader_t *r,
+                               const rt_sec_package_t *pkg,
+                               const rt_sec_keys_t *keys,
+                               const rt_sec_crypto_ops_t *ops,
+                               const rt_sec_payload_t *payload,
+                               uint32_t entry_index, uint8_t *buf, size_t cap,
+                               rt_sec_exposure_t *exp, uint32_t bench);
 
 // Read, authenticate and decrypt one tile. The previous tile, if any, is
 // wiped first. On failure nothing is decrypted and no plaintext is returned.
@@ -124,6 +147,7 @@ typedef struct {
     uint32_t join_rows;
     int64_t join_start_us;
     bool join_live;
+    uint32_t bench;       // RT_SEC_BENCH_* flags, 0 in a normal run
     uint64_t straddles;   // q8 tiles that crossed a scale-tile boundary
     bool live;
     rt_tile_source_t api;
@@ -139,6 +163,17 @@ int rt_sec_qmat_source_open(rt_sec_qmat_source_t *s,
                             uint8_t *scale_buf, size_t scale_cap,
                             float *scale_join, uint32_t scale_join_rows,
                             rt_sec_exposure_t *exp);
+
+int rt_sec_qmat_source_open_ex(rt_sec_qmat_source_t *s,
+                               const rt_sec_package_t *pkg,
+                               const rt_sec_keys_t *keys,
+                               const rt_sec_crypto_ops_t *ops,
+                               const rt_sec_payload_t *payload,
+                               uint32_t q8_entry, uint32_t scale_entry,
+                               uint8_t *q8_buf, size_t q8_cap,
+                               uint8_t *scale_buf, size_t scale_cap,
+                               float *scale_join, uint32_t scale_join_rows,
+                               rt_sec_exposure_t *exp, uint32_t bench);
 
 void rt_sec_qmat_source_close(rt_sec_qmat_source_t *s);
 

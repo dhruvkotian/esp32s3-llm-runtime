@@ -10,7 +10,11 @@ This script opens the port, keeps sending a start byte for a few seconds in
 case the open itself resets the board, and writes every received byte to the
 output file unedited. It stops when the marker appears or the timeout expires.
 
-    capture_gate.py <port> <baud> <out> <marker> [timeout_s]
+Pass `--reset` for an app that starts on boot and does not wait for a byte.
+The script then pulls EN low and releases it through DTR/RTS so the capture
+includes the boot log.
+
+    capture_gate.py <port> <baud> <out> <marker> [timeout_s] [--reset]
 
 Requires pyserial. The output is a raw UART capture; do not normalise its line
 endings.
@@ -23,16 +27,25 @@ import serial
 
 
 def main(argv):
-    if len(argv) < 5:
+    reset = "--reset" in argv[1:]
+    args = [arg for arg in argv[1:] if arg != "--reset"]
+    if len(args) < 4:
         print(__doc__)
         return 2
-    port = argv[1]
-    baud = int(argv[2])
-    out = argv[3]
-    marker = argv[4].encode()
-    timeout = float(argv[5]) if len(argv) > 5 else 300.0
+    port = args[0]
+    baud = int(args[1])
+    out = args[2]
+    marker = args[3].encode()
+    timeout = float(args[4]) if len(args) > 4 else 300.0
 
     ser = serial.Serial(port, baud, timeout=0.2)
+    if reset:
+        # Classic ESP auto-reset: IO0 stays high and EN is pulsed low.
+        ser.setDTR(False)
+        ser.setRTS(True)
+        time.sleep(0.15)
+        ser.setRTS(False)
+        time.sleep(0.05)
     deadline = time.time() + timeout
     start = time.time()
     tail = b""

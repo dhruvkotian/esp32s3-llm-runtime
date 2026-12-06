@@ -64,6 +64,7 @@ typedef struct {
     tokenizer_t tok;
     bool llm_ready;
     bool tok_ready;
+    uint32_t bench;           // RT_SEC_BENCH_* flags, 0 in a normal run
     rt_sec_exposure_t exposure;
     int ctx;
 } rt_sec_model_t;
@@ -81,6 +82,15 @@ int rt_sec_model_open(rt_sec_model_t *m,
                       const uint8_t *payload, size_t payload_len,
                       const char *publisher_pem, const char *device_pem,
                       const rt_sec_crypto_ops_t *ops, int ctx);
+
+// Ablation form. `bench` is RT_SEC_BENCH_* bits and is passed to every weight
+// source. The normal form above passes 0.
+int rt_sec_model_open_ex(rt_sec_model_t *m,
+                         const uint8_t *manifest, size_t manifest_len,
+                         const uint8_t *payload, size_t payload_len,
+                         const char *publisher_pem, const char *device_pem,
+                         const rt_sec_crypto_ops_t *ops, int ctx,
+                         uint32_t bench);
 
 // One int8 forward pass. Returns 0, or a negative engine/loader error. A tile
 // that fails authentication sets stream_error and is never consumed.

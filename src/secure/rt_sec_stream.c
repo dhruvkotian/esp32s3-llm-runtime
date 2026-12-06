@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "platform/rt_platform.h"
+#include "secure/rt_sec_profile.h"
 
 static void wipe(void *p, size_t bytes)
 {
@@ -82,6 +83,18 @@ int rt_sec_tile_reader_open(rt_sec_tile_reader_t *r,
                             uint32_t entry_index, uint8_t *buf, size_t cap,
                             rt_sec_exposure_t *exp)
 {
+    return rt_sec_tile_reader_open_ex(r, pkg, keys, ops, payload, entry_index,
+                                      buf, cap, exp, 0);
+}
+
+int rt_sec_tile_reader_open_ex(rt_sec_tile_reader_t *r,
+                               const rt_sec_package_t *pkg,
+                               const rt_sec_keys_t *keys,
+                               const rt_sec_crypto_ops_t *ops,
+                               const rt_sec_payload_t *payload,
+                               uint32_t entry_index, uint8_t *buf, size_t cap,
+                               rt_sec_exposure_t *exp, uint32_t bench)
+{
     if (!r || !pkg || !keys || !keys->ready || !ops || !payload || !buf ||
         entry_index >= pkg->entry_count) {
         return RT_SEC_ERR_ARG;
@@ -108,6 +121,7 @@ int rt_sec_tile_reader_open(rt_sec_tile_reader_t *r,
     r->cur_tile = RT_SEC_NO_TILE;
     r->cursor_tile = RT_SEC_NO_TILE;
     r->exp = exp;
+    r->bench = bench;
     r->seen_bytes = (entry->tile_count + 7u) / 8u;
     r->seen = rt_alloc(r->seen_bytes ? r->seen_bytes : 1,
                        RT_MEM_INTERNAL | RT_MEM_8BIT);
@@ -126,7 +140,9 @@ void rt_sec_tile_reader_release(rt_sec_tile_reader_t *r)
     }
     int64_t now = rt_now_us();
     rt_sec_exposure_leave(r->exp, r->cur_len, now - r->cur_start_us);
+    RT_SEC_PROF_T0();
     wipe(r->buf, r->cur_len);
+    RT_SEC_PROF_ADD(RT_SEC_PROF_WIPE);
     r->cur_len = 0;
     r->cur_tile = RT_SEC_NO_TILE;
 }
@@ -139,6 +155,7 @@ int rt_sec_tile_reader_fetch(rt_sec_tile_reader_t *r, uint32_t tile_index,
     }
     memset(view, 0, sizeof(*view));
     rt_sec_tile_reader_release(r);
+    RT_SEC_PROF_T0();
 
     const rt_sec_entry_t *entry = &r->pkg->entries[r->entry_index];
     uint64_t offset = 0;
@@ -158,6 +175,7 @@ int rt_sec_tile_reader_fetch(rt_sec_tile_reader_t *r, uint32_t tile_index,
     }
     rc = rt_sec_payload_read(r->payload, offset, r->buf,
                              (size_t)plain_len + RT_SEC_TAG_BYTES);
+    RT_SEC_PROF_ADD(RT_SEC_PROF_READ);
     if (rc != RT_SEC_OK) {
         wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
         return rc;
@@ -166,26 +184,30 @@ int rt_sec_tile_reader_fetch(rt_sec_tile_reader_t *r, uint32_t tile_index,
         r->exp->ciphertext_bytes += (uint64_t)plain_len + RT_SEC_TAG_BYTES;
     }
 
-    uint8_t aad[RT_SEC_AAD_BYTES];
-    rc = rt_sec_tile_aad(r->pkg, entry, tile_index, aad);
-    if (rc != RT_SEC_OK) {
-        wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
-        return rc;
-    }
-    uint8_t mac[32];
-    rc = r->ops->hmac_sha256(r->keys->k_mac, sizeof(r->keys->k_mac), aad,
-                             sizeof(aad), r->buf, plain_len, mac);
-    if (rc != 0) {
+    if (!(r->bench & RT_SEC_BENCH_NO_AUTH)) {
+        RT_SEC_PROF_RESTART();
+        uint8_t aad[RT_SEC_AAD_BYTES];
+        rc = rt_sec_tile_aad(r->pkg, entry, tile_index, aad);
+        if (rc != RT_SEC_OK) {
+            wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
+            return rc;
+        }
+        uint8_t mac[32];
+        rc = r->ops->hmac_sha256(r->keys->k_mac, sizeof(r->keys->k_mac), aad,
+                                 sizeof(aad), r->buf, plain_len, mac);
+        if (rc != 0) {
+            wipe(mac, sizeof(mac));
+            wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
+            return RT_SEC_ERR_KEY;
+        }
+        bool ok = rt_sec_ct_equal(mac, r->buf + plain_len, RT_SEC_TAG_BYTES);
         wipe(mac, sizeof(mac));
-        wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
-        return RT_SEC_ERR_KEY;
-    }
-    bool ok = rt_sec_ct_equal(mac, r->buf + plain_len, RT_SEC_TAG_BYTES);
-    wipe(mac, sizeof(mac));
-    if (!ok) {
-        // The fail-closed boundary: the tag is checked before decryption.
-        wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
-        return RT_SEC_ERR_TAG;
+        RT_SEC_PROF_ADD(RT_SEC_PROF_HMAC);
+        if (!ok) {
+            // The fail-closed boundary: the tag is checked before decryption.
+            wipe(r->buf, (size_t)plain_len + RT_SEC_TAG_BYTES);
+            return RT_SEC_ERR_TAG;
+        }
     }
 
     uint32_t row_start = 0, row_count = 0, meta_len = 0;
@@ -207,7 +229,13 @@ int rt_sec_tile_reader_fetch(rt_sec_tile_reader_t *r, uint32_t tile_index,
 
     uint8_t counter[16];
     rt_sec_tile_counter(tile_index, counter);
-    rc = r->ops->aes256_ctr(r->keys->k_enc, counter, r->buf, plain_len);
+    RT_SEC_PROF_RESTART();
+    if (!(r->bench & RT_SEC_BENCH_NO_DECRYPT)) {
+        rc = r->ops->aes256_ctr(r->keys->k_enc, counter, r->buf, plain_len);
+    } else {
+        rc = 0;
+    }
+    RT_SEC_PROF_ADD(RT_SEC_PROF_AES);
     wipe(counter, sizeof(counter));
     if (rc != 0) {
         rt_sec_exposure_leave(r->exp, plain_len,
@@ -259,7 +287,9 @@ static void qmat_join_release(rt_sec_qmat_source_t *s)
     }
     size_t bytes = (size_t)s->join_rows * sizeof(float);
     rt_sec_exposure_leave(s->q8.exp, bytes, rt_now_us() - s->join_start_us);
+    RT_SEC_PROF_T0();
     wipe(s->scale_join, bytes);
+    RT_SEC_PROF_ADD(RT_SEC_PROF_WIPE);
     s->join_live = false;
     s->join_rows = 0;
 }
@@ -271,6 +301,7 @@ static int qmat_fetch(rt_tile_source_t *api, uint32_t tile_index,
     if (!s || !out || !s->live) {
         return RT_SEC_ERR_ARG;
     }
+    RT_SEC_PROF_T0();
     memset(out, 0, sizeof(*out));
     qmat_join_release(s);
     rt_sec_tile_reader_release(&s->q8);
@@ -317,8 +348,10 @@ static int qmat_fetch(rt_tile_source_t *api, uint32_t tile_index,
     if (filled > qv.rows) {
         filled = qv.rows;
     }
+    RT_SEC_PROF_RESTART();
     memcpy(s->scale_join, (const float *)sv.plain + scale_from,
            (size_t)filled * sizeof(float));
+    RT_SEC_PROF_ADD(RT_SEC_PROF_SCALE_JOIN);
     uint32_t row = row_start + filled;
     while (filled < qv.rows) {
         uint32_t stile = row / s->scale_rows_per_tile;
@@ -337,8 +370,10 @@ static int qmat_fetch(rt_tile_source_t *api, uint32_t tile_index,
         if (take > qv.rows - filled) {
             take = qv.rows - filled;
         }
+        RT_SEC_PROF_RESTART();
         memcpy(s->scale_join + filled, (const float *)sv.plain + sfrom,
                (size_t)take * sizeof(float));
+        RT_SEC_PROF_ADD(RT_SEC_PROF_SCALE_JOIN);
         filled += take;
         row += take;
     }
@@ -378,20 +413,39 @@ int rt_sec_qmat_source_open(rt_sec_qmat_source_t *s,
                             float *scale_join, uint32_t scale_join_rows,
                             rt_sec_exposure_t *exp)
 {
+    return rt_sec_qmat_source_open_ex(s, pkg, keys, ops, payload, q8_entry,
+                                      scale_entry, q8_buf, q8_cap, scale_buf,
+                                      scale_cap, scale_join, scale_join_rows,
+                                      exp, 0);
+}
+
+int rt_sec_qmat_source_open_ex(rt_sec_qmat_source_t *s,
+                               const rt_sec_package_t *pkg,
+                               const rt_sec_keys_t *keys,
+                               const rt_sec_crypto_ops_t *ops,
+                               const rt_sec_payload_t *payload,
+                               uint32_t q8_entry, uint32_t scale_entry,
+                               uint8_t *q8_buf, size_t q8_cap,
+                               uint8_t *scale_buf, size_t scale_cap,
+                               float *scale_join, uint32_t scale_join_rows,
+                               rt_sec_exposure_t *exp, uint32_t bench)
+{
     if (!s || !pkg || q8_entry >= pkg->entry_count ||
         scale_entry >= pkg->entry_count) {
         return RT_SEC_ERR_ARG;
     }
     memset(s, 0, sizeof(*s));
+    s->bench = bench;
     const rt_sec_entry_t *qe = &pkg->entries[q8_entry];
     const rt_sec_entry_t *se = &pkg->entries[scale_entry];
-    int rc = rt_sec_tile_reader_open(&s->q8, pkg, keys, ops, payload,
-                                     q8_entry, q8_buf, q8_cap, exp);
+    int rc = rt_sec_tile_reader_open_ex(&s->q8, pkg, keys, ops, payload,
+                                        q8_entry, q8_buf, q8_cap, exp, bench);
     if (rc != RT_SEC_OK) {
         return rc;
     }
-    rc = rt_sec_tile_reader_open(&s->scale, pkg, keys, ops, payload,
-                                 scale_entry, scale_buf, scale_cap, exp);
+    rc = rt_sec_tile_reader_open_ex(&s->scale, pkg, keys, ops, payload,
+                                    scale_entry, scale_buf, scale_cap, exp,
+                                    bench);
     if (rc != RT_SEC_OK) {
         rt_sec_tile_reader_close(&s->q8);
         return rc;
@@ -415,6 +469,7 @@ int rt_sec_qmat_source_open(rt_sec_qmat_source_t *s,
     s->api.fetch = qmat_fetch;
     s->api.release = qmat_release;
     s->api.ctx = s;
+    s->api.no_compute = (bench & RT_SEC_BENCH_NO_MATMUL) != 0;
     (void)se;
     return RT_SEC_OK;
 }

@@ -368,6 +368,16 @@ varies between sessions; the dense/secure ratio within one capture is the
 stable comparison. The raw serial logs, `summary.json` and `summary.md` are in
 [`logs/m3/20261205T140125Z/`](../logs/m3/20261205T140125Z/).
 
+### Stage attribution
+
+The M2/M3 slowdown was attributed before any optimisation. On the synthetic
+fixture, HMAC is 41% to 47% of the wall time, AES-CTR is 28%, read and wipe are
+25% to 31%, and the int8 kernel is under 1%. The crypto cost follows the number
+of tile calls, not the tile bytes: halving the tile leaves the per-call HMAC
+and AES medians almost unchanged. The full method, control-build overhead
+measurement and limits are in
+[`PERFORMANCE-ATTRIBUTION.md`](PERFORMANCE-ATTRIBUTION.md).
+
 ## Negative tests
 
 The host gate constructs each failure without a private key and requires a
@@ -411,16 +421,25 @@ These distinctions belong in the paper and in the repository documentation:
 
 ## Real MoE status
 
+The trained 3.87M MoE pair is available to this run outside the repository. It
+is dim 64, hidden 736, 3 layers, 8 heads, 4 KV heads, vocabulary 259, context
+512, 8 experts and layer mask `0x00000007`. The `.m8` is 512,000 B with SHA-256
+`f192fbfbecb1577caf6d757ad11ca304a92443d1a249d50d8dc7f8519a8a5e4d`. The
+`MOE1` sidecar is 3,549,184 B with SHA-256
+`fd13cda6851680c3fcb54b5b9e3ecb2e00ab8b6988ddcc1affbf03137d2100da`. The pair
+is not committed to this repository.
+
 Real MoE support stays below **PASS** until all of these hold:
 
-1. The trained 3.87M MoE checkpoint and its `MOE1` sidecar exist.
-2. The pair packs and reconstructs byte for byte under revision 2.
-3. The authenticated directory matches the real `MOE1` schema.
-4. The secure path runs on the S3 and produces the same tokens as the dense
+1. The pair packs and reconstructs byte for byte under revision 2.
+2. The authenticated directory matches the real `MOE1` schema.
+3. The secure path runs on the S3 and produces the same tokens as the dense
    reference for a real prompt.
-5. Selectivity is measured on hardware with the real checkpoint.
+4. Selectivity is measured on hardware with the real checkpoint.
+5. The five negative cases are repeated on hardware with the real package.
 
-Until then the M3 result is labelled synthetic M3 validation.
+Until then the M3 result is labelled synthetic M3 validation. Artifact
+availability is no longer the blocker; the hardware run is.
 
 ## Freeze and next milestone
 
@@ -433,11 +452,18 @@ new AAD field or per-expert envelopes. Per-expert envelopes are deferred and
 would require a later format revision. They are not part of M3 and must not be
 added under this freeze.
 
-The next meaningful milestone is real-artifact hardware validation. It is
-currently **BLOCKED** because the trained 3.87M MoE checkpoint and its `MOE1`
-sidecar are absent. Synthetic M3 hardware validation is done and is recorded
-below, but it does not satisfy this milestone. When the artifact exists, the
-milestone is complete only when all of these hold on the reference board:
+The stage profiler and the `*_open_ex` ablation APIs are a measurement-only
+revision of the runtime. They compile out unless `RT_SEC_PROFILE` is defined
+and do not change the default path. Their sources are recorded under the
+baseline tag `p4.3-runtime-baseline-m3-attr`. The qualified M3 tag
+`p4.3-runtime-baseline-m3` and its lock remain the M3 qualification; the new
+tag exists so the attribution build is reproducible.
+
+The next meaningful milestone is real-artifact hardware validation. It is no
+longer blocked on artifact availability, but it is still **BLOCKED** on the
+hardware run. Synthetic M3 hardware validation is done and is recorded above,
+but it does not satisfy this milestone. The milestone is complete only when all
+of these hold on the reference board:
 
 1. The `.m8` and `MOE1` pair packs under revision 2 and reconstructs byte for
    byte on the host.

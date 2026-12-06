@@ -45,6 +45,12 @@ The published examples and their end markers:
 | `lifecycle_test` | load, switch, reset and failure steps | `LIFECYCLE_DONE` |
 | `energy_bench` | idle, prefill and decode windows | `ENERGY_DONE` |
 | `no_psram_bench` | no-PSRAM plan, load and refusal | `NO_PSRAM_DONE` |
+| `moe_ablation` | M2/M3 stage attribution and section ablations | `ABLATION_DONE` |
+
+`moe_ablation` starts on boot and does not wait for a byte. Capture it with
+`capture_gate.py ... --reset` and summarise the raw logs with
+`tools/ablation_report.py`. See
+[`PERFORMANCE-ATTRIBUTION.md`](PERFORMANCE-ATTRIBUTION.md).
 
 ## Turn a capture into a report
 

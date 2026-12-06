@@ -31,6 +31,7 @@ idf_component_register(
         "src/secure/rt_sec_model.c"
         "src/secure/rt_sec_moe.c"
         "src/secure/rt_sec_dma.c"
+        "src/secure/rt_sec_profile.c"
         "src/secure/rt_sec_crypto_mbedtls.c"
         "src/platform/rt_platform_espidf.c"
     INCLUDE_DIRS

@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "platform/rt_platform.h"
+#include "secure/rt_sec_profile.h"
 
 #define MOE_HEADER_BYTES 4096u
 
@@ -345,6 +346,7 @@ static void sec_moe_ffn(llm_t *m, int layer, const float *xb, float *out)
         return;
     }
     const int64_t t0 = rt_now_us();
+    RT_SEC_PROF_T0();
     const int experts = (int)mm->experts;
     const int dim = (int)mm->dim;
 
@@ -386,6 +388,7 @@ static void sec_moe_ffn(llm_t *m, int layer, const float *xb, float *out)
             select_top_k(rlog, experts, k, sel, gate);
         }
     }
+    RT_SEC_PROF_ADD(RT_SEC_PROF_ROUTER);
 
     mm->route_calls++;
     mm->selected_experts += (uint32_t)k;
@@ -412,7 +415,9 @@ static void sec_moe_ffn(llm_t *m, int layer, const float *xb, float *out)
         m->w1 = qmat_from_source(&mm->src[e][0]);
         m->w2 = qmat_from_source(&mm->src[e][1]);
         m->w3 = qmat_from_source(&mm->src[e][2]);
+        RT_SEC_PROF_RESTART();
         llm_ffn_int8(m, layer, xb, mm->scratch);
+        RT_SEC_PROF_ADD(RT_SEC_PROF_EXPERT);
         const int err = m->stream_error;
         m->w1 = save1;
         m->w2 = save2;
@@ -423,6 +428,7 @@ static void sec_moe_ffn(llm_t *m, int layer, const float *xb, float *out)
             mm->inference_us += (uint64_t)(rt_now_us() - t0);
             return;
         }
+        RT_SEC_PROF_RESTART();
         if (first_out) {
             for (int i = 0; i < dim; i++) {
                 out[i] = gate[j] * mm->scratch[i];
@@ -433,6 +439,7 @@ static void sec_moe_ffn(llm_t *m, int layer, const float *xb, float *out)
                 out[i] += gate[j] * mm->scratch[i];
             }
         }
+        RT_SEC_PROF_ADD(RT_SEC_PROF_ACCUM);
     }
     if (first_out) {
         memset(out, 0, (size_t)dim * sizeof(float));
@@ -441,6 +448,11 @@ static void sec_moe_ffn(llm_t *m, int layer, const float *xb, float *out)
 }
 
 int rt_sec_moe_open(rt_sec_moe_t *mm, rt_sec_model_t *m)
+{
+    return rt_sec_moe_open_ex(mm, m, 0);
+}
+
+int rt_sec_moe_open_ex(rt_sec_moe_t *mm, rt_sec_model_t *m, uint32_t bench)
 {
     if (!mm || !m || !m->llm_ready || !m->llm.int8_ready || !m->ops) {
         return RT_SEC_ERR_ARG;
@@ -516,9 +528,10 @@ int rt_sec_moe_open(rt_sec_moe_t *mm, rt_sec_model_t *m)
 
     // The router reader borrows the model's verify buffer. It is idle after
     // model open, and the MoE context must be closed before the model.
-    rc = rt_sec_tile_reader_open(&mm->router, &m->pkg, &m->keys, m->ops,
-                                 &m->payload, mm->router_entry, m->verify_buf,
-                                 m->verify_cap, &mm->router_exposure);
+    rc = rt_sec_tile_reader_open_ex(&mm->router, &m->pkg, &m->keys, m->ops,
+                                    &m->payload, mm->router_entry,
+                                    m->verify_buf, m->verify_cap,
+                                    &mm->router_exposure, bench);
     if (rc != RT_SEC_OK) {
         rt_sec_moe_close(mm);
         return rc;
@@ -529,12 +542,13 @@ int rt_sec_moe_open(rt_sec_moe_t *mm, rt_sec_model_t *m)
         for (uint16_t r = 0; r < 3; r++) {
             uint16_t q8_tid = (uint16_t)(1u + 2u * r);
             uint16_t scale_tid = (uint16_t)(q8_tid + 1u);
-            rc = rt_sec_qmat_source_open(
+            rc = rt_sec_qmat_source_open_ex(
                 &mm->src[e][r], &m->pkg, &m->keys, m->ops, &m->payload,
                 mm->expert_entry[e][q8_tid - 1],
                 mm->expert_entry[e][scale_tid - 1],
                 m->q8_buf, m->q8_cap, m->scale_buf, m->scale_cap,
-                m->scale_join, m->scale_join_rows, &mm->expert_exposure);
+                m->scale_join, m->scale_join_rows, &mm->expert_exposure,
+                bench);
             if (rc != RT_SEC_OK) {
                 rt_sec_moe_close(mm);
                 return rc;

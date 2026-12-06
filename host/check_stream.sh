@@ -23,7 +23,7 @@ CORE="src/core/llm.c src/core/model_lib.c src/core/moe.c \
 SECURE="src/secure/rt_sec_format.c src/secure/rt_sec_payload.c \
         src/secure/rt_sec_verify.c src/secure/rt_sec_load.c \
         src/secure/rt_sec_stream.c src/secure/rt_sec_model.c \
-        src/secure/rt_sec_dma.c"
+        src/secure/rt_sec_dma.c src/secure/rt_sec_profile.c"
 HOST="host/stream_probe.c host/dot_s8_host.c host/rt_platform_posix.c"
 
 # shellcheck disable=SC2086
