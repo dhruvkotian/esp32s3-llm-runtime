@@ -235,8 +235,9 @@ RSA-OAEP-SHA256. This is a deliberate compatibility decision.
 
 - The publisher only needs the device public key, so a package can be built
   offline.
-- The signed manifest covers the envelope bytes, and the tile AAD binds the
-  package root and model identity.
+- The signed manifest covers the envelope bytes and binds the package root and
+  model identity. The tile AAD binds the model identity and package nonce to
+  each tile.
 - No new format revision is needed for M4.
 - The cost is the `D_UNWRAP` runtime window described in section 3.3.
 
@@ -258,9 +259,11 @@ A package is authorised by two signed objects:
 1. The manifest, signed by `P_REL`. It binds `model_id`, `model_version`, the
    package root and the artifact hashes.
 2. A release record, signed by `P_REL`. It contains `model_id`,
-   `model_version`, `package_root`, `min_epoch`, `release_key_generation` and
-   an optional `not_after`. The device checks that the record matches the
-   manifest.
+   `model_version`, `package_root`, `min_epoch` and
+   `release_key_generation`. The device checks that the record matches the
+   manifest. Expiry is not enforced on-device because there is no trusted
+   clock; the publisher can stop distributing a package, and an online
+   verifier can apply its own policy.
 
 The revision 2 envelope has a single recipient. The device checks that the
 release record matches the manifest and that the envelope unwraps with its
@@ -350,14 +353,15 @@ On boot:
 On update:
 
 1. Verify the manifest, release record, envelope and package root.
-2. Reject a release record whose key generation is below the stored value.
-3. Check the new version is above the current floor, or equal with the same
+2. Reject a release record whose `min_epoch` is above the eFuse model epoch.
+3. Reject a release record whose key generation is below the stored value.
+4. Check the new version is above the current floor, or equal with the same
    package root for a repair.
-4. Write the inactive slot with `counter + 1` and
+5. Write the inactive slot with `counter + 1` and
    `prev_hash = SHA-256(active slot)`.
-5. Read back and verify the HMAC before selecting it.
-6. Boot the new model and run an inference smoke test.
-7. Keep the previous slot as the fallback. Overwrite it on the next update, or
+6. Read back and verify the HMAC before selecting it.
+7. Boot the new model and run an inference smoke test.
+8. Keep the previous slot as the fallback. Overwrite it on the next update, or
    erase it during decommissioning when the new slot is known good.
 
 An interrupted write leaves the inactive slot invalid and the active slot
