@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "name": "p4.3-runtime-baseline",
-  "frozen_at": "2026-12-05",
-  "commit": "cbc6fd8c3356faca67eb5c5561858f3997078737",
-  "tag": "p4.3-runtime-baseline-m3",
+  "frozen_at": "2026-12-06",
+  "commit": "c5bf27d02f1a303075e6f9c38177bf14844411d1",
+  "tag": "p4.3-runtime-baseline-m3-attr",
   "version": "0.6.3",
-  "tree_sha256": "a27176b090111a8e7d1fb7ef20d321429fbafb41588376f8ce1f638b83dceafd",
-  "file_count": 55,
+  "tree_sha256": "59c9db85ae8db30d5f91e279554ea36b23ca0ec8c089da1aa552604fa88f7e60",
+  "file_count": 57,
   "files": [
     {
       "path": "library.json",
@@ -86,7 +86,7 @@
     },
     {
       "path": "src/core/rt_tile_matmul.c",
-      "sha256": "7d4f7e873ca8c70351179f36791decaa82bbd008fb6164c7d912767efbd5d658"
+      "sha256": "5317a6be8a30c6bd1b670acfbe549efaa080d05d819e444ed4749aa07b705d73"
     },
     {
       "path": "src/core/rt_tile_matmul.h",
@@ -94,7 +94,7 @@
     },
     {
       "path": "src/core/rt_tile_source.h",
-      "sha256": "81e2f8251f5f1960a658473fc85acac9639a6d9aa77c0a0141df403168df4dbb"
+      "sha256": "e000e3382d21f1796e8be2f27c3899ccfcdfc81d6f64d0fe892200bc7e7066a0"
     },
     {
       "path": "src/core/tokenizer.c",
@@ -190,19 +190,19 @@
     },
     {
       "path": "src/secure/rt_sec_model.c",
-      "sha256": "c720defeebe0cca5b433d66744229f642e531ea7c9b6a4020d105d74127343ac"
+      "sha256": "5c4da6c28a24e83c56b82afef872cfda23e68086cbd84fce6f9c87f1a9d39172"
     },
     {
       "path": "src/secure/rt_sec_model.h",
-      "sha256": "be0f32da5f1a02cf51ad840033d24d00807f6ddc66dd71e9526b3fadf4e5963a"
+      "sha256": "770659c29a7d75805fb3d7a47daa662756eea787d5d1cf01b67c29888b92743a"
     },
     {
       "path": "src/secure/rt_sec_moe.c",
-      "sha256": "0ac95a3ec26fa43aa98efdad38ab188656723ecb7ea069ff7ad6d3845992cfe5"
+      "sha256": "08f17f02ccadc4bc8e52e18c50612d4a49a9910571d47e8dbfd5b643d0c7aaf3"
     },
     {
       "path": "src/secure/rt_sec_moe.h",
-      "sha256": "1c83ac5e63f57c08d0a1863c210f990e2ecf7adfbb3eba17263650ed097b8db5"
+      "sha256": "94927286d59153f5cea46a162bce8e49c3d03899122783196d321701c813beb3"
     },
     {
       "path": "src/secure/rt_sec_payload.c",
@@ -213,12 +213,20 @@
       "sha256": "626af2cc4170d8d6253f1fc1244b0ef114ce6b0611a346083ecd0efc2326661a"
     },
     {
+      "path": "src/secure/rt_sec_profile.c",
+      "sha256": "4dbbede49fb59370b146cc48a9b60ae55350a8f0f884342defc8c95613f452bc"
+    },
+    {
+      "path": "src/secure/rt_sec_profile.h",
+      "sha256": "9654fe5cb1fc3a575548bd0c99a746b6393ff45ea8cfb76c8265d8779325ec83"
+    },
+    {
       "path": "src/secure/rt_sec_stream.c",
-      "sha256": "4619c3b71ae8011acd03eaa9690b13f6a34a24e57a807cdad23db6041b07a77e"
+      "sha256": "5946871ce4691ba2edaf3f45cde82506e5130c1d3f32b83ea228aab300e5dd77"
     },
     {
       "path": "src/secure/rt_sec_stream.h",
-      "sha256": "5d90799f5061daee180416ec5f445c2f6d8110578db6819f5c644cf64e2b62c2"
+      "sha256": "e501841b8cd19b1d9ecfd55f0eb8070a77900b05d114970820fd8634750d3611"
     },
     {
       "path": "src/secure/rt_sec_verify.c",
