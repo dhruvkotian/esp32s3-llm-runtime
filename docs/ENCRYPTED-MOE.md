@@ -1,10 +1,11 @@
 # Encrypted MoE Expert Streaming (M3)
 
 Status: **PASS** for synthetic M3 validation on 2026-12-05, on the host and on
-the ESP32-S3. Real MoE support is **BLOCKED** until the trained 3.87M
-checkpoint and its `MOE1` sidecar exist and pass packaging, reconstruction and
-hardware execution. Energy per token remains **BLOCKED** by the missing
-current-sense instrument.
+the ESP32-S3. **PASS** for real-artifact hardware validation on 2026-12-06 with
+the trained 3.87M checkpoint: the pair packed and reconstructed under revision
+2, and the secure path reproduced the dense tokens at 8 KiB and 4 KiB, top-1
+and top-2. Energy per token remains **BLOCKED** by the missing current-sense
+instrument.
 
 This document records the M3 design and evidence. M3 takes the M2 authenticated
 tile executor and adds selective decryption of sparse mixture-of-experts (MoE)
@@ -370,12 +371,23 @@ stable comparison. The raw serial logs, `summary.json` and `summary.md` are in
 
 ### Stage attribution
 
-The M2/M3 slowdown was attributed before any optimisation. On the synthetic
-fixture, HMAC is 41% to 47% of the wall time, AES-CTR is 28%, read and wipe are
-25% to 31%, and the int8 kernel is under 1%. The crypto cost follows the number
-of tile calls, not the tile bytes: halving the tile leaves the per-call HMAC
-and AES medians almost unchanged. The full method, control-build overhead
-measurement and limits are in
+The M2/M3 slowdown was attributed before any optimisation. On the real trained
+artifact, HMAC is 37% to 46% of the full-mode wall time, AES-CTR is 26% to 27%,
+read and wipe are 28% to 36%, and the int8 kernel is about 1.5%. The synthetic
+fixture gives the same ranking at 41% to 47% HMAC, 28% AES, 25% to 31% read and
+wipe, and under 1% kernel.
+
+The end-to-end multiplier is not the same. The synthetic fixture is 22x dense,
+while the real artifact is 4.5x to 5.8x. The crypto share is similar, so the
+difference is the larger non-crypto baseline of the real model. The synthetic
+22x must not be quoted as a product slowdown.
+
+The synthetic per-call medians barely moved when the tile halved, but that
+fixture is not tile-limited. On the real artifact, halving the tile lowers the
+HMAC median from 248 to 208 us and the AES median from 198 to 126 us while the
+call count rises from 5115 to 8745, so the totals rise. Both the call count and
+the bytes per call matter on real expert sizes. The full method, control-build
+overhead measurement and limits are in
 [`PERFORMANCE-ATTRIBUTION.md`](PERFORMANCE-ATTRIBUTION.md).
 
 ## Negative tests
@@ -403,13 +415,14 @@ selected, and `expert_decrypted_bytes` covers only selected experts.
 
 These distinctions belong in the paper and in the repository documentation:
 
-- The M3 fixtures are synthetic. They establish the authenticated directory,
-  selection logic, tile execution, the straddle fix and negative-test coverage.
-  They do not establish real MoE quality or real checkpoint compatibility.
+- The original M3 fixtures are synthetic. They establish the authenticated
+  directory, selection logic, tile execution, the straddle fix and negative-test
+  coverage. They do not establish real checkpoint compatibility. The separate
+  real-artifact run supplies that evidence for one trained checkpoint.
 - RSA-2048 fixtures validate development behaviour only. The production
   publisher profile remains RSA-3072.
-- Host decryption does not validate ESP32-S3 hardware execution. The device
-  path still needs the real checkpoint and the hardware acceptance run.
+- Host decryption does not validate ESP32-S3 hardware execution. The real
+  artifact acceptance run on the reference board is the hardware evidence.
 - A valid manifest signature proves publisher authorisation and package
   integrity. It does not prove that the device executed the model correctly.
 - Selective decryption is not cryptographic isolation. All experts share the
@@ -429,17 +442,29 @@ is dim 64, hidden 736, 3 layers, 8 heads, 4 KV heads, vocabulary 259, context
 `fd13cda6851680c3fcb54b5b9e3ecb2e00ab8b6988ddcc1affbf03137d2100da`. The pair
 is not committed to this repository.
 
-Real MoE support stays below **PASS** until all of these hold:
+Real-artifact hardware validation is **PASS**. The pair packs and reconstructs
+byte for byte under revision 2, the authenticated directory matches the real
+`MOE1` schema, and the secure selective path ran on the reference board. Three
+captures produced the same 16 greedy tokens as the resident dense path at top-1
+and top-2, at 8 KiB and 4 KiB.
 
-1. The pair packs and reconstructs byte for byte under revision 2.
-2. The authenticated directory matches the real `MOE1` schema.
-3. The secure path runs on the S3 and produces the same tokens as the dense
-   reference for a real prompt.
-4. Selectivity is measured on hardware with the real checkpoint.
-5. The five negative cases are repeated on hardware with the real package.
+All eight experts were selected at least once over the 16-token sequence, so
+`expert_distinct_bytes` reached the full 3,538,944 B set. The read observer
+still saw zero hits inside an unselected expert range, and peak expert
+plaintext stayed at one tile: 16,384 B at 8 KiB and 8,192 B at 4 KiB. The five
+negative cases failed closed on the real package.
 
-Until then the M3 result is labelled synthetic M3 validation. Artifact
-availability is no longer the blocker; the hardware run is.
+Throughput including tokenizer encode: secure 4.91 tok/s at 8 KiB top-1 and
+4.10 at 4 KiB top-1, against 23.69 dense. Top-2 is 2.73 and 2.22 against 12.16.
+The control ablation, which excludes encode, is 5.25 and 4.50 tok/s. The two
+boundaries are reported separately in
+[`PERFORMANCE-ATTRIBUTION.md`](PERFORMANCE-ATTRIBUTION.md).
+
+This PASS covers execution equivalence, selectivity and fail-closed behaviour.
+It does not establish model quality: the tokens matching the dense path means
+the secure path executes the same model, not that the model is good. Energy per
+token remains **BLOCKED**. The run record is
+[`logs/m3-real/20261206T065210Z/`](../logs/m3-real/20261206T065210Z/).
 
 ## Freeze and next milestone
 
@@ -455,31 +480,19 @@ added under this freeze.
 The stage profiler and the `*_open_ex` ablation APIs are a measurement-only
 revision of the runtime. They compile out unless `RT_SEC_PROFILE` is defined
 and do not change the default path. Their sources are recorded under the
-baseline tag `p4.3-runtime-baseline-m3-attr`. The qualified M3 tag
+baseline tag `p4.3-runtime-baseline-m3-attr2`. The qualified M3 tag
 `p4.3-runtime-baseline-m3` and its lock remain the M3 qualification; the new
-tag exists so the attribution build is reproducible.
+tag exists so the attribution and real-artifact builds are reproducible.
 
-The next meaningful milestone is real-artifact hardware validation. It is no
-longer blocked on artifact availability, but it is still **BLOCKED** on the
-hardware run. Synthetic M3 hardware validation is done and is recorded above,
-but it does not satisfy this milestone. The milestone is complete only when all
-of these hold on the reference board:
+Real-artifact hardware validation is complete and recorded above. The next
+measurement is a tile-size sweep on the real artifact: the 8 KiB package is 17%
+faster than 4 KiB in the control ablation, but peak residency and the entry
+layout both change. A longer sequence is also needed to show selectivity over
+time on a run that does not select every expert.
 
-1. The `.m8` and `MOE1` pair packs under revision 2 and reconstructs byte for
-   byte on the host.
-2. The authenticated expert directory matches the real `MOE1` schema, including
-   the real expert count, geometry and layer mask.
-3. The secure selective path runs on the S3 and produces the same tokens as
-   the dense reference for a real prompt.
-4. Selectivity is measured on hardware: selected and unselected counts,
-   encrypted bytes fetched, total and distinct decrypted bytes, peak plaintext
-   residency, integrated exposure and throughput.
-5. The five negative cases from the host gate are repeated on hardware with
-   the real package: selected-expert tampering, expert-ID substitution,
-   directory modification, truncated expert payload and invalid routing.
-6. The run record carries the artifact hashes, board identity, toolchain
-   versions and the exact commit.
-
-Synthetic M3 validation does not satisfy this milestone. Host timing is not an
-S3 measurement. Energy per token remains **BLOCKED** until a current-sense
-instrument exists.
+M4 stays deferred. Production key provisioning, eFuse-backed trust, rollback
+protection and device-authenticated measurement are a different problem from
+the M1 to M3 confidentiality cost. Synthetic M3 validation and the real
+artifact run do not satisfy them, and host or fixture evidence does not
+substitute for device trust. Energy per token remains **BLOCKED** until a
+current-sense instrument exists.

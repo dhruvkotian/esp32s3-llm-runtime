@@ -1,0 +1,194 @@
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x2b (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2810,len:0x1564
+load:0x403c8700,len:0x4
+load:0x403c8704,len:0xd24
+load:0x403cb700,len:0x2ed4
+entry 0x403c8928
+I (27) boot: ESP-IDF v5.4.4 2nd stage bootloader
+I (27) boot: compile time Dec  6 2026 12:20:44
+I (27) boot: Multicore bootloader
+I (27) boot: chip revision: v0.2
+I (30) boot: efuse block revision: v1.3
+I (34) boot.esp32s3: Boot SPI Speed : 80MHz
+I (37) boot.esp32s3: SPI Mode       : DIO
+I (41) boot.esp32s3: SPI Flash Size : 16MB
+I (45) boot: Enabling RNG early entropy source...
+I (49) boot: Partition Table:
+I (52) boot: ## Label            Usage          Type ST Offset   Length
+I (58) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (65) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (71) boot:  2 factory          factory app      00 00 00010000 00100000
+I (78) boot: End of partition table
+I (81) esp_image: segment 0: paddr=00010020 vaddr=3c050020 size=13150h ( 78160) map
+I (102) esp_image: segment 1: paddr=00023178 vaddr=3fc93400 size=0369ch ( 13980) load
+I (106) esp_image: segment 2: paddr=0002681c vaddr=40374000 size=097fch ( 38908) load
+I (115) esp_image: segment 3: paddr=00030020 vaddr=42000020 size=4510ch (282892) map
+I (165) esp_image: segment 4: paddr=00075134 vaddr=4037d7fc size=05b04h ( 23300) load
+I (170) esp_image: segment 5: paddr=0007ac40 vaddr=50000000 size=0001ch (    28) load
+I (177) boot: Loaded app from partition at offset 0x10000
+I (177) boot: Disabling RNG early entropy source...
+I (190) octal_psram: vendor id    : 0x0d (AP)
+I (190) octal_psram: dev id       : 0x02 (generation 3)
+I (191) octal_psram: density      : 0x03 (64 Mbit)
+I (193) octal_psram: good-die     : 0x01 (Pass)
+I (197) octal_psram: Latency      : 0x01 (Fixed)
+I (201) octal_psram: VCC          : 0x01 (3V)
+I (205) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (210) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (215) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (220) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (225) octal_psram: DriveStrength: 0x00 (1/1)
+I (230) MSPI Timing: PSRAM timing tuning index: 5
+I (233) esp_psram: Found 8MB PSRAM device
+I (237) esp_psram: Speed: 80MHz
+I (240) cpu_start: Multicore app
+I (656) esp_psram: SPI SRAM memory test OK
+I (664) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (665) cpu_start: Pro cpu start user code
+I (665) cpu_start: cpu freq: 240000000 Hz
+I (667) app_init: Application information:
+I (671) app_init: Project name:     moe_stream_exec
+I (675) app_init: App version:      p4.3-runtime-baseline-m3-attr-1
+I (681) app_init: Compile time:     Dec  6 2026 12:20:24
+I (686) app_init: ELF file SHA256:  3d76c3a1b...
+I (690) app_init: ESP-IDF:          v5.4.4
+I (694) efuse_init: Min chip rev:     v0.0
+I (698) efuse_init: Max chip rev:     v0.99 
+I (702) efuse_init: Chip rev:         v0.2
+I (706) heap_init: Initializing. RAM available for dynamic allocation:
+I (712) heap_init: At 3FC99560 len 000501B0 (320 KiB): RAM
+I (717) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (723) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (728) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (733) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+I (740) spi_flash: detected chip: boya
+I (743) spi_flash: flash io: dio
+I (746) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (752) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (759) main_task: Started on CPU0
+I (762) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (770) main_task: Calling app_main()
+MOE_STREAM_EXEC ready
+I (775) gpio: GPIO[39]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (783) gpio: GPIO[38]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (792) gpio: GPIO[40]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+blob ok: 512000 B, name="trained moe39m 8e e0" build="packer1 0a9aadace180"
+  cfg dim=64 hidden=736 layers=3 heads=8 kv=4 vocab=259 seq=512 ctx=512
+  payload q=477376 scales=21772 norms=1792 tokenizer=6227 @ 500940
+  sanity prompt=0 top0 crc=0x00000000
+exp/silu tables built in 2546 us
+rotary table 512 x 32 built in 108095 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 499148 B (largest block 237568 B), allocating biggest-first
+int8 weights placed: 178176 B internal SRAM, 299200 B PSRAM (slab no)
+tokenizer: vocab=259 max_token_len=7
+blob has no sanity fingerprint
+sidecar ok: 3549184 B, name="trained moe39m 8e" build="trained-moe 1"
+  cfg dim=64 hidden=736 layers=3 experts=8 model_crc=0x00000000
+  version 3, layer_mask 0x00000007
+  router 6144 B, expert 442368 B x 8, w1q=141312 w2q=141312 w3q=141312
+bound 8 experts to 3 of 3 layers (access mode 1: arena copy); arena w1 2208x64/64 w2 192x736/736 w3 2208x64/64
+source resident, policy 0, hot set 0 x 0 B = 0 B
+attn worker ready on core 1 (caller 0, policy auto)
+blob ok: 512000 B, name="trained moe39m 8e e0" build="packer1 0a9aadace180"
+  cfg dim=64 hidden=736 layers=3 heads=8 kv=4 vocab=259 seq=512 ctx=512
+  payload q=477376 scales=21772 norms=1792 tokenizer=6227 @ 500940
+  sanity prompt=0 top0 crc=0x00000000
+rotary table 512 x 32 built in 108114 us
+dot_s8 backend: XTENSA_PIE_ASM
+no contiguous internal slab for 499148 B (largest block 237568 B), allocating biggest-first
+int8 weights placed: 178176 B internal SRAM, 299200 B PSRAM (slab no)
+tokenizer: vocab=259 max_token_len=7
+blob has no sanity fingerprint
+sidecar ok: 3549184 B, name="trained moe39m 8e" build="trained-moe 1"
+  cfg dim=64 hidden=736 layers=3 experts=8 model_crc=0x00000000
+  version 3, layer_mask 0x00000007
+  router 6144 B, expert 442368 B x 8, w1q=141312 w2q=141312 w3q=141312
+bound 8 experts to 3 of 3 layers (access mode 1: arena copy); arena w1 2208x64/64 w2 192x736/736 w3 2208x64/64
+source resident, policy 0, hot set 0 x 0 B = 0 B
+attn worker ready on core 1 (caller 0, policy auto)
+INFO  dense top-1 tokens:47,35,119,107,104,117,104,35,122,100,118,35,100,35,111,108
+INFO  dense top-2 tokens:47,35,119,107,104,117,104,35,122,100,118,35,100,35,101,108
+INFO  dense top-1: us=675445 tok_per_s=23.69
+INFO  dense top-2: us=1316004 tok_per_s=12.16
+rotary table 512 x 32 built in 108105 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg8k: top-1 16 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg8k: top=1 tile=8192 us=3259582 tok_per_s=4.91 route_calls=99 selected=99 unselected=693
+INFO  /sdcard/real/pkg8k: expert cipher=26055744 B plain=25929024 B distinct=3538944 B peak=16384 B integrated=13895746016 B.us
+INFO  /sdcard/real/pkg8k: backbone cipher=3784176 B plain=3750384 B distinct=56780 B peak=9228 B integrated=1706768472 B.us
+INFO  /sdcard/real/pkg8k: expert selection e0=14 e1=12 e2=11 e3=10 e4=13 e5=11 e6=11 e7=17 distinct_selected=8
+INFO  /sdcard/real/pkg8k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg8k: router cipher=611424 B plain=608256 B distinct=6144 B peak=6144 B integrated=125042688 B.us
+INFO  /sdcard/real/pkg8k: buffers q8=8224 scale=8224 verify=8224 join=512 scratch=256
+INFO  /sdcard/real/pkg8k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg8k: loader plaintext peak bound=44127 B (resident=12115 + backbone=9228 + expert=16384 + router=6144 + scratch=256)
+INFO  /sdcard/real/pkg8k: selectivity reads=152 unselected_hits=0
+PASS  /sdcard/real/pkg8k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108120 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg4k: top-1 16 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg4k: top=1 tile=4096 us=3906208 tok_per_s=4.10 route_calls=99 selected=99 unselected=693
+INFO  /sdcard/real/pkg4k: expert cipher=24828672 B plain=24590016 B distinct=3538944 B peak=8192 B integrated=8804285376 B.us
+INFO  /sdcard/real/pkg4k: backbone cipher=2640264 B plain=2602248 B distinct=56780 B peak=5132 B integrated=976394324 B.us
+INFO  /sdcard/real/pkg4k: expert selection e0=14 e1=12 e2=11 e3=10 e4=13 e5=11 e6=11 e7=17 distinct_selected=8
+INFO  /sdcard/real/pkg4k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg4k: router cipher=341088 B plain=337920 B distinct=6144 B peak=4096 B integrated=56420352 B.us
+INFO  /sdcard/real/pkg4k: buffers q8=4128 scale=4128 verify=4128 join=256 scratch=256
+INFO  /sdcard/real/pkg4k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg4k: loader plaintext peak bound=29791 B (resident=12115 + backbone=5132 + expert=8192 + router=4096 + scratch=256)
+INFO  /sdcard/real/pkg4k: selectivity reads=262 unselected_hits=0
+PASS  /sdcard/real/pkg4k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108104 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg8k: top-2 16 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg8k: top=2 tile=8192 us=5854736 tok_per_s=2.73 route_calls=99 selected=198 unselected=594
+INFO  /sdcard/real/pkg8k: expert cipher=52111488 B plain=51858048 B distinct=3538944 B peak=16384 B integrated=27714900896 B.us
+INFO  /sdcard/real/pkg8k: backbone cipher=3784176 B plain=3750384 B distinct=56780 B peak=9228 B integrated=1704722136 B.us
+INFO  /sdcard/real/pkg8k: expert selection e0=20 e1=26 e2=19 e3=31 e4=20 e5=26 e6=24 e7=32 distinct_selected=8
+INFO  /sdcard/real/pkg8k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg8k: router cipher=611424 B plain=608256 B distinct=6144 B peak=6144 B integrated=125626368 B.us
+INFO  /sdcard/real/pkg8k: buffers q8=8224 scale=8224 verify=8224 join=512 scratch=256
+INFO  /sdcard/real/pkg8k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg8k: loader plaintext peak bound=44127 B (resident=12115 + backbone=9228 + expert=16384 + router=6144 + scratch=256)
+INFO  /sdcard/real/pkg8k: selectivity reads=152 unselected_hits=0
+PASS  /sdcard/real/pkg8k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108105 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=4096 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  /sdcard/real/pkg4k: top-2 16 greedy tokens match the dense baseline
+INFO  /sdcard/real/pkg4k: top=2 tile=4096 us=7204837 tok_per_s=2.22 route_calls=99 selected=198 unselected=594
+INFO  /sdcard/real/pkg4k: expert cipher=49657344 B plain=49180032 B distinct=3538944 B peak=8192 B integrated=17555288288 B.us
+INFO  /sdcard/real/pkg4k: backbone cipher=2640264 B plain=2602248 B distinct=56780 B peak=5132 B integrated=974186616 B.us
+INFO  /sdcard/real/pkg4k: expert selection e0=20 e1=26 e2=19 e3=31 e4=20 e5=26 e6=24 e7=32 distinct_selected=8
+INFO  /sdcard/real/pkg4k: expert plaintext per id e0=442368 e1=442368 e2=442368 e3=442368 e4=442368 e5=442368 e6=442368 e7=442368 selected_full=3538944 B distinct=3538944 B
+INFO  /sdcard/real/pkg4k: router cipher=341088 B plain=337920 B distinct=6144 B peak=4096 B integrated=55879680 B.us
+INFO  /sdcard/real/pkg4k: buffers q8=4128 scale=4128 verify=4128 join=256 scratch=256
+INFO  /sdcard/real/pkg4k: resident plaintext header=4096 tokenizer=6227 norms=1792
+INFO  /sdcard/real/pkg4k: loader plaintext peak bound=29791 B (resident=12115 + backbone=5132 + expert=8192 + router=4096 + scratch=256)
+INFO  /sdcard/real/pkg4k: selectivity reads=262 unselected_hits=0
+PASS  /sdcard/real/pkg4k: unselected expert ranges were not read
+rotary table 512 x 32 built in 108106 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  tamper: selected expert rejected (tile authentication failed)
+rotary table 512 x 32 built in 108105 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+attn worker ready on core 1 (caller 0, policy auto)
+PASS  substitution: expert-ID swap rejected (tile authentication failed)
+PASS  directory: modified entry rejected by signature
+PASS  truncation: short payload rejected (field out of bounds)
+rotary table 512 x 32 built in 108107 us
+streaming model ready: dim=64 hidden=736 layers=3 tile=8192 dma=1
+PASS  routing: invalid top-k, expert id and double bind rejected
+INFO  energy: BLOCKED, no current-sense instrument (docs/ENERGY.md)
+PASS  0 failure(s)
+MOE_STREAM_EXEC_DONE
+I (81537) main_task: Returned from app_main()

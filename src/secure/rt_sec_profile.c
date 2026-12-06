@@ -11,10 +11,12 @@
 
 #include "platform/rt_platform.h"
 
-// Enough for one 16-token run of the synthetic fixture and the trained
-// artifact. The flat array is allocated in PSRAM on first use so the samples
-// do not compete with the model's internal working set.
-#define RT_SEC_PROF_SAMPLES 4096u
+// Enough for a 16-token run of the trained artifact at top-2. The synthetic
+// fixture needs about 3,800 events per stage at 4 KiB; the trained artifact
+// needs about 8,800 at top-1 and about 17,600 at top-2. The flat array is
+// allocated in PSRAM on first use so the samples do not compete with the
+// model's internal working set.
+#define RT_SEC_PROF_SAMPLES 32768u
 
 typedef struct {
     uint64_t total_us;

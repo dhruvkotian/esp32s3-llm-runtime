@@ -42,6 +42,7 @@ assuming it.
 | D13 | ESP32-S3 | absent (`PSRAM=disabled` build, part fitted) | 16 MB | tiny synthetic `.m8`, 14,280 B, dim 8 / hidden 16 / 1 layer / ctx 64; then the 290,816 B model as a refusal case | INT8 weights, INT8 KV | none | 64 | SDMMC 1-bit, 40 MHz | `XTENSA_PIE_ASM` | not a throughput row: 8-token smoke from internal SRAM | 12/12 checks: the small model plans, loads and generates with zero PSRAM bytes; the large model is refused by name and the small model stays usable | `logs/hw/no_psram_2026-11-29.log` |
 | D14 | ESP32-S3 | 8 MB OPI | 16 MB | `default.m8`, 290,816 B, 5 layers | INT8 weights, INT8 KV | none | 512 | SDMMC 1-bit, 40 MHz, card mounted and idle | `XTENSA_PIE_ASM` | 128-token prefill in 0.506 s, 128 greedy tokens in 0.881 s, 145.31 tok/s decode | timing only; energy per token not measured because no current-sense instrument is attached | `logs/hw/energy_2026-11-29.log` |
 | D15 | ESP32-S3 | 8 MB OPI | 16 MB | synthetic48 fixture + `MOE1`, dim 48 / hidden 128 / 4 layers / 2 experts | INT8 weights, fp32 KV | top-1, tile 8 KiB and 4 KiB | 256 | SDMMC 1-bit, 40 MHz | `XTENSA_PIE_ASM` | full secure 11.27 (8 KiB) / 10.85 (4 KiB) tok/s, dense 249.49; HMAC 41-47%, AES 28%, read and wipe 25-31%, int8 kernel under 1% | `full` tokens MATCH in all runs, the other ablations are timing-only | `logs/perf/20261206T062630Z/` |
+| D16 | ESP32-S3 | 8 MB OPI | 16 MB | trained 3.87M `MOE1`, dim 64 / hidden 736 / 3 layers / 8 experts | INT8 weights, fp32 KV | top-1 and top-2, tile 8 KiB and 4 KiB | 512 | SDMMC 1-bit, 40 MHz | `XTENSA_PIE_ASM` | acceptance 4.91 (8 KiB) / 4.10 (4 KiB) tok/s top-1 and 2.73 / 2.22 top-2, dense 23.69 / 12.16; ablation control 5.25 / 4.50, 4.5x to 5.3x; HMAC 37-46%, AES 26-27%, read and wipe 28-36%, int8 kernel about 1.5% | `full` 16-token tokens MATCH in all 3 runs at both tiles and both top-k, zero unselected reads, five negatives fail closed | `logs/m3-real/20261206T065210Z/`, `logs/perf/20261206T070254Z/` |
 | H1 | x86-64 host | n/a | n/a | stories260K `.m8` + `moe.bin` | INT8 weights, INT8 KV | top-1 + top-2 | 512 | file I/O | `HOST_PORTABLE` | not comparable | t1A and t2A MATCH | `host/logs/host_probe_1.log` |
 | H2 | x86-64 host | n/a | n/a | synthetic48-q8 | INT8 weights, fp32 KV (head-size fallback) | none | 256 | file I/O | `HOST_PORTABLE` | not comparable | 16/16 top-1 vs independent fp32 reference | `host/`, `tools/ref_check.py` |
 | H3 | x86-64 host | n/a | n/a | synthetic fixtures, dim 8 / hidden 16 / 3 and 32 layers + version 2 sidecar, including 8 experts | INT8 weights, fp32 KV | top-k 1..8, per-layer mask, modes A and B | 64 | file I/O | `HOST_PORTABLE` | not comparable | 516 checks under ASan/UBSan, including the LUT edges, the 8-expert expert cap and the dense-after-experts control | `host/moe_probe.c`, `host/check_moe.sh` |
@@ -116,6 +117,15 @@ D14 is the v0.4.0 Stage 6 energy row. It records the timing half only: a
 Energy per token is not measured because no current-sense instrument is
 attached. The roadmap permits this, and `docs/ENERGY.md` records the blocker
 and the arithmetic for a meter trace.
+
+D16 is the real trained-MoE row. Two boundaries are reported and must not be
+mixed. The acceptance rate includes tokenizer encode and matches the dense
+baseline in the same run. The ablation rate excludes encode, like every
+ablation mode, so its slowdown ratio is the attribution figure. The 22x
+synthetic ratio in D15 is not comparable: the real model does far more compute
+per token, so the same crypto block is a smaller share of a larger run. Both
+synthetic and real figures come from a new consistent benchmark and must not be
+compared with older M2 numbers.
 
 ## Kernel shape constraints
 

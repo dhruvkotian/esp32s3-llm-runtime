@@ -97,6 +97,7 @@ check-storage:
 check-tools:
 	python3 ../tools/bench_summary.py --self-test
 	python3 ../tools/ablation_report.py --self-test
+	python3 ../tools/m3_accept_report.py --self-test
 
 # M1a/M1b confidential-execution host tooling. The package self-test covers the
 # synthetic cryptographic plumbing; the artifact self-test covers real .m8 and

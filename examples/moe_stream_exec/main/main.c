@@ -48,8 +48,21 @@ static const int PIN_CMD = 38;
 static const int PIN_CLK = 39;
 static const int PIN_D0 = 40;
 
-static const char *M8_PATH = "/sdcard/m3/base.m8";
-static const char *MOE_PATH = "/sdcard/m3/base.moe";
+#ifndef MOE_ACCEPT_M8
+#define MOE_ACCEPT_M8 "/sdcard/m3/base.m8"
+#endif
+#ifndef MOE_ACCEPT_MOE
+#define MOE_ACCEPT_MOE "/sdcard/m3/base.moe"
+#endif
+#ifndef MOE_ACCEPT_PKG_A
+#define MOE_ACCEPT_PKG_A "/sdcard/m3/pkg8k"
+#endif
+#ifndef MOE_ACCEPT_PKG_B
+#define MOE_ACCEPT_PKG_B "/sdcard/m3/pkg4k"
+#endif
+
+static const char *M8_PATH = MOE_ACCEPT_M8;
+static const char *MOE_PATH = MOE_ACCEPT_MOE;
 
 static const char *PROMPT = "Once upon a time";
 static const int MAX_TOKENS = 16;
@@ -63,8 +76,8 @@ static const struct {
     const char *dir;
     size_t tile;
 } PACKAGES[] = {
-    { "/sdcard/m3/pkg8k", 8192 },
-    { "/sdcard/m3/pkg4k", 4096 },
+    { MOE_ACCEPT_PKG_A, 8192 },
+    { MOE_ACCEPT_PKG_B, 4096 },
 };
 
 static sdmmc_card_t *s_card = NULL;

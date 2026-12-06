@@ -1,0 +1,80 @@
+{
+  "config": {
+    "dim": 64,
+    "experts": 8,
+    "hidden": 736,
+    "layers": 3
+  },
+  "dense": {
+    "1": {
+      "tok_per_s": 23.69,
+      "us": 675445
+    },
+    "2": {
+      "tok_per_s": 12.16,
+      "us": 1316012
+    }
+  },
+  "energy": "BLOCKED",
+  "packages": {
+    "/sdcard/real/pkg4k": {
+      "1": {
+        "distinct_expert_bytes": 3538944,
+        "peak_expert_bytes": 8192,
+        "route_calls": 99,
+        "selected": 99,
+        "slowdown": 5.778048780487806,
+        "tile": 4096,
+        "tok_per_s": 4.1,
+        "unselected": 693,
+        "unselected_hits": 0,
+        "us": 3905920
+      },
+      "2": {
+        "distinct_expert_bytes": 3538944,
+        "peak_expert_bytes": 8192,
+        "route_calls": 99,
+        "selected": 198,
+        "slowdown": 5.4774774774774775,
+        "tile": 4096,
+        "tok_per_s": 2.22,
+        "unselected": 594,
+        "unselected_hits": 0,
+        "us": 7204837
+      }
+    },
+    "/sdcard/real/pkg8k": {
+      "1": {
+        "distinct_expert_bytes": 3538944,
+        "peak_expert_bytes": 16384,
+        "route_calls": 99,
+        "selected": 99,
+        "slowdown": 4.8248472505091655,
+        "tile": 8192,
+        "tok_per_s": 4.91,
+        "unselected": 693,
+        "unselected_hits": 0,
+        "us": 3259582
+      },
+      "2": {
+        "distinct_expert_bytes": 3538944,
+        "peak_expert_bytes": 16384,
+        "route_calls": 99,
+        "selected": 198,
+        "slowdown": 4.454212454212454,
+        "tile": 8192,
+        "tok_per_s": 2.73,
+        "unselected": 594,
+        "unselected_hits": 0,
+        "us": 5852345
+      }
+    }
+  },
+  "runs": 3,
+  "sources": [
+    "logs/m3-real/20261206T065210Z/serial_r1.log",
+    "logs/m3-real/20261206T065210Z/serial_r2.log",
+    "logs/m3-real/20261206T065210Z/serial_r3.log"
+  ],
+  "status": "PASS"
+}
