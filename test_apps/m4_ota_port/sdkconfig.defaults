@@ -1,0 +1,7 @@
+# Reproducible compile check for the read-only OTA observation port.
+#
+# The compile record hashes the application binary. Without these options the
+# ESP-IDF app descriptor embeds the wall-clock build time and the git describe
+# version, so clean builds of the same sources differ.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
+CONFIG_APP_EXCLUDE_PROJECT_VER_VAR=y

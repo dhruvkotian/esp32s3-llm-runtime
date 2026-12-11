@@ -651,6 +651,18 @@ anti-rollback lifecycle, writes `production_active`, and then marks the image
 valid. The device never calls `esp_efuse_update_secure_version()` directly from
 application code.
 
+Host and device implementation: [`components/m4_provisioning/m4_ota_model.c`](../components/m4_provisioning/m4_ota_model.c)
+is the pure model of selection, anti-rollback and the ordered Option A
+transition. [`components/m4_ota_port`](../components/m4_ota_port) is the
+compile-checked read-only observation port: it reads the `otadata` partition,
+checks each entry's CRC with `esp_rom_crc32_le(UINT32_MAX, &ota_seq, 4)`, reads
+each `ota_0` and `ota_1` descriptor, verifies each present image silently and
+reports the running slot. It never writes flash, never calls
+`esp_ota_set_boot_partition`, never marks an image valid and never touches
+eFuse. Its compile record is `logs/m4/ota-port/build-check.json`;
+`host/check_m4_ota_port.sh` is the gate. The port is observation only and does
+not authorise the Option A transition.
+
 ## 10. Cross-interface invariants
 
 1. `D_ID = SHA-256(D_SIGN public PEM)[:16]`, and
@@ -679,10 +691,10 @@ application code.
 | Factory manifest | `tools/m4_factory.py` | Implemented: emit and verify `m4-factory-manifest/v1` under `P_MFG`; `host/check_m4_factory.sh` is the gate |
 | Provisioning record | `tools/m4_provisioning_record.py`, `tools/m4_manifest.py`, `tools/m4_identity.py` | Implemented: emit the four-file record, re-derive the generation block, verify the sidecars and the detached `P_REL` signature; `host/check_m4_record.sh` is the gate |
 | `D_UNWRAP` package | `m4_unwrap.c`, `m4_unwrap_port.c`, `tools/m4_manifest.py` | Implemented: stored-bytes hash and a compile-checked mbedTLS, TRNG and HMAC port; add the flash read/write adapter and qualify on hardware |
-| `D_SIGN` package | none | Implement the adopted sequence in design revision 2, section 13; stays `BLOCKED` until hardware qualification |
+| `D_SIGN` package | `components/m4_dsign_qual`, `tools/m4_dsign_device_build.py` | Compile-checked qualification adapter and the pure sequence; execution stays `BLOCKED` until hardware qualification |
 | Release authorization | `tools/m4_release_auth.py` | Implemented: build and verify the `M4RC` chain, the `m4-release-record/v1` body and the section 7.4 generation sequence; `host/check_m4_release_auth.sh` is the gate |
 | Device state | `m4_provisioning_state.c`, `m4_state_port.c` | Implemented: pure two-slot record plus a compile-checked NVS, `K_state` and SHA-256 port; add the boot-time adoption wiring and qualify on hardware |
-| OTA package | `m4_ota_model.c` | Add the device OTA adapter under the hardware gate |
+| OTA package | `m4_ota_model.c`, `m4_ota_port.c` | Implemented: pure selection and Option A model plus a compile-checked read-only observation port; add the gated write path and qualify on hardware |
 
 ## 12. What this document does not do
 

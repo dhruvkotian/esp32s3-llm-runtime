@@ -51,7 +51,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-m4-ds-params check-m4-ds-params-reference \
         check-m4-decommission \
         check-m4-identity check-m4-record check-m4-release-auth \
-        check-m4-ota check-m4-docs check-m4-gate3-fixtures \
+        check-m4-ota check-m4-ota-port check-m4-docs check-m4-gate3-fixtures \
         check-m4-structural-secure \
         atomicity clean build-m4-dsign-device
 
@@ -212,6 +212,12 @@ check-m4-release-auth:
 # M4-I3 OTA selection and Option A transition fixtures.
 check-m4-ota:
 	./check_m4_ota.sh
+
+# M4-I3 read-only OTA observation port. Compile-only mapping of the live
+# partition table, otadata and app descriptors onto the pure model. No board,
+# no flash write and no boot selection.
+check-m4-ota-port:
+	./check_m4_ota_port.sh
 
 # M4-I3 device-package, qualification and replica notes.
 check-m4-docs:

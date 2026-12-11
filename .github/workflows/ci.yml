@@ -135,6 +135,10 @@ jobs:
         working-directory: host
         run: make check-m4-ota
 
+      - name: M4 read-only OTA observation port host gate
+        working-directory: host
+        run: make check-m4-ota-port
+
       - name: M4 device-package documentation host gate
         working-directory: host
         run: make check-m4-docs
