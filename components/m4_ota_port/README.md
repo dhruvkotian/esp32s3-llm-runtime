@@ -12,6 +12,12 @@ This component is the ESP-IDF mapping that fills the pure
   `ESP_IMAGE_VERIFY_SILENT` mode; and
 - the running slot comes from `esp_ota_get_running_partition`.
 
+In a Secure Boot build `esp_image_verify` enforces the appended signature over
+the whole partition, not just the checksum. This port passes the partition
+offset and full size, so the appended signature is in scope. The host probe can
+only prove that the call is made with the right range; the signature verdict is
+H3 on hardware.
+
 It never writes flash, never calls `esp_ota_set_boot_partition`, never marks an
 image valid and never touches eFuse. The selection rules, the symmetric
 partner predicate and the ordered Option A transition stay in the pure model.

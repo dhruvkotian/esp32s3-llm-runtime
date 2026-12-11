@@ -301,8 +301,8 @@ repair mask from the raw field and leaves NVS untouched.
 | D_UNWRAP device port | compile-checked | `components/m4_unwrap_port`, `host/check_m4_unwrap_port.sh`, 41 checks; compile record `logs/m4/unwrap-port/build-check.json` |
 | State NVS port | compile-checked | `components/m4_state_port`, `host/check_m4_state_port.sh`, 50 checks; compile record `logs/m4/state-port/build-check.json` |
 | OTA observation port | compile-checked | `components/m4_ota_port`, `host/check_m4_ota_port.sh`, 47 checks; compile record `logs/m4/ota-port/build-check.json` |
-| State port behaviour | host model | `host/m4_state_port_probe.c`, `host/test_m4_state_port_behaviour.sh`, 50 checks; fake NVS, HMAC and mbedTLS |
-| OTA port behaviour | host model | `host/m4_ota_port_probe.c`, `host/test_m4_ota_port_behaviour.sh`, 57 checks; fake partition table, otadata and image verifier |
+| State port behaviour | host model | `host/m4_state_port_probe.c`, `host/test_m4_state_port_behaviour.sh`, 52 checks; fake NVS, HMAC and mbedTLS |
+| OTA port behaviour | host model | `host/m4_ota_port_probe.c`, `host/test_m4_ota_port_behaviour.sh`, 58 checks; fake partition table, otadata and image verifier |
 | WP3 state record | done | `components/m4_provisioning/`, `host/check_m4_provisioning.sh`, 118 checks |
 | WP4 identity and authorization | done (host) | `tools/m4_identity.py`, `host/check_m4_identity.sh`, 39 checks with ephemeral RSA-3072 test keys; `tools/m4_release_auth.py`, `host/check_m4_release_auth.sh`, 52 release-authorization checks |
 | WP5 host model | done (host) | `components/m4_provisioning/m4_ota_model.c`, `host/check_m4_ota.sh`, 116 checks over six groups |

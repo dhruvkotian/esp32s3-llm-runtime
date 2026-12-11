@@ -61,16 +61,16 @@ else
 fi
 
 count=$(grep -c '^PASS ' "$LOG")
-if [ "$count" -ge 50 ]; then
-    pass "the port probe ran at least 50 checks ($count)"
+if [ "$count" -ge 52 ]; then
+    pass "the port probe ran at least 52 checks ($count)"
 else
-    bad "the port probe ran at least 50 checks (got $count)"
+    bad "the port probe ran at least 52 checks (got $count)"
 fi
 
-if grep -q '^50 passed, 0 failed$' "$LOG"; then
-    pass "the port probe summary is 50 passed, 0 failed"
+if grep -qE '^[0-9]+ passed, 0 failed$' "$LOG"; then
+    pass "the port probe summary reports no failures"
 else
-    bad "the port probe summary is 50 passed, 0 failed"
+    bad "the port probe summary reports no failures"
 fi
 
 # Independent HMAC KAT: Python computes the same tag from the documented root,

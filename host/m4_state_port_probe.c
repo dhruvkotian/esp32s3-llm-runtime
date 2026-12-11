@@ -411,6 +411,19 @@ static void test_callbacks(void)
           "callbacks: the bad short slot is ignored");
 }
 
+static void test_open_failure(void)
+{
+    fake_reset();
+    reset_callbacks();
+
+    fake_open_fail_next = 1;
+    m4_state_port_t port;
+    check(!open_port(&port, "openfail", identity_present),
+          "errors: a failed namespace open returns false");
+    check(m4_state_port_ops(&port) == NULL,
+          "errors: an unopened port exposes no operations");
+}
+
 static void test_power_loss(void)
 {
     fake_reset();
@@ -450,6 +463,7 @@ int main(void)
     test_truncated_write();
     test_instances();
     test_callbacks();
+    test_open_failure();
     test_power_loss();
 
     printf("\n%d passed, %d failed\n", passes, failures);

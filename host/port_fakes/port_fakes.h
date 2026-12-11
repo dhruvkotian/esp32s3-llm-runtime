@@ -34,6 +34,7 @@ extern int fake_set_fail_next;
 extern int fake_commit_fail_next;
 extern int fake_get_fail_next;
 extern int fake_truncate_next;
+extern int fake_open_fail_next;
 
 // HMAC peripheral observation.
 extern uint8_t fake_hmac_root[32];
@@ -57,6 +58,8 @@ extern int fake_parts_count;
 extern const esp_partition_t *fake_running;
 extern int fake_image_verify_calls;
 extern int fake_image_verify_last_mode;
+extern uint32_t fake_image_verify_last_offset;
+extern uint32_t fake_image_verify_last_size;
 
 void fake_reset(void);
 fake_nvs_ns_t *fake_ns(const char *name);

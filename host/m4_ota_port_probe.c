@@ -194,6 +194,10 @@ static void test_verification_mode(void)
           "verify: each present slot is verified once");
     check(fake_image_verify_last_mode == 1,
           "verify: verification uses the silent mode, not a printing mode");
+    check(fake_image_verify_last_offset == 0x200000u &&
+              fake_image_verify_last_size == 0x100000u,
+          "verify: verification covers the whole partition, including any "
+          "appended signature");
 }
 
 static void test_rollback(void)

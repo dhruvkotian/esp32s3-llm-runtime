@@ -23,6 +23,7 @@ int fake_set_fail_next;
 int fake_commit_fail_next;
 int fake_get_fail_next;
 int fake_truncate_next;
+int fake_open_fail_next;
 
 uint8_t fake_hmac_root[32];
 int fake_hmac_last_key = -1;
@@ -35,6 +36,8 @@ int fake_parts_count;
 const esp_partition_t *fake_running;
 int fake_image_verify_calls;
 int fake_image_verify_last_mode;
+uint32_t fake_image_verify_last_offset;
+uint32_t fake_image_verify_last_size;
 
 void fake_reset(void)
 {
@@ -44,6 +47,7 @@ void fake_reset(void)
     fake_commit_fail_next = 0;
     fake_get_fail_next = 0;
     fake_truncate_next = 0;
+    fake_open_fail_next = 0;
     for (unsigned i = 0; i < sizeof(fake_hmac_root); i++) {
         fake_hmac_root[i] = (uint8_t)(0x40u + i);
     }
@@ -56,6 +60,8 @@ void fake_reset(void)
     fake_running = NULL;
     fake_image_verify_calls = 0;
     fake_image_verify_last_mode = -1;
+    fake_image_verify_last_offset = 0;
+    fake_image_verify_last_size = 0;
 }
 
 fake_nvs_ns_t *fake_ns(const char *name)
@@ -122,6 +128,10 @@ esp_err_t nvs_open(const char *name, nvs_open_mode_t open_mode,
     (void)open_mode;
     if (name == NULL || out_handle == NULL) {
         return ESP_ERR_INVALID_ARG;
+    }
+    if (fake_open_fail_next > 0) {
+        fake_open_fail_next--;
+        return ESP_FAIL;
     }
     fake_nvs_ns_t *ns = fake_ns(name);
     if (ns == NULL) {
@@ -398,6 +408,8 @@ esp_err_t esp_image_verify(esp_image_load_mode_t mode,
 {
     fake_image_verify_calls++;
     fake_image_verify_last_mode = (int)mode;
+    fake_image_verify_last_offset = part == NULL ? 0 : part->offset;
+    fake_image_verify_last_size = part == NULL ? 0 : part->size;
     if (part == NULL || data == NULL) {
         return ESP_ERR_INVALID_ARG;
     }

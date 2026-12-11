@@ -60,16 +60,16 @@ else
 fi
 
 count=$(grep -c '^PASS ' "$LOG")
-if [ "$count" -ge 57 ]; then
-    pass "the OTA port probe ran at least 57 checks ($count)"
+if [ "$count" -ge 58 ]; then
+    pass "the OTA port probe ran at least 58 checks ($count)"
 else
-    bad "the OTA port probe ran at least 57 checks (got $count)"
+    bad "the OTA port probe ran at least 58 checks (got $count)"
 fi
 
-if grep -q '^57 passed, 0 failed$' "$LOG"; then
-    pass "the OTA port probe summary is 57 passed, 0 failed"
+if grep -qE '^[0-9]+ passed, 0 failed$' "$LOG"; then
+    pass "the OTA port probe summary reports no failures"
 else
-    bad "the OTA port probe summary is 57 passed, 0 failed"
+    bad "the OTA port probe summary reports no failures"
 fi
 
 # The probe must prove the specific failure modes, not just a total.
