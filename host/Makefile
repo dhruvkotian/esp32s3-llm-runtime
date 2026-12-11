@@ -51,7 +51,8 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-m4-ds-params check-m4-ds-params-reference \
         check-m4-decommission \
         check-m4-identity check-m4-record check-m4-release-auth \
-        check-m4-ota check-m4-ota-port check-m4-docs check-m4-gate3-fixtures \
+        check-m4-ota check-m4-ota-port check-m4-state-behaviour \
+        check-m4-ota-behaviour check-m4-docs check-m4-gate3-fixtures \
         check-m4-structural-secure \
         atomicity clean build-m4-dsign-device
 
@@ -164,6 +165,11 @@ check-m4-unwrap-port:
 check-m4-state-port:
 	./check_m4_state_port.sh
 
+# M4-I3 behavioural probe for the state port. Compiles the real port against
+# fake NVS, HMAC and mbedTLS headers and exercises failure and power-loss paths.
+check-m4-state-behaviour:
+	./test_m4_state_port_behaviour.sh
+
 # M4-I3 qualification-only D_SIGN sequence. Pure core plus a host matrix for
 # the durable order, the section 13.6 rows and the precondition refusals. Host
 # only; no board and no burn. HQ-3.9 and HQ-3.10 remain the hardware gate.
@@ -218,6 +224,11 @@ check-m4-ota:
 # no flash write and no boot selection.
 check-m4-ota-port:
 	./check_m4_ota_port.sh
+
+# M4-I3 behavioural probe for the read-only OTA port. Compiles the real port
+# against a fake partition table, otadata and image verifier.
+check-m4-ota-behaviour:
+	./test_m4_ota_port_behaviour.sh
 
 # M4-I3 device-package, qualification and replica notes.
 check-m4-docs:

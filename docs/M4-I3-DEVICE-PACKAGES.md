@@ -562,7 +562,11 @@ Maximum length: 128 bytes per record, two slots. The NVS container is at most
 Authentication: HMAC-SHA256 under
 `K_state = HMAC-SHA256(D_ROOT, "m4/provisioning-state/v1")`, verified before any
 field is trusted. The `prev_hash` chain detects a mixed pair of slots. The width
-of `counter` and the two slots tolerate a torn NVS update.
+of `counter` and the two slots tolerate a torn NVS update. The port stores the
+two 128-byte slots as `slot0` and `slot1` blobs in the dedicated `m4state` NVS
+namespace, separate from the M4-I2 generation partition and its floor slots.
+`K_state` authenticates the record; it does not encrypt it, so the state fields
+are integrity-protected but readable.
 
 Error handling: a bad magic, version, state, reserved bytes, counter or HMAC is
 `FAIL` for that slot. If both slots are invalid, the device uses `C` as the

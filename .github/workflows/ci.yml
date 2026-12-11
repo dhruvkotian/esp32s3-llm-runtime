@@ -115,6 +115,10 @@ jobs:
         working-directory: host
         run: make check-m4-state-port
 
+      - name: M4 provisioning-state port behaviour
+        working-directory: host
+        run: make check-m4-state-behaviour
+
       - name: M4 KEY5 decommission host gate
         working-directory: host
         run: make check-m4-decommission
@@ -138,6 +142,10 @@ jobs:
       - name: M4 read-only OTA observation port host gate
         working-directory: host
         run: make check-m4-ota-port
+
+      - name: M4 read-only OTA observation behaviour
+        working-directory: host
+        run: make check-m4-ota-behaviour
 
       - name: M4 device-package documentation host gate
         working-directory: host

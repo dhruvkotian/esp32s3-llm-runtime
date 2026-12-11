@@ -255,7 +255,51 @@ Expected eFuse state after successful Gate 4C (the terminal decommission). Gate
 Gate 4 exits `PASS` only when HQ-4.1 to HQ-4.14 are `PASS`, with any
 `SKIPPED` explicitly justified.
 
-## 7. Recovery instructions
+## 7. Hardware phase sequence H1 to H7
+
+Gate 1 to Gate 4 are the formal qualification gates. H1 to H7 are the execution
+order for the device adapters. They do not replace a gate and they do not
+authorise a step. Each phase maps to the gate tests that supply its verdict.
+
+| Phase | Scope | Hardware and authorisation | Gate map |
+|---|---|---|---|
+| H1 | Entropy and HMAC | `esp_fill_random` health sampling and `esp_hmac_calculate` KAT against the qualification `KEY2`. Read-only when `KEY2` is already a test root; a blank board needs the HQ-3.2 burn. `KEY2` must carry purpose `HMAC_UP` (value 8). | HQ-2.1 software KAT first; HQ-3.2 and HQ-3.9 on silicon |
+| H2 | NVS state persistence | Two-slot record writes, MAC verification, commit failure, a cut between the slot write and the commit, namespace isolation and caller callback failures. Needs NVS and flash writes, not eFuse. | HQ-3.6, HQ-4.2, HQ-4.4 |
+| H3 | OTA observation | `otadata`, `ota_0` and `ota_1` with both descriptors and image verification. The single-factory Candidate A layout is not sufficient. Signature enforcement is only proved after Secure Boot is enabled. | HQ-4.1, HQ-4.6 |
+| H4 | `D_UNWRAP` | Hardware `K_wrap`, AES-256-GCM open, RSA-OAEP unwrap and zeroisation on a provisioned board. | HQ-3.6, HQ-4.10 to HQ-4.13 |
+| H5 | `D_SIGN` | The DS peripheral, the `m4_dsign_qual` adapter and the `KEY3` burn sequence. | HQ-3.10, HQ-3.11 |
+| H6 | Secure Boot and flash encryption | Digests, `SECURE_BOOT_EN`, the encrypted boot path and the eFuse readback matrix. | HQ-3.3, HQ-3.5, HQ-3.8 |
+| H7 | Lifecycle | OTA transition, anti-rollback, generation advance, model load and terminal decommission. | HQ-4.1 to HQ-4.9 |
+
+Ordering constraints:
+
+1. H1 and H2 follow Gate 1 and the software half of Gate 2. H1 is read-only
+   only when the board already carries the qualification root.
+2. H3 needs a test layout with `otadata`, `ota_0` and `ota_1`. Signed-image
+   enforcement is not proved until H6 enables Secure Boot, so H3 observation
+   may run earlier and the signature verdict is completed in H6.
+3. H4 needs a burned test `D_ROOT` and a committed identity. H5 needs the
+   verified provisioning firmware and the `KEY3` burn.
+4. H6 is the destructive Gate 3 block. H7 starts only after H6 passes and the
+   production image is signed.
+5. H2 and H3 are not evidence for H4, H5 or H6. A host model or a software KAT
+   never satisfies a peripheral or burn phase.
+
+Two limits are explicit:
+
+- `KEY2` in this procedure is the qualification test root, not the eventual
+  production `D_ROOT`. Passing H1 proves the adapter's behaviour with the
+  qualification root. Production qualification must use the finally approved
+  root and its actual eFuse mapping.
+- HMAC authentication provides integrity and authenticity, not
+  confidentiality. The state records are not encrypted just because `K_state`
+  authenticates them.
+
+No phase below is executed by this repository, a host gate or CI. Execution
+requires the Gate 3 readiness review to read `READY` and each irreversible step
+to have named operator authorisation.
+
+## 8. Recovery instructions
 
 | Failure class | Action |
 |---|---|
@@ -273,7 +317,7 @@ Gate 4 exits `PASS` only when HQ-4.1 to HQ-4.14 are `PASS`, with any
 | Reset during the `KEY3` burn | Apply the design section 13.6 matrix. If `KEY3` is still unused, clear `dsign_fault` with a signed station command and retry once. If `KEY3` is non-empty and the DS self-test fails, quarantine and scrap. |
 | Lost identity after `keys_ready` | `FAIL`. Do not regenerate. `D_SIGN` is permanent under design revision 2; the device is replaced and the ledger records the replacement. |
 
-## 8. Exit criteria
+## 9. Exit criteria
 
 M4-I3 hardware qualification is complete only when:
 
