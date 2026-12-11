@@ -159,9 +159,15 @@ Canonical form:
 ```
 provisioning-record/
   manifest.json      canonical JSON body, schema m4-provisioning-manifest/v1
+  manifest.canonical canonical preimage, optional sidecar
   manifest.sha256    lowercase hex SHA-256 of the canonical preimage
   manifest.sig       detached P_REL signature, 384 bytes
 ```
+
+`manifest.json` is authoritative. `manifest.canonical` and `manifest.sha256`
+are cross-checks: when present they must match the bytes the verifier derives
+from `manifest.json`, and a mismatch is `FAIL`. The writer emits all four files
+so the station can archive the exact preimage.
 
 The body fields are the WP1 fields from
 [`tools/m4_manifest.py`](../tools/m4_manifest.py), with the corrected generation
@@ -224,6 +230,15 @@ record stays on the release authority `P_REL`; the manufacturing authority
 Error handling: a missing body or signature is `BLOCKED`. A bad signature,
 hash, generation interval, key digest or blob descriptor is `FAIL`. The device
 does not write the `provisioned` state on `FAIL`.
+
+Host implementation: [`tools/m4_provisioning_record.py`](../tools/m4_provisioning_record.py)
+writes the four record files, checks the canonical and digest sidecars, rejects
+unknown fields, re-derives the generation block, enforces the 4096-byte body
+limit and verifies the detached signature against an expected `P_REL` public
+key. The verifier never trusts a key named by the record; the caller supplies
+the expected PEM and may pin its DER SubjectPublicKeyInfo SHA-256. The key
+identity check reuses `tools/m4_identity.py`. `host/check_m4_record.sh` is the
+host gate and runs with ephemeral RSA-3072 test keys only.
 
 Power-loss behaviour: the record is station-side storage. The device writes
 only the `provisioned` state after the station commits. A lost station response
@@ -631,7 +646,7 @@ application code.
 | Interface | Existing artifact | Next step |
 |---|---|---|
 | Factory manifest | `tools/m4_factory.py` | Implemented: emit and verify `m4-factory-manifest/v1` under `P_MFG`; `host/check_m4_factory.sh` is the gate |
-| Provisioning record | `tools/m4_manifest.py`, `tools/m4_identity.py` | Generation block migrated (section 4); add the detached signature sidecar and a record verifier |
+| Provisioning record | `tools/m4_provisioning_record.py`, `tools/m4_manifest.py`, `tools/m4_identity.py` | Implemented: emit the four-file record, re-derive the generation block, verify the sidecars and the detached `P_REL` signature; `host/check_m4_record.sh` is the gate |
 | `D_UNWRAP` package | `m4_unwrap.c`, `tools/m4_manifest.py` | Hash the stored bytes including padding, then add the device mbedTLS AES-GCM backend under the hardware gate |
 | `D_SIGN` package | none | Implement the adopted sequence in design revision 2, section 13; stays `BLOCKED` until hardware qualification |
 | Release authorization | revision 2 packer | Add the `M4RC` chain and release-record tools with the section 7.4 acceptance checks |

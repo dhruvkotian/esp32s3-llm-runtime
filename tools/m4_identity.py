@@ -42,6 +42,7 @@ FAIL = "FAIL"
 BLOCKED = "BLOCKED"
 
 AUTH_DOMAIN = b"m4/id-challenge/v1"
+RECORD_DOMAIN = mm.SCHEMA.encode("ascii")
 NONCE_BYTES = 32
 D_ID_BYTES = mm.D_ID_BYTES
 RSA_BITS = 3072
@@ -78,6 +79,15 @@ def _public_key(public_pem: str):
     return serialization.load_pem_public_key(public_pem.encode("utf-8"))
 
 
+def record_signature_input(body: dict) -> bytes:
+    """The domain-separated bytes that a P_REL record signature covers.
+
+    Section 4 of M4-I3-DEVICE-PACKAGES.md fixes the preimage as the ASCII
+    schema domain followed by the canonical body with manifest_sha256 removed.
+    """
+    return RECORD_DOMAIN + mm.canonical_bytes(body)
+
+
 def sign_record(body: dict, private_pem: str) -> bytes:
     """Sign the canonical manifest bytes with P_REL (test key only)."""
     if not HAVE_CRYPTO:
@@ -85,7 +95,7 @@ def sign_record(body: dict, private_pem: str) -> bytes:
     key = _private_key(private_pem)
     if key.key_size != RSA_BITS:
         raise AuthError("P_REL must be RSA-3072")
-    return key.sign(mm.canonical_bytes(body), padding.PKCS1v15(),
+    return key.sign(record_signature_input(body), padding.PKCS1v15(),
                     hashes.SHA256())
 
 
@@ -105,7 +115,7 @@ def verify_record(body: dict, signature: bytes | None,
     except ValueError:
         return BLOCKED
     try:
-        key.verify(bytes(signature), mm.canonical_bytes(body),
+        key.verify(bytes(signature), record_signature_input(body),
                    padding.PKCS1v15(), hashes.SHA256())
     except InvalidSignature:
         return FAIL
@@ -300,6 +310,11 @@ def self_test() -> int:
     bad_sig[0] ^= 0x01
     check_verdict(verify_record(body, bytes(bad_sig), p_rel_public), FAIL,
                   "a one-bit signature change is rejected")
+    wrong_domain = _private_key(p_rel_private).sign(
+        b"m4-provisioning-manifest/v2" + mm.canonical_bytes(body),
+        padding.PKCS1v15(), hashes.SHA256())
+    check_verdict(verify_record(body, wrong_domain, p_rel_public), FAIL,
+                  "a signature in the wrong domain is rejected")
     check_verdict(verify_record(body, b"", p_rel_public), BLOCKED,
                   "a missing signature is BLOCKED")
     check_verdict(verify_record(body, signature, None), BLOCKED,

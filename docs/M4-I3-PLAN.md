@@ -64,9 +64,15 @@ Deliverables:
    release generation.
 5. Documentation of the ledger entry and the fields that may be retained
    after the batch (public keys, device IDs, encrypted blobs, record hashes).
+6. `tools/m4_provisioning_record.py`: write the four-file provisioning record
+   from section 4 of [`M4-I3-DEVICE-PACKAGES.md`](M4-I3-DEVICE-PACKAGES.md),
+   re-derive the generation block and verify the detached `P_REL` signature
+   against an expected public key and optional pinned digest.
 
 Proof: a host test that parses, canonicalises and hashes a manifest twice and
-requires identical bytes; a test that rejects each negative fixture.
+requires identical bytes; a test that rejects each negative fixture; and a
+record suite that proves the sidecars, the signature, the key pin, the
+generation block and the size limit all fail closed.
 
 ## WP2: `D_UNWRAP` sealing and DS parameter storage
 
@@ -222,11 +228,17 @@ repair mask from the raw field and leaves NVS untouched.
   quarantine fixtures.
 - `host/check_m4_identity.sh` adds the provisioning-record signature, D_ID,
   challenge-response and release-chain fixtures.
+- `host/check_m4_record.sh` adds the four-file provisioning record, the
+  canonical and digest sidecars, the pinned `P_REL` identity and the negative
+  record fixtures.
 - `host/check_m4_ota.sh` builds the pure OTA model with sanitizers, runs the
   selection, symmetry, transition and power-loss fixtures, and proves the model
   has no flash, eFuse, NVS, OTA or partition symbol.
 - `make check-m4-provisioning`, `check-m4-unwrap`, `check-m4-decommission`,
-  `check-m4-identity` and `check-m4-ota` are wired into CI.
+  `check-m4-identity`, `check-m4-record` and `check-m4-ota` are wired into CI.
+- `make check-m4-gate3-fixtures` runs the authoritative Gate 3 readiness
+  checker against sanitised fixtures, so public CI covers parsing, item state,
+  eFuse transitions and failure handling without the local milestone history.
 - Keep `make check-m4-generation` and `make check-m4-preflight` green.
 - The gates print a `PASS`/`FAIL`/`BLOCKED` table and exit nonzero on any
   failure.
@@ -250,10 +262,10 @@ repair mask from the raw field and leaves NVS untouched.
 
 | Work package | State | Evidence |
 |---|---|---|
-| WP1 manifest tooling | done | `tools/m4_manifest.py`, `host/check_m4_manifest.sh`, 52 checks |
+| WP1 manifest tooling | done | `tools/m4_manifest.py`, `host/check_m4_manifest.sh`, 52 checks; `tools/m4_provisioning_record.py`, `host/check_m4_record.sh`, 31 record checks |
 | WP2 `D_UNWRAP` record | done (host) | `components/m4_provisioning/m4_unwrap.c`, `host/check_m4_unwrap.sh`, 89 checks plus an AES-256-GCM known-answer vector |
 | WP3 state record | done | `components/m4_provisioning/`, `host/check_m4_provisioning.sh`, 118 checks |
-| WP4 identity and authorization | done (host) | `tools/m4_identity.py`, `host/check_m4_identity.sh`, 38 checks with ephemeral RSA-3072 test keys |
+| WP4 identity and authorization | done (host) | `tools/m4_identity.py`, `host/check_m4_identity.sh`, 39 checks with ephemeral RSA-3072 test keys |
 | WP5 host model | done (host) | `components/m4_provisioning/m4_ota_model.c`, `host/check_m4_ota.sh`, 116 checks over six groups |
 | WP6 `KEY5` planner | done (host) | `components/m4_provisioning/m4_decommission.c`, `host/check_m4_decommission.sh`, 110 checks |
 | Gate 2 software qualification | done (host) | `tools/m4_gate2_runner.py`, `host/check_m4_gate2.sh`, `host/m4_hq21_probe.c` and `tools/m4_hq24.py`; HQ-2.1 to HQ-2.7 recorded with commit, toolchain and artifact hashes |
@@ -334,15 +346,19 @@ allocation, operators, test keys, the power-cut fixture, starting states, the
 change matrix, the failure policy, build provenance and per-step authorization.
 The decision is `NOT READY`, and `make check-m4-gate3-readiness` keeps it there
 until the review is actually held. Gate 3 is not started by this repository
-state.
+state. Public CI runs `make check-m4-gate3-fixtures`, which drives the same
+checker against sanitised fixtures; that proves the parsing, item states, eFuse
+transitions and failure handling without requiring the authoritative local
+milestone history or a board.
 
 The factory manifest host tooling is implemented: `tools/m4_factory.py` emits
 and verifies the signed `m4-factory-manifest/v1`, and
-`host/check_m4_factory.sh` is the gate. The next implementation step is the
-rest of the host tooling named in section 11 of `M4-I3-DEVICE-PACKAGES.md`:
-the provisioning-record detached signature sidecar and verifier, then the
-release authorization chain. Every device-side adapter remains `BLOCKED` until
-the procedure passes.
+`host/check_m4_factory.sh` is the gate. The provisioning-record sidecar and
+verifier are also implemented: `tools/m4_provisioning_record.py` writes and
+checks the four-file record, and `host/check_m4_record.sh` is the gate. The
+next implementation step is the release authorization chain named in section 11
+of `M4-I3-DEVICE-PACKAGES.md`. Every device-side adapter remains `BLOCKED`
+until the procedure passes.
 
 The 2026-12-11 source review closed three preflight items before Phase 1:
 the device adapter and qualification application now bracket all fresh key

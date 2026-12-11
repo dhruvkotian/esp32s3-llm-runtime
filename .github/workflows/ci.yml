@@ -115,6 +115,10 @@ jobs:
         working-directory: host
         run: make check-m4-identity
 
+      - name: M4 provisioning-record sidecar host gate
+        working-directory: host
+        run: make check-m4-record
+
       - name: M4 OTA selection model host gate
         working-directory: host
         run: make check-m4-ota
