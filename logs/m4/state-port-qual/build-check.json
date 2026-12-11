@@ -1,6 +1,6 @@
 {
   "app_cmake_sha256": "a224f32215919f45b7a07e8ee45be9be92b1ecc760e164a1bb3fa1972350d05e",
-  "app_sha256": "d54c7861fc65d50aaa43f404c2c826b7f65b0baf51fdaf07bd8f57f4458010f5",
+  "app_sha256": "807d1c2f2a81de260911c1f34db286fa2c2d7085c37db48f6b0f5245473d9ed3",
   "board_validation": false,
   "compiler": "xtensa-esp-elf-gcc (crosstool-NG esp-14.2.0_20260121) 14.2.0",
   "core_source_sha256": "63c22e64483090c71690499c16a7870919a46d6247fecd863fb8a68dce2cd928",
@@ -9,7 +9,7 @@
   "idf_version": "ESP-IDF v5.4.4",
   "irreversible_operations": false,
   "main_cmake_sha256": "63f25704fbde1e84b8face1e2b7e616f787c2376a7a955a180fcee05c3d507b6",
-  "main_source_sha256": "feb84a03ebf0175423a8d47a21441b0f19d4e253c05c163aecf5fe25d3d5ae67",
+  "main_source_sha256": "5be5c0039226afc697fa91392e45b53c57d4399869626ac49b0034196ae8de60",
   "note": "compile record only; not board validation and not independent third-party attestation",
   "nvs_partition_offset": "0x110000",
   "partition_csv_sha256": "9836e1bb8ca8e679104f73e999e393d15f5e8aed7eac5812401f1eea939ddeec",

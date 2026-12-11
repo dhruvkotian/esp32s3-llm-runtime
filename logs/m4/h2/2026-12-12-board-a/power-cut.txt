@@ -1,0 +1,17 @@
+H2 physical power-interruption result
+
+Status: NOT RUN
+
+No power-cut fixture was available. Nothing in this file is a physical
+interruption result.
+
+The in-application power-loss hook exercised `M4_STATE_POINT_PENDING_WRITTEN`
+and `M4_STATE_POINT_PENDING_VERIFIED` and reported `staged, not committed`, then
+the next boot adopted the written record. That proves the ordering rule and the
+recovery path inside one boot sequence. It is not a physical cut: the flash
+write was not interrupted at an arbitrary point and the reset was driven by
+software.
+
+A real result needs a switchable supply or an equivalent fixture that removes
+power during the slot write, plus a record of the cut point and the observed
+next-boot decision. Until then step 10 is outstanding.

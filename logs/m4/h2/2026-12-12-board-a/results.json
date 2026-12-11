@@ -1,0 +1,133 @@
+{
+  "schema": "m4-h2-hardware-evidence/v1",
+  "status": "PASS_WITHOUT_POWER_CUT_AND_WITHOUT_WITNESS",
+  "date": "2026-12-12",
+  "board_tag": "board-a",
+  "chip": "ESP32-S3 (QFN56) revision v0.2",
+  "flash": "16 MB",
+  "mac": "REDACTED",
+  "operator": "dhruvk",
+  "independent_witness": null,
+  "witness_note": "No independent witness was present. The transcript is a single-operator observation and is not an independent attestation.",
+  "authorisation": "Explicit operator approval for H2/H3 hardware qualification on 2026-12-12.",
+  "application": "test_apps/m4_state_port_qualification",
+  "app_sha256": "807d1c2f2a81de260911c1f34db286fa2c2d7085c37db48f6b0f5245473d9ed3",
+  "main_source_sha256": "5be5c0039226afc697fa91392e45b53c57d4399869626ac49b0034196ae8de60",
+  "port_source_sha256": "9d758788e93c96c41312e5cb881968cc580f0e3c55f83835b311bd111b4aff28",
+  "partition_csv_sha256": "9836e1bb8ca8e679104f73e999e393d15f5e8aed7eac5812401f1eea939ddeec",
+  "idf_version": "ESP-IDF v5.4.4",
+  "build_record": "logs/m4/state-port-qual/build-check.json",
+  "starting_state": {
+    "partition_table_offset": "0x8000",
+    "nvs_at_0x9000": "present in the device backup, absent from the test table, not touched",
+    "full_flash_backup_sha256": "7ab98a645b4899fc10b6eee5fc46ed1ed109401496874025e0d1ef52a8f1a508",
+    "backup_reads": 2,
+    "backup_reads_identical": true
+  },
+  "flashed": {
+    "partition_table": "0x8000",
+    "application": "0x10000",
+    "bootloader": "not written",
+    "nvs_used": "dedicated 64 KiB partition at 0x110000"
+  },
+  "transcript_sha256": "0c7f5ac8144a16e27a58b133ed33ed6e6d3d96ad26a4b540ee103071ff7b8cb8",
+  "first_boot": {
+    "pass": 47,
+    "fail": 0
+  },
+  "second_boot": {
+    "pass": 4,
+    "fail": 0
+  },
+  "steps": [
+    {
+      "step": 1,
+      "name": "initial state creation",
+      "result": "PASS",
+      "marker": "nvs: an empty namespace boots blank"
+    },
+    {
+      "step": 2,
+      "name": "first committed record",
+      "result": "PASS",
+      "marker": "nvs: blank to keys_ready commits"
+    },
+    {
+      "step": 3,
+      "name": "second-slot persistence",
+      "result": "PASS",
+      "marker": "nvs: keys_ready to provisioned commits"
+    },
+    {
+      "step": 4,
+      "name": "read-after-commit",
+      "result": "PASS",
+      "marker": "nvs: both slot HMACs verify"
+    },
+    {
+      "step": 5,
+      "name": "MCU restart and restoration",
+      "result": "PASS",
+      "marker": "durability: keys_ready survives the reset at counter 1"
+    },
+    {
+      "step": 6,
+      "name": "corruption fallback",
+      "result": "PASS",
+      "marker": "nvs: a bad newest MAC falls back to the older valid slot"
+    },
+    {
+      "step": 7,
+      "name": "invalid HMAC rejection",
+      "result": "PASS",
+      "marker": "nvs: two bad MACs resolve to blank, not a trusted state"
+    },
+    {
+      "step": 8,
+      "name": "failed commit handling",
+      "result": "PASS",
+      "marker": "nvs: a refused backend write returns FAIL, not a silent success"
+    },
+    {
+      "step": 9,
+      "name": "previous valid slot retention",
+      "result": "PASS",
+      "marker": "nvs: the refused write left the committed state unchanged"
+    },
+    {
+      "step": 10,
+      "name": "physical power interruption",
+      "result": "NOT_RUN",
+      "marker": null,
+      "note": "No power-cut fixture. The in-application hook proves ordering only and is not a physical cut."
+    }
+  ],
+  "reset_result": {
+    "result": "PASS",
+    "kind": "esp_restart()",
+    "note": "A software reset proves the committed record and HMAC survive reset. It does not prove behaviour at an arbitrary physical power-cut point."
+  },
+  "power_cut_result": {
+    "result": "NOT_RUN",
+    "kind": "physical",
+    "note": "Outstanding; needs a power-cut fixture."
+  },
+  "root_scope": {
+    "root": "public H1 qualification root",
+    "proves": "HMAC integration, K_state derivation contract and storage integrity mechanics",
+    "does_not_prove": "authentication of the production root against an attacker"
+  },
+  "caveats": [
+    "Single-operator observation; no independent witness.",
+    "Physical power interruption not executed.",
+    "The public qualification root is not a production authentication result.",
+    "The full-flash backup must be restored to return the device to its prior state."
+  ],
+  "restore": {
+    "backup_sha256": "7ab98a645b4899fc10b6eee5fc46ed1ed109401496874025e0d1ef52a8f1a508",
+    "restored": true,
+    "restore_check_sha256": "7ab98a645b4899fc10b6eee5fc46ed1ed109401496874025e0d1ef52a8f1a508",
+    "restore_verified": true,
+    "original_firmware_boots": true
+  }
+}

@@ -181,6 +181,18 @@ static m4_state_status_t advance(m4_state_port_t *port, m4_state_t target,
                             result);
 }
 
+// Test-only refusal at the operations boundary. The real port and its NVS
+// handle stay valid; only the slot write reports failure, so the state machine
+// must report FAIL and must not mark the transition committed.
+static bool refusing_write_slot(void *ctx, unsigned slot,
+                                const m4_state_record_t *record)
+{
+    (void)ctx;
+    (void)slot;
+    (void)record;
+    return false;
+}
+
 static bool has_slot(const char *namespace_name, const char *key)
 {
     nvs_handle_t handle;
@@ -306,16 +318,23 @@ static void run_slot_tests(void)
            "nvs: the repaired keys_ready reads back");
 
     // A failed backend write must be reported, not silently treated as a
-    // commit. Closing the handle is a test-only way to make NVS refuse.
-    nvs_close(port.handle);
-    port.open = false;
-    report(advance(&port, M4_STATE_KEYS_READY, 0, 0, 0, false, &result) ==
-                   M4_STATE_STATUS_FAIL &&
-               !result.committed,
+    // commit. Refuse only the slot write and leave the port itself intact, so
+    // the state machine sees a failed write rather than a missing operations
+    // table.
+    const m4_state_ops_t *live_ops = m4_state_port_ops(&port);
+    m4_state_ops_t refusing_ops = *live_ops;
+    refusing_ops.write_slot = refusing_write_slot;
+    m4_state_status_t refused_status =
+        m4_state_advance(&refusing_ops, M4_STATE_PROVISIONED,
+                         TEST_MODEL_VERSION, TEST_RELEASE_GENERATION, 0,
+                         false, &result);
+    if (refused_status != M4_STATE_STATUS_FAIL || result.committed) {
+        printf("STATE-PORT-QUAL: REFUSED status=%d committed=%u why=%s\n",
+               (int)refused_status, result.committed ? 1u : 0u,
+               result.why == NULL ? "(null)" : result.why);
+    }
+    report(refused_status == M4_STATE_STATUS_FAIL && !result.committed,
            "nvs: a refused backend write returns FAIL, not a silent success");
-    m4_state_port_deinit(&port);
-    report(open_port(&port, QUAL_NAMESPACE),
-           "nvs: the port reopens after the refused write");
     report(m4_state_boot(m4_state_port_ops(&port), 0, &decision) ==
                    M4_STATE_STATUS_PASS &&
                decision.state == M4_STATE_KEYS_READY &&
