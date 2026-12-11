@@ -304,6 +304,16 @@ Device contract: load the header, validate it, unseal once to verify, unwrap
 the package DEK with RSA-OAEP-SHA256, and zeroise the private key and
 intermediates before inference starts.
 
+Host and device implementation: [`components/m4_provisioning/m4_unwrap.c`](../components/m4_provisioning/m4_unwrap.c)
+is the pure record core. [`components/m4_unwrap_port`](../components/m4_unwrap_port)
+is the compile-checked ESP-IDF port: it maps seal and open to mbedTLS
+AES-256-GCM, nonces to `esp_fill_random`, and `K_wrap` to
+`esp_hmac_calculate` over eFuse `KEY2`. The port decrypts into scratch and
+copies only after the tag verifies, zeroises key material through a volatile
+pointer, and reads no eFuse field directly. Its compile record is
+`logs/m4/unwrap-port/build-check.json`; `host/check_m4_unwrap_port.sh` is the
+gate. The port is not board-qualified and does not authorise unsealing.
+
 ## 6. `D_SIGN` package
 
 Purpose: carry the encrypted DS RSA-3072 parameters on the device and export
@@ -657,7 +667,7 @@ application code.
 |---|---|---|
 | Factory manifest | `tools/m4_factory.py` | Implemented: emit and verify `m4-factory-manifest/v1` under `P_MFG`; `host/check_m4_factory.sh` is the gate |
 | Provisioning record | `tools/m4_provisioning_record.py`, `tools/m4_manifest.py`, `tools/m4_identity.py` | Implemented: emit the four-file record, re-derive the generation block, verify the sidecars and the detached `P_REL` signature; `host/check_m4_record.sh` is the gate |
-| `D_UNWRAP` package | `m4_unwrap.c`, `tools/m4_manifest.py` | Hash the stored bytes including padding, then add the device mbedTLS AES-GCM backend under the hardware gate |
+| `D_UNWRAP` package | `m4_unwrap.c`, `m4_unwrap_port.c`, `tools/m4_manifest.py` | Implemented: stored-bytes hash and a compile-checked mbedTLS, TRNG and HMAC port; add the flash read/write adapter and qualify on hardware |
 | `D_SIGN` package | none | Implement the adopted sequence in design revision 2, section 13; stays `BLOCKED` until hardware qualification |
 | Release authorization | `tools/m4_release_auth.py` | Implemented: build and verify the `M4RC` chain, the `m4-release-record/v1` body and the section 7.4 generation sequence; `host/check_m4_release_auth.sh` is the gate |
 | Device state | `m4_provisioning_state.c` | Add the NVS adapter under the hardware gate |

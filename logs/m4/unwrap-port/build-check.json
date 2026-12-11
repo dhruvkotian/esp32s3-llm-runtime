@@ -1,0 +1,20 @@
+{
+  "app_cmake_sha256": "53a2c4af4e29e82146400ac94a8bc104f6ca082959054c491ac1a583e111e7ea",
+  "app_sha256": "cdc920a58fe3fb530dc3047a0967464ae2f4f13f3714c16ff4d4688b0ded1acc",
+  "board_validation": false,
+  "compiler": "xtensa-esp-elf-gcc (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+  "core_source_sha256": "31a7119481193ac7ad92ff5467c040d114d9dbf4bc03fbb25d442b7947e1af00",
+  "idf_commit": "296b6eab9445fd720e71aecab961e2d3fbca9944",
+  "idf_version": "ESP-IDF v5.4.4",
+  "irreversible_operations": false,
+  "main_cmake_sha256": "14b5dfe79eb1b0dce9a33c44daaac32a5ed462dee10c7b4bac84a9511b31a5e0",
+  "main_source_sha256": "0f1f86457bd417ab06f9642c17ac620ec46e505b70e9994cea30ca12a08cb592",
+  "note": "compile record only; not board validation and not independent third-party attestation",
+  "port_header_sha256": "5e3a73c303728e6642256596dd41a0b7a22c22fcdaf2a1ced72e8644ab7a4354",
+  "port_source_sha256": "d3be7d8b44cb28a209574c8cbdb1077291cfa737cabcf06826b5111649617c0b",
+  "reproducible_build": true,
+  "result": "pass",
+  "schema": "m4-unwrap-port-build/v1",
+  "sdkconfig_defaults_sha256": "12d234f36d49b7989f03eb2687aa8438d6da716d0eb1bd70cc49d38548b7d197",
+  "target": "esp32s3"
+}

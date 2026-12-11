@@ -232,6 +232,9 @@ repair mask from the raw field and leaves NVS untouched.
   scans the component for a write, burn, NVS, OTA or flash symbol.
 - `host/check_m4_unwrap.sh` adds the `D_UNWRAP` fixtures and the AES-256-GCM
   known-answer vector.
+- `host/check_m4_unwrap_port.sh` checks the compile-only ESP-IDF port: the
+  mbedTLS, TRNG and HMAC mapping, the forbidden eFuse, flash, NVS and OTA
+  symbols, and the committed compile record.
 - `host/check_m4_decommission.sh` adds the `KEY5` planner, retry and
   quarantine fixtures.
 - `host/check_m4_identity.sh` adds the provisioning-record signature, D_ID,
@@ -244,9 +247,9 @@ repair mask from the raw field and leaves NVS untouched.
 - `host/check_m4_ota.sh` builds the pure OTA model with sanitizers, runs the
   selection, symmetry, transition and power-loss fixtures, and proves the model
   has no flash, eFuse, NVS, OTA or partition symbol.
-- `make check-m4-provisioning`, `check-m4-unwrap`, `check-m4-decommission`,
-  `check-m4-identity`, `check-m4-record`, `check-m4-release-auth` and
-  `check-m4-ota` are wired into CI.
+- `make check-m4-provisioning`, `check-m4-unwrap`, `check-m4-unwrap-port`,
+  `check-m4-decommission`, `check-m4-identity`, `check-m4-record`,
+  `check-m4-release-auth` and `check-m4-ota` are wired into CI.
 - `make check-m4-gate3-fixtures` runs the authoritative Gate 3 readiness
   checker against sanitised fixtures, so public CI covers parsing, item state,
   eFuse transitions and failure handling without the local milestone history.
@@ -278,6 +281,7 @@ repair mask from the raw field and leaves NVS untouched.
 |---|---|---|
 | WP1 manifest tooling | done | `tools/m4_manifest.py`, `host/check_m4_manifest.sh`, 52 checks; `tools/m4_provisioning_record.py`, `host/check_m4_record.sh`, 31 record checks |
 | WP2 `D_UNWRAP` record | done (host) | `components/m4_provisioning/m4_unwrap.c`, `host/check_m4_unwrap.sh`, 89 checks plus an AES-256-GCM known-answer vector |
+| D_UNWRAP device port | compile-checked | `components/m4_unwrap_port`, `host/check_m4_unwrap_port.sh`, 41 checks; compile record `logs/m4/unwrap-port/build-check.json` |
 | WP3 state record | done | `components/m4_provisioning/`, `host/check_m4_provisioning.sh`, 118 checks |
 | WP4 identity and authorization | done (host) | `tools/m4_identity.py`, `host/check_m4_identity.sh`, 39 checks with ephemeral RSA-3072 test keys; `tools/m4_release_auth.py`, `host/check_m4_release_auth.sh`, 52 release-authorization checks |
 | WP5 host model | done (host) | `components/m4_provisioning/m4_ota_model.c`, `host/check_m4_ota.sh`, 116 checks over six groups |
@@ -285,10 +289,12 @@ repair mask from the raw field and leaves NVS untouched.
 | Secure structural profile | done (host) | `scripts/structural_check_secure.sh`, `scripts/test_structural_check_secure.sh`, 37 checks; `scripts/build_record_secure.sh` replaces only the structural section of the frozen record |
 | Gate 2 software qualification | done (host) | `tools/m4_gate2_runner.py`, `host/check_m4_gate2.sh`, `host/m4_hq21_probe.c` and `tools/m4_hq24.py`; HQ-2.1 to HQ-2.7 recorded with commit, toolchain and artifact hashes |
 
-WP1, WP2, WP3, WP4, WP5 and WP6 are host-only. No device adapter, NVS write,
-eFuse write or OTA selection is implemented by any package. WP2 deliberately
-leaves the mbedTLS AES-GCM backend and the `K_wrap` HMAC provider to the device
-package, because the `D_ROOT` eFuse block is a hardware-qualification decision.
+WP1, WP2, WP3, WP4, WP5 and WP6 are host-only in their record logic. No package
+performs an NVS write, eFuse write, flash write or OTA selection. The
+`D_UNWRAP` device port is compile-checked only: it maps the pure core onto
+mbedTLS AES-256-GCM, the hardware TRNG and the HMAC peripheral, but its
+`K_wrap` and GCM paths stay unexercised until hardware qualification. The
+`D_ROOT` eFuse block remains a hardware-qualification decision.
 The record module already exposes the seal/open/random boundary those backends
 fill. WP4 uses only ephemeral test keys and never fabricates a production key.
 WP5 mirrors the ESP-IDF selection rules and the approved Option A transition,
