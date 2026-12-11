@@ -119,6 +119,10 @@ jobs:
         working-directory: host
         run: make check-m4-state-behaviour
 
+      - name: M4 H2 real-NVS qualification app host gate
+        working-directory: host
+        run: make check-m4-state-port-qual
+
       - name: M4 KEY5 decommission host gate
         working-directory: host
         run: make check-m4-decommission

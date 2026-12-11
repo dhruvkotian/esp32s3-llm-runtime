@@ -171,6 +171,17 @@ check-m4-state-port:
 check-m4-state-behaviour:
 	./test_m4_state_port_behaviour.sh
 
+# M4-I3 H2 real-NVS qualification application. Host-only structural gate plus
+# the committed compile record. A pass is compile evidence, not an H2 board
+# result; hardware execution needs a sacrificial board and authorisation.
+check-m4-state-port-qual:
+	./check_m4_state_port_qual.sh
+
+# Rebuild the H2 application and refresh its compile record. Needs IDF_PATH to
+# name an ESP-IDF 5.4.4 checkout.
+build-m4-state-port-qual:
+	python3 ../tools/m4_state_port_qual_build.py --write
+
 # M4-I3 qualification-only D_SIGN sequence. Pure core plus a host matrix for
 # the durable order, the section 13.6 rows and the precondition refusals. Host
 # only; no board and no burn. HQ-3.9 and HQ-3.10 remain the hardware gate.

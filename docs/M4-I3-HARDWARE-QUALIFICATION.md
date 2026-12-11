@@ -362,6 +362,61 @@ a different hardware target whose intended root is provisioned through the
 approved process. The existing `KEY2` state is not replaced, read, or worked
 around.
 
+### 7.2 H2 NVS state persistence
+
+Status: **IMPLEMENTED, HOST-GATED; HARDWARE EXECUTION NOT YET AUTHORISED**.
+
+The compile-only `test_apps/m4_state_port` proves the mapping builds. It does
+not prove that NVS stores and returns the two authenticated slots. The H2
+application is `test_apps/m4_state_port_qualification`. It opens the real
+ESP-IDF NVS backend through `components/m4_state_port`, writes and commits both
+128-byte slots, reads them back, deliberately corrupts a slot in a test-only
+step, exercises a refused backend write and the caller power-loss hook, and
+then reboots once. On the second boot it reopens the namespace and checks that
+the record and its HMAC survived the reset.
+
+The application writes NVS only. It does not write eFuse, the partition table,
+an OTA image or a key. It uses the HMAC peripheral read-only to derive
+`K_state`. On Board A that key is the qualification KAT root, so this is NVS
+qualification, not an H4 production-root result. The two-slot consistency
+check requires both slots to be present and both HMACs to verify before the
+fallback and repair cases run.
+
+| Test | Expected | Boot |
+|---|---|---|
+| Empty namespace | `BLANK`, counter 0 | first |
+| Blank to `keys_ready` | committed, `slot0` durable | first |
+| `keys_ready` readback | state `keys_ready`, counter 1 | first |
+| `keys_ready` to `provisioned` | committed, `slot1` durable | first |
+| Two-slot consistency | both slots present and both HMACs verify | first |
+| Newest slot corrupted | fallback to the older valid slot | first |
+| Both slots corrupted | resolve to `BLANK`, never a trusted state | first |
+| Adoption after loss | repair to `keys_ready`, counter 1 | first |
+| Refused backend write | `FAIL`, no silent commit, state unchanged | first |
+| Full lifecycle | `production_pending`, then `production_active` at G=1 | first |
+| Record ahead of eFuse | `BLOCKED` at G=0 | first |
+| Cut after the slot write | staged, not committed; next boot adopts it | first |
+| Namespace isolation | a write in A is invisible in B | first |
+| Missing identity / bad digest | refused / `BLOCKED` | first |
+| Durability across reset | `keys_ready` and its HMAC survive | second |
+
+The serial transcript ends with `STATE-PORT-QUAL: PASS` only when every first
+boot case passed and the second boot revalidated the durable record. The
+compile record is `logs/m4/state-port-qual/build-check.json`, produced by
+`tools/m4_state_port_qual_build.py --write`. The structural gate is
+`host/check_m4_state_port_qual.sh`, run by `make check-m4-state-port-qual`.
+Both are host-only and do not claim a hardware result.
+
+To execute H2 on a sacrificial board, build and flash only the application at
+`0x10000` after the full-flash backup is verified, capture both boots at
+`115200`, and store the transcript under `logs/m4/h2/` with the board MAC
+redacted. The procedure is not authorised by this repository, by a host gate or
+by CI.
+
+A real power cut is not simulated by the in-application hook. The hook proves
+the ordering rule and the recovery path; the actual cut fixture is an H2
+hardware instrument and remains outstanding.
+
 ## 8. Recovery instructions
 
 | Failure class | Action |
