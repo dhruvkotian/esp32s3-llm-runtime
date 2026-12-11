@@ -1,0 +1,157 @@
+{
+  "schema": "m4-h3-hardware-evidence/v1",
+  "status": "PARTIAL_READ_ONLY_OBSERVED_SIGNATURE_BLOCKED",
+  "date": "2026-12-12",
+  "board_tag": "board-a",
+  "chip": "ESP32-S3 (QFN56) revision v0.2",
+  "flash": "16 MB",
+  "mac": "REDACTED",
+  "operator": "dhruvk",
+  "independent_witness": null,
+  "witness_note": "No independent witness was present. The transcript is a single-operator observation and is not an independent attestation.",
+  "authorisation": "Explicit operator approval for H2/H3 hardware qualification on 2026-12-12.",
+  "application": "test_apps/m4_ota_port_qualification",
+  "app_sha256": "4d08d1b90b85d81a9d9282b6719006604f031dc5d16f7130a9e25032d169af82",
+  "main_source_sha256": "d0942185d1e7973a7535906c1c646921e0b22a5c0f15bcb94ef245b138a70aec",
+  "partition_csv_sha256": "f43399e363f8d36367f8a51ee4c81683f8a694b9fa52df6d405a20ea7bda53fb",
+  "idf_version": "ESP-IDF v5.4.4",
+  "build_record": "logs/m4/ota-port-qual/build-check.json",
+  "starting_state": {
+    "full_flash_backup_sha256": "7ab98a645b4899fc10b6eee5fc46ed1ed109401496874025e0d1ef52a8f1a508",
+    "backup_reads": 2,
+    "backup_reads_identical": true
+  },
+  "layout": {
+    "partition_table_offset": "0x10000",
+    "nvs": "0x11000",
+    "otadata": "0x15000",
+    "ota_0": "0x20000",
+    "ota_1": "0x320000",
+    "note": "Dedicated H3 test layout, not the frozen Candidate A layout."
+  },
+  "flashed": {
+    "bootloader": "0x0",
+    "partition_table": "0x10000",
+    "otadata": "0x15000",
+    "application": "ota_0 0x20000, and ota_1 0x320000 for the two-slot cases"
+  },
+  "transcript_sha256": "de6e09f5c686cf271a1896c4e6ffc562758bee71143b601df3ebc0b9047df4b2",
+  "reads": {
+    "otadata_partition": "0x15000 size 0x2000, both 4 KiB sectors read",
+    "ota_0_descriptor": "desc=1 in every case",
+    "ota_1_descriptor": "desc=1 on the valid/two-slot cases, desc=0 when deliberately corrupted",
+    "running_slot": "ACTIVE-SLOT matched the booted slot in every case"
+  },
+  "cases": [
+    {
+      "id": "valid",
+      "staged": "otadata seq=1 VALID on slot0",
+      "observed": "SLOT0 seq=1 VALID crc=1; CASE valid",
+      "model_boot": 0,
+      "active_slot": 0,
+      "verdict": "PASS"
+    },
+    {
+      "id": "two-populated",
+      "staged": "otadata seq=1/2 VALID, both slots hold the app",
+      "observed": "SLOT0 seq=1, SLOT1 seq=2, both desc=1 image=1; CASE valid",
+      "model_boot": 1,
+      "active_slot": 1,
+      "verdict": "PASS"
+    },
+    {
+      "id": "unsupported-state",
+      "staged": "slot0 ota_state=99",
+      "observed": "SLOT0 state=undefined; CASE unsupported-state; FAIL-CLOSED",
+      "model_boot": 0,
+      "active_slot": 0,
+      "verdict": "PASS",
+      "note": "Fail-closed: no selected slot claimed for the unknown state"
+    },
+    {
+      "id": "pending-verify",
+      "staged": "slot0 ota_state=PENDING_VERIFY",
+      "observed": "SLOT0 state=valid and the bootloader logged Set actual ota_seq=1",
+      "model_boot": 0,
+      "active_slot": 0,
+      "verdict": "DEVIATION",
+      "note": "The bootloader aborts a lone PENDING_VERIFY entry and re-initialises otadata to seq=1 VALID before the app runs. The pre-boot pending state is not observable post-boot."
+    },
+    {
+      "id": "invalid-crc",
+      "staged": "slot0 seq=5 valid CRC, slot1 seq=6 bad CRC",
+      "observed": "SLOT0 seq=5 crc=1; SLOT1 seq=6 crc=0; CASE invalid-crc",
+      "model_boot": 0,
+      "active_slot": 0,
+      "verdict": "PASS"
+    },
+    {
+      "id": "missing-image",
+      "staged": "otadata selects slot1, ota_1 erased",
+      "observed": "SLOT1 erased=1 desc=0 image=0; CASE missing-image",
+      "model_boot": 0,
+      "active_slot": 0,
+      "verdict": "PASS"
+    },
+    {
+      "id": "invalid-descriptor",
+      "staged": "otadata selects slot1, ota_1 descriptor magic corrupted",
+      "observed": "SLOT1 desc=0 image=0; CASE invalid-descriptor",
+      "model_boot": 0,
+      "active_slot": 0,
+      "verdict": "PASS",
+      "note": "The payload was also made non-bootable so the observer ran from ota_0; the descriptor rejection is the classified result."
+    },
+    {
+      "id": "invalid-checksum",
+      "staged": "otadata selects slot1, ota_1 payload corrupted",
+      "observed": "SLOT1 desc=1 image=0; CASE image-reject",
+      "model_boot": 0,
+      "active_slot": 0,
+      "verdict": "PASS"
+    },
+    {
+      "id": "empty",
+      "staged": "erased otadata",
+      "observed": "OTADATA POPULATED; SLOT0 seq=1 VALID; CASE valid",
+      "model_boot": 0,
+      "active_slot": 0,
+      "verdict": "DEVIATION",
+      "note": "The bootloader initialises empty otadata to seq=1 VALID (set_actual_ota_seq) before the app runs. The pre-boot EMPTY state is not observable post-boot."
+    }
+  ],
+  "verification_tiers": {
+    "ota_metadata_crc": {
+      "result": "PASS",
+      "evidence": "invalid-crc case: SLOT1 crc=0 and the model excludes it"
+    },
+    "image_checksum_and_descriptor": {
+      "result": "PASS",
+      "evidence": "invalid-descriptor desc=0; invalid-checksum image=0"
+    },
+    "secure_boot_signature": {
+      "result": "BLOCKED",
+      "evidence": "Board A has Secure Boot disabled; no burn is authorised"
+    }
+  },
+  "acceptance": {
+    "actual_ota_metadata_reading": "PASS",
+    "both_image_descriptors": "PASS",
+    "crc_and_integrity_rejection": "PASS",
+    "correct_running_slot_identification": "PASS",
+    "signature_enforcement_secure_boot_v2": "BLOCKED"
+  },
+  "caveats": [
+    "Single-operator observation; no independent witness.",
+    "Secure Boot signature enforcement is not demonstrated; Board A has Secure Boot disabled.",
+    "Empty and PENDING_VERIFY pre-boot states are normalised by the bootloader before the app runs.",
+    "The full-flash backup must be restored to return the device to its prior state."
+  ],
+  "restore": {
+    "backup_sha256": "7ab98a645b4899fc10b6eee5fc46ed1ed109401496874025e0d1ef52a8f1a508",
+    "restored": true,
+    "restore_check_sha256": "7ab98a645b4899fc10b6eee5fc46ed1ed109401496874025e0d1ef52a8f1a508",
+    "restore_verified": true,
+    "original_firmware_boots": true
+  }
+}

@@ -1,0 +1,29 @@
+H3 Secure Boot signature verification
+
+Status: BLOCKED
+
+Reason: board-a has Secure Boot disabled. Its eFuse state was not changed: no
+burn is authorised for this qualification. The observer prints:
+
+  OTA-Q: SECURE-BOOT disabled
+  OTA-Q: SIGNATURE-ENFORCEMENT not-established
+  OTA-Q: SIGNATURE-VERDICT not-claimed (Secure Boot is not enabled on this board)
+
+What this means
+- The OTA metadata CRC result and the image checksum/descriptor result in this
+  directory are integrity results. They are not publisher-authenticity results.
+- A rejected image on this board is rejected for a structural reason, not
+  because a signature was checked.
+- The staged invalid-signature case was therefore not run. Running it without
+  Secure Boot would not distinguish a signature failure from a checksum failure.
+
+What is needed for a real result
+- A different sacrificial board with Secure Boot v2 enabled and a test key
+  enrolled.
+- A wrongly signed image built with a key that is not in the enrolled key
+  digest, and a correctly signed control image.
+- Capture under the same evidence rules: operator authorisation, verified
+  full-flash backup, independent witness, serial transcript, build hash and
+  starting state.
+
+Until then the signature row is BLOCKED. No signature result is claimed.

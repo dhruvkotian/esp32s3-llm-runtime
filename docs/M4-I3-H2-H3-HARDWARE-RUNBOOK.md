@@ -1,6 +1,16 @@
 # M4-I3 H2/H3 hardware qualification runbook
 
-Status: **IMPLEMENTATION FROZEN; HARDWARE QUALIFICATION NOT STARTED**.
+Status: **IMPLEMENTATION FROZEN; H2 PARTIAL; H3 PARTIAL, SIGNATURE BLOCKED**.
+
+The first H2 board run on 2026-12-12 is recorded under
+`logs/m4/h2/2026-12-12-board-a/`. Steps 1-9 passed on `board-a`; step 10, the
+physical power interruption, was not run because there was no fixture, and no
+independent witness was present.
+
+The first H3 board run on the same date is recorded under
+`logs/m4/h3/2026-12-12-board-a/`. Read-only observation and the metadata,
+descriptor and checksum cases passed; Secure Boot signature enforcement is
+`BLOCKED` on `board-a`.
 
 The H2 and H3 adapters are frozen. H2 is at `406d495`, H3 is at `cf2ffb3`,
 and the otadata-sector and ROM-CRC regressions are at `8e23ba3`. Do not expand

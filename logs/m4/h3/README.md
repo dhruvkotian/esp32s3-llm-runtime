@@ -1,10 +1,15 @@
 # H3 hardware evidence
 
-Status: **NOT RUN**.
+Status: **PARTIAL - RUN ON 2026-12-12; SIGNATURE BLOCKED**.
 
-No H3 board result exists. The compile records in
-`logs/m4/ota-port-qual/`, the crafted-case probe and the structural gate are
-compile/host evidence. They are not H3 acceptance.
+The first H3 hardware result is under
+`logs/m4/h3/2026-12-12-board-a/`. Read-only observation of both otadata
+sectors, both image descriptors and the running slot passed, as did the CRC,
+descriptor and checksum cases. Secure Boot signature enforcement is `BLOCKED`
+because `board-a` has Secure Boot disabled. No independent witness was present.
+
+The compile records in `logs/m4/ota-port-qual/`, the crafted-case probe and the
+structural gate remain compile/host evidence. They are not H3 acceptance.
 
 A real result goes under `logs/m4/h3/<date>-<board-tag>/` and must follow
 `docs/M4-I3-H2-H3-HARDWARE-RUNBOOK.md`. It needs the operator authorisation,

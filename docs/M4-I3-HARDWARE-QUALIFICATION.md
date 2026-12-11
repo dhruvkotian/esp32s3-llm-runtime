@@ -392,8 +392,11 @@ Two durability results are always reported separately. The `esp_restart()`
 boundary proves that the committed record and its HMAC survive a software
 reset. A physical power interruption proves the flash and NVS behaviour at an
 arbitrary cut point. The in-application hook only proves the ordering rule.
-Neither a board reset result nor a board power-cut result exists yet; a host
-model result does not substitute for either.
+Neither a board reset result nor a board power-cut result existed when this
+section was written; a host model result does not substitute for either. The
+first board run on 2026-12-12 recorded a PASS `esp_restart()` result on
+`board-a`; the physical power-cut result is still outstanding. The run was a
+single-operator observation with no independent witness.
 
 | Test | Expected | Boot |
 |---|---|---|
@@ -515,20 +518,24 @@ the transcript under `logs/m4/h3/` with the board MAC redacted. The signature
 case additionally requires the Secure Boot-capable board described above. This
 procedure is not authorised by this repository, by a host gate or by CI.
 
-Host evidence is not hardware acceptance. H3 signature enforcement remains
-`BLOCKED` and live otadata, descriptor and image observation remain `PENDING`.
+Host evidence is not hardware acceptance. The first board run on 2026-12-12
+observed both otadata sectors, both image descriptors and the running slot on
+`board-a`, and passed the metadata-CRC, descriptor and image-checksum cases. It
+was a single-operator observation with no independent witness.
+H3 signature enforcement remains `BLOCKED` because Secure Boot is disabled on
+`board-a`. Secure Boot signature enforcement needs a different sacrificial
+board.
 
 ### 7.4 H2/H3 hardware qualification milestone
 
-Status: **SOFTWARE COMPLETE; IMPLEMENTATION FROZEN; HARDWARE QUALIFICATION
-NOT STARTED**.
+Status: **H2 PARTIAL; H3 PARTIAL, SIGNATURE BLOCKED; IMPLEMENTATION FROZEN**.
 
 The H2 and H3 adapters are frozen. Do not expand them without a specific
 failing requirement found during qualification; such a change gets its own
 commit and re-runs the host gates. The execution plan, evidence rules and
 acceptance checklists are in `docs/M4-I3-H2-H3-HARDWARE-RUNBOOK.md`.
-Evidence placeholders are `logs/m4/h2/` and `logs/m4/h3/`; both state that no
-board result exists.
+H2 evidence is under `logs/m4/h2/2026-12-12-board-a/`; H3 evidence is under
+`logs/m4/h3/2026-12-12-board-a/`.
 
 H2 and H3 are complete enough to enter hardware qualification. Neither hardware
 milestone is complete. The following definition of done is the exit criterion;
@@ -537,14 +544,25 @@ host result.
 
 | # | Definition of done | H2 | H3 | Current evidence |
 |---|---|---|---|---|
-| 1 | Real NVS persistence and recovery tested | required | - | host model only |
-| 2 | Two-slot state integrity verified | required | - | host model only |
-| 3 | OTA metadata read correctly from actual partitions | - | required | host model only |
-| 4 | Both OTA image descriptors inspected | - | required | host model only |
-| 5 | Image integrity checks pass | - | required | host model only |
+| 1 | Real NVS persistence and recovery tested | required | - | `PASS` on board-a 2026-12-12 |
+| 2 | Two-slot state integrity verified | required | - | `PASS` on board-a 2026-12-12 |
+| 3 | OTA metadata read correctly from actual partitions | - | required | `PASS` on board-a 2026-12-12 |
+| 4 | Both OTA image descriptors inspected | - | required | `PASS` on board-a 2026-12-12 |
+| 5 | Image integrity checks pass | - | required | `PASS` on board-a 2026-12-12 |
 | 6 | Signature enforcement tested on a Secure Boot-enabled target | - | required | `BLOCKED`, no such target |
-| 7 | All hardware results independently recorded | required | required | not started |
+| 7 | All hardware results independently recorded | required | required | H2/H3 operator-only; no witness |
 | 8 | Existing host regression remains green | required | required | `PASS` |
+
+H2 step 10, the physical power interruption, is `NOT RUN` for lack of a fixture.
+The H2 `esp_restart()` result is `PASS` and is reported separately. The H2 run
+used the public qualification root, so it does not establish production-root
+authentication.
+
+H3 observed both otadata sectors, both image descriptors and the running slot,
+and passed the metadata-CRC, descriptor and image-checksum cases. Item 6 is
+`BLOCKED`, not passed. The empty and `PENDING_VERIFY` pre-boot states were
+normalised by the bootloader before the application ran; that is recorded as a
+deviation, not as an observed pre-boot state.
 
 The H2 public-root caveat in section 7.2 and the separate reset/power-cut
 reporting rule apply to every item. Item 6 needs a different sacrificial board
