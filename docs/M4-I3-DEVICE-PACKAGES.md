@@ -64,7 +64,7 @@ Error vocabulary, used by every interface and every qualification test:
 | Provisioning record | Canonical JSON body plus detached signature | `m4-provisioning-manifest/v1` | 4096 B body, 384 B signature | `P_REL` RSA-3072 PKCS#1 v1.5 SHA-256 | Station | Device, ledger | WP1 body in `tools/m4_manifest.py`; migrated generation block (section 4) |
 | `D_UNWRAP` package | Binary blob at `m4keys` offset 0 | `format_version = 1` | 2096 B stored | AES-256-GCM under `K_wrap` | Device, copied to station | Device | Record in `m4_unwrap.c` |
 | `D_SIGN` package | Raw `esp_ds_data_t` at `m4ds` offset 0, plus public export | `esp_ds_data_t`, DS generation 1 | 1616 B stored, 4096 B export | DS peripheral HMAC key, `P_REL` for export | Device | Device, station ledger | Sequence in `M4-I3-DSIGN-SEQUENCE.md`; implementation `BLOCKED` |
-| Release authorization | `M4RC` chain plus release record plus revision 2 manifest | `M4RC` 1, `m4-release-record/v1` | 910 B chain, 1024 B record, model package unchanged | `P_ROOT` then `P_REL` | Publisher | Device | Not started; acceptance sequence in section 7.4 |
+| Release authorization | `M4RC` chain plus release record plus revision 2 manifest | `M4RC` 1, `m4-release-record/v1` | 910 B chain, 1024 B record, model package unchanged | `P_ROOT` then `P_REL` | Publisher | Device | Host tools in `tools/m4_release_auth.py`; `host/check_m4_release_auth.sh` is the gate |
 | Device state | 128-byte record, two slots | `record_version = 1` | 128 B per slot | HMAC-SHA256 under `K_state` | Device | Device | `m4_provisioning_state.c` |
 | OTA package | ESP-IDF Secure Boot v2 image plus revision 2 model package | Secure Boot v2, image `secure_version` | Partition bound | Secure Boot v2, `P_REL` for the model | Publisher | Bootloader, device | Host model in `m4_ota_model.c`, device path blocked |
 
@@ -510,6 +510,16 @@ Power-loss behaviour: read-only. The device records the accepted
 `release_record_generation` only after the advance commits. A reset during
 verification restarts verification; no partial acceptance is stored.
 
+Host implementation: [`tools/m4_release_auth.py`](../tools/m4_release_auth.py)
+builds and parses the `M4RC` chain, verifies it under an expected `P_ROOT`
+public key with an optional pinned digest, builds and verifies the canonical
+`m4-release-record/v1` body with its detached `P_REL` signature, and applies the
+section 7.4 generation sequence against a supplied `G_hw`. The record check
+reuses the generation rules in `tools/m4_identity.py`. The verifier never
+trusts a key named by an artifact. `host/check_m4_release_auth.sh` is the host
+gate; it uses ephemeral RSA-3072 test keys and the model package is not
+re-encoded.
+
 ## 8. Device state
 
 Purpose: carry the five-state provisioning lifecycle and the identity digest
@@ -649,7 +659,7 @@ application code.
 | Provisioning record | `tools/m4_provisioning_record.py`, `tools/m4_manifest.py`, `tools/m4_identity.py` | Implemented: emit the four-file record, re-derive the generation block, verify the sidecars and the detached `P_REL` signature; `host/check_m4_record.sh` is the gate |
 | `D_UNWRAP` package | `m4_unwrap.c`, `tools/m4_manifest.py` | Hash the stored bytes including padding, then add the device mbedTLS AES-GCM backend under the hardware gate |
 | `D_SIGN` package | none | Implement the adopted sequence in design revision 2, section 13; stays `BLOCKED` until hardware qualification |
-| Release authorization | revision 2 packer | Add the `M4RC` chain and release-record tools with the section 7.4 acceptance checks |
+| Release authorization | `tools/m4_release_auth.py` | Implemented: build and verify the `M4RC` chain, the `m4-release-record/v1` body and the section 7.4 generation sequence; `host/check_m4_release_auth.sh` is the gate |
 | Device state | `m4_provisioning_state.c` | Add the NVS adapter under the hardware gate |
 | OTA package | `m4_ota_model.c` | Add the device OTA adapter under the hardware gate |
 

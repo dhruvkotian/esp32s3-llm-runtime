@@ -141,11 +141,19 @@ Deliverables:
    must equal the release record generation and the effective `G_target`.
 4. Negative fixtures: a record signed by a lower release generation, a chain
    with a mismatched generation, a nonce replay and a key substitution.
+5. `tools/m4_release_auth.py`: build and verify the binary `M4RC` chain that
+   `P_ROOT` signs over the `P_REL` key, build and verify the canonical
+   `m4-release-record/v1` body with its detached `P_REL` signature, and apply
+   the section 7.4 generation acceptance sequence against `G_hw`.
+6. `host/check_m4_release_auth.sh`: prove the chain bounds, the root pin, the
+   record field rules, the key substitution, the moved generation and the
+   package match fail closed.
 
-Proof: `tools/m4_identity.py` and `host/check_m4_identity.sh`. The tool
-generates ephemeral RSA-3072 test keys in memory, runs 38 checks and prints
-`PASS`/`FAIL`/`BLOCKED` verdicts. Production keys are `BLOCKED` and never
-fabricated.
+Proof: `tools/m4_identity.py` and `host/check_m4_identity.sh`, plus
+`tools/m4_release_auth.py` and `host/check_m4_release_auth.sh`. The tools
+generate ephemeral RSA-3072 test keys in memory, run 39 identity checks and 52
+release-authorization checks, and print `PASS`/`FAIL`/`BLOCKED` verdicts.
+Production keys are `BLOCKED` and never fabricated.
 
 ## WP5: provisioning-to-production OTA transition
 
@@ -231,11 +239,14 @@ repair mask from the raw field and leaves NVS untouched.
 - `host/check_m4_record.sh` adds the four-file provisioning record, the
   canonical and digest sidecars, the pinned `P_REL` identity and the negative
   record fixtures.
+- `host/check_m4_release_auth.sh` adds the `M4RC` chain, the release record and
+  the section 7.4 generation acceptance fixtures.
 - `host/check_m4_ota.sh` builds the pure OTA model with sanitizers, runs the
   selection, symmetry, transition and power-loss fixtures, and proves the model
   has no flash, eFuse, NVS, OTA or partition symbol.
 - `make check-m4-provisioning`, `check-m4-unwrap`, `check-m4-decommission`,
-  `check-m4-identity`, `check-m4-record` and `check-m4-ota` are wired into CI.
+  `check-m4-identity`, `check-m4-record`, `check-m4-release-auth` and
+  `check-m4-ota` are wired into CI.
 - `make check-m4-gate3-fixtures` runs the authoritative Gate 3 readiness
   checker against sanitised fixtures, so public CI covers parsing, item state,
   eFuse transitions and failure handling without the local milestone history.
@@ -265,7 +276,7 @@ repair mask from the raw field and leaves NVS untouched.
 | WP1 manifest tooling | done | `tools/m4_manifest.py`, `host/check_m4_manifest.sh`, 52 checks; `tools/m4_provisioning_record.py`, `host/check_m4_record.sh`, 31 record checks |
 | WP2 `D_UNWRAP` record | done (host) | `components/m4_provisioning/m4_unwrap.c`, `host/check_m4_unwrap.sh`, 89 checks plus an AES-256-GCM known-answer vector |
 | WP3 state record | done | `components/m4_provisioning/`, `host/check_m4_provisioning.sh`, 118 checks |
-| WP4 identity and authorization | done (host) | `tools/m4_identity.py`, `host/check_m4_identity.sh`, 39 checks with ephemeral RSA-3072 test keys |
+| WP4 identity and authorization | done (host) | `tools/m4_identity.py`, `host/check_m4_identity.sh`, 39 checks with ephemeral RSA-3072 test keys; `tools/m4_release_auth.py`, `host/check_m4_release_auth.sh`, 52 release-authorization checks |
 | WP5 host model | done (host) | `components/m4_provisioning/m4_ota_model.c`, `host/check_m4_ota.sh`, 116 checks over six groups |
 | WP6 `KEY5` planner | done (host) | `components/m4_provisioning/m4_decommission.c`, `host/check_m4_decommission.sh`, 110 checks |
 | Gate 2 software qualification | done (host) | `tools/m4_gate2_runner.py`, `host/check_m4_gate2.sh`, `host/m4_hq21_probe.c` and `tools/m4_hq24.py`; HQ-2.1 to HQ-2.7 recorded with commit, toolchain and artifact hashes |
@@ -356,9 +367,11 @@ and verifies the signed `m4-factory-manifest/v1`, and
 `host/check_m4_factory.sh` is the gate. The provisioning-record sidecar and
 verifier are also implemented: `tools/m4_provisioning_record.py` writes and
 checks the four-file record, and `host/check_m4_record.sh` is the gate. The
-next implementation step is the release authorization chain named in section 11
-of `M4-I3-DEVICE-PACKAGES.md`. Every device-side adapter remains `BLOCKED`
-until the procedure passes.
+release authorization chain is implemented: `tools/m4_release_auth.py` builds
+and verifies the `M4RC` chain, the release record and the section 7.4
+generation sequence, and `host/check_m4_release_auth.sh` is the gate. The next
+implementation step is the device-side adapters, which remain `BLOCKED` until
+the hardware procedure passes.
 
 The 2026-12-11 source review closed three preflight items before Phase 1:
 the device adapter and qualification application now bracket all fresh key

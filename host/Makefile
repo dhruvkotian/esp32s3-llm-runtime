@@ -49,7 +49,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-m4-unwrap check-m4-dsign check-m4-dsign-device \
         check-m4-ds-params check-m4-ds-params-reference \
         check-m4-decommission \
-        check-m4-identity check-m4-record \
+        check-m4-identity check-m4-record check-m4-release-auth \
         check-m4-ota check-m4-docs check-m4-gate3-fixtures \
         atomicity clean build-m4-dsign-device
 
@@ -191,6 +191,10 @@ check-m4-identity:
 # M4-I3 provisioning-record detached signature sidecar and verifier.
 check-m4-record:
 	./check_m4_record.sh
+
+# M4-I3 M4RC chain, release record and generation acceptance fixtures.
+check-m4-release-auth:
+	./check_m4_release_auth.sh
 
 # M4-I3 OTA selection and Option A transition fixtures.
 check-m4-ota:
