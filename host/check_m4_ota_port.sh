@@ -56,7 +56,11 @@ done
 have "$SOURCE" "esp_partition_find_first" \
      "the port finds the otadata and app partitions"
 have "$SOURCE" "esp_partition_read" "the port reads otadata"
-have "$SOURCE" "esp_rom_crc32_le" "the port checks the otadata CRC"
+have "$SOURCE" "esp_rom_crc32_le(UINT32_MAX" \
+     "the port checks the otadata CRC with the ROM convention"
+have "$SOURCE" "M4_OTA_PORT_OTADATA_SECTOR_BYTES 0x1000u" \
+     "the port spaces the two otadata entries by 4 KiB"
+absent "$SOURCE" "zlib" "the port does not use an ordinary zlib CRC"
 have "$SOURCE" "ESP_OTA_IMG_PENDING_VERIFY" \
      "the port maps the IDF otadata states"
 have "$SOURCE" "esp_ota_get_partition_description" \

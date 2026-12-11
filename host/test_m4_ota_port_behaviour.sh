@@ -60,10 +60,10 @@ else
 fi
 
 count=$(grep -c '^PASS ' "$LOG")
-if [ "$count" -ge 58 ]; then
-    pass "the OTA port probe ran at least 58 checks ($count)"
+if [ "$count" -ge 68 ]; then
+    pass "the OTA port probe ran at least 68 checks ($count)"
 else
-    bad "the OTA port probe ran at least 58 checks (got $count)"
+    bad "the OTA port probe ran at least 68 checks (got $count)"
 fi
 
 if grep -qE '^[0-9]+ passed, 0 failed$' "$LOG"; then
@@ -81,6 +81,15 @@ for name in \
     "desc: a failed image verification is reported, not ignored" \
     "verify: verification uses the silent mode, not a printing mode" \
     "rollback: the model boots the only anti-rollback-qualified slot" \
+    "layout: entry 1 is not at offset 32" \
+    "layout: entry 1 is in the second 4 KiB sector" \
+    "layout: entry 0 is still unset" \
+    "layout: the bank reads the second sector" \
+    "layout: an unset first entry stays unset" \
+    "layout: the second entry is read with its CRC" \
+    "crc: the ROM function matches the pinned vectors" \
+    "crc: the pinned ROM CRC entry verifies" \
+    "crc: the zlib CRC entry is rejected" \
     "errors: a null bank is refused, not treated as success"; do
     if grep -Fq "PASS  $name" "$LOG"; then
         pass "covered: $name"

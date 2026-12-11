@@ -376,6 +376,21 @@ def self_test() -> int:
         if sample[OTADATA_SECTOR:OTADATA_SECTOR + 32] != ERASED_ENTRY:
             problems.append("entry 1 is not erased")
 
+        # Pinned known answers for esp_rom_crc32_le(UINT32_MAX, &seq, 4).
+        # These stop a silent revert to zlib.crc32(), whose values differ.
+        for seq, rom, zlib in ((0, 0xFFFFFFFF, 0x2144DF1C),
+                               (1, 0x4743989A, 0x99F8B879),
+                               (7, 0x6228C746, 0xBC93E7A5),
+                               (0xFFFFFFFF, 0x2144DF1C, 0xFFFFFFFF)):
+            if entry_crc(seq) != rom:
+                problems.append(f"ROM CRC vector for seq {seq:#x}")
+            if entry_crc(seq) == zlib:
+                problems.append(f"CRC for seq {seq:#x} is the zlib value")
+
+        kat = (out / "otadata-valid-otadata.bin").read_bytes()
+        if kat[28:32] != bytes((0x9A, 0x98, 0x43, 0x47)):
+            problems.append("the packed CRC is not the pinned ROM value")
+
         empty = (out / "otadata-empty-otadata.bin").read_bytes()
         if empty != b"\xFF" * OTADATA_SIZE:
             problems.append("empty otadata is not fully erased")
@@ -395,6 +410,8 @@ def self_test() -> int:
     print("PASS  the empty case is fully erased")
     print("PASS  the invalid-crc case carries a bad CRC")
     print("PASS  manifest hashes match the generated images")
+    print("PASS  pinned ROM CRC vectors match and differ from zlib")
+    print("PASS  the packed CRC uses the ROM convention")
     return 0
 
 

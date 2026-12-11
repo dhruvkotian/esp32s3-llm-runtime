@@ -18,6 +18,7 @@
 #include "m4_ota_port.h"
 #include "esp_flash_partitions.h"
 #include "esp_ota_ops.h"
+#include "esp_rom_crc.h"
 #include "port_fakes.h"
 
 static int failures;
@@ -259,6 +260,68 @@ static void test_otadata_sector_layout(void)
           "layout: the second entry is read with its CRC");
 }
 
+static void test_crc_convention(void)
+{
+    // Pinned known answers for esp_rom_crc32_le(UINT32_MAX, &seq, 4). These
+    // literals are the regression: a switch to zlib.crc32() or to a different
+    // inversion convention changes them. The zlib values are recorded too so
+    // the test cannot pass by accepting both conventions.
+    static const struct {
+        uint32_t seq;
+        uint32_t rom;
+        uint32_t zlib;
+    } vectors[] = {
+        {0u, 0xFFFFFFFFu, 0x2144DF1Cu},
+        {1u, 0x4743989Au, 0x99F8B879u},
+        {7u, 0x6228C746u, 0xBC93E7A5u},
+        {0xFFFFFFFFu, 0x2144DF1Cu, 0xFFFFFFFFu},
+    };
+
+    for (size_t i = 0; i < sizeof(vectors) / sizeof(vectors[0]); i++) {
+        uint32_t seq = vectors[i].seq;
+        uint32_t got = esp_rom_crc32_le(UINT32_MAX, (const uint8_t *)&seq,
+                                        sizeof(seq));
+        if (got != vectors[i].rom || vectors[i].rom == vectors[i].zlib) {
+            check(false, "crc: the ROM function matches the pinned vectors");
+            return;
+        }
+    }
+    check(true, "crc: the ROM function matches the pinned vectors");
+
+    // A literal ROM-convention entry must verify through the real port.
+    layout(true);
+    fake_part_t *otadata = fake_find_part(ESP_PARTITION_TYPE_DATA,
+                                          ESP_PARTITION_SUBTYPE_DATA_OTA);
+    check(otadata != NULL, "crc: the otadata partition exists");
+    if (otadata == NULL) {
+        return;
+    }
+
+    esp_ota_select_entry_t entry;
+    memset(&entry, 0, sizeof(entry));
+    entry.ota_seq = 1u;
+    entry.ota_state = ESP_OTA_IMG_VALID;
+    entry.crc = 0x4743989Au;
+
+    memset(otadata->data, 0xFF, sizeof(otadata->data));
+    memcpy(otadata->data, &entry, sizeof(entry));
+    otadata->data_len = sizeof(otadata->data);
+
+    m4_ota_bank_t bank;
+    check(m4_ota_port_read_bank(&bank, 1) && bank.slot[0].crc_ok,
+          "crc: the pinned ROM CRC entry verifies");
+
+    // The same entry carrying the ordinary zlib.crc32() value must be
+    // rejected. This is what stops a silent revert to zlib.
+    entry.crc = 0x99F8B879u;
+    memset(otadata->data, 0xFF, sizeof(otadata->data));
+    memcpy(otadata->data, &entry, sizeof(entry));
+    otadata->data_len = sizeof(otadata->data);
+
+    check(m4_ota_port_read_bank(&bank, 1) && !bank.slot[0].crc_ok,
+          "crc: the zlib CRC entry is rejected");
+}
+
 static void test_errors(void)
 {
     layout(true);
@@ -287,6 +350,7 @@ int main(void)
     test_verification_mode();
     test_rollback();
     test_otadata_sector_layout();
+    test_crc_convention();
     test_errors();
 
     printf("\n%d passed, %d failed\n", passes, failures);

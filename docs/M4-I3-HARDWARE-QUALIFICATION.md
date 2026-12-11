@@ -382,6 +382,18 @@ qualification, not an H4 production-root result. The two-slot consistency
 check requires both slots to be present and both HMACs to verify before the
 fallback and repair cases run.
 
+The H1 root is public. H2 using it demonstrates HMAC integration, the
+`K_state` derivation contract and storage integrity mechanics. It does not
+demonstrate authentication of the production root against an attacker, and it
+must never be reported as such.
+
+Two durability results are always reported separately. The `esp_restart()`
+boundary proves that the committed record and its HMAC survive a software
+reset. A physical power interruption proves the flash and NVS behaviour at an
+arbitrary cut point. The in-application hook only proves the ordering rule.
+Neither a board reset result nor a board power-cut result exists yet; a host
+model result does not substitute for either.
+
 | Test | Expected | Boot |
 |---|---|---|
 | Empty namespace | `BLANK`, counter 0 | first |
@@ -445,6 +457,17 @@ fake were corrected. The CRC covers only `ota_seq` and must use the ESP-IDF
 ROM convention (`esp_rom_crc32_le(UINT32_MAX, ...)`), which is not
 `zlib.crc32`; the case generator reproduces the ROM bits.
 
+Both corrections are pinned by permanent regressions, not only by behaviour
+coverage. `host/m4_ota_port_probe.c` writes a literal 32-byte entry whose CRC
+is the pinned ROM known answer and checks that the port accepts it, then writes
+the same entry with the ordinary `zlib.crc32` value and checks that the port
+rejects it. The probe also pins four ROM CRC vectors and asserts that they
+differ from the zlib values. `tools/m4_ota_qual_cases.py` pins the same vectors
+in its self-test. `host/test_m4_ota_port_behaviour.sh` requires those named
+checks, and `host/check_m4_ota_port.sh` requires the 4 KiB sector constant and
+the `esp_rom_crc32_le(UINT32_MAX, ...)` call. A revert to contiguous entries or
+to zlib fails the host gates.
+
 | Case | Expected observation | Model | Board |
 |---|---|---|---|
 | Empty otadata | `EMPTY`, counter 0 | initial scan, boot `ota_0` | host-probed |
@@ -492,6 +515,35 @@ procedure is not authorised by this repository, by a host gate or by CI.
 
 Host evidence is not hardware acceptance. H3 signature enforcement remains
 `BLOCKED` and live otadata, descriptor and image observation remain `PENDING`.
+
+### 7.4 H2/H3 hardware qualification milestone
+
+Status: **SOFTWARE COMPLETE; HARDWARE QUALIFICATION NOT STARTED**.
+
+H2 and H3 are complete enough to enter hardware qualification. Neither hardware
+milestone is complete. The following definition of done is the exit criterion;
+every item needs a board transcript recorded independently and reviewed, not a
+host result.
+
+| # | Definition of done | H2 | H3 | Current evidence |
+|---|---|---|---|---|
+| 1 | Real NVS persistence and recovery tested | required | - | host model only |
+| 2 | Two-slot state integrity verified | required | - | host model only |
+| 3 | OTA metadata read correctly from actual partitions | - | required | host model only |
+| 4 | Both OTA image descriptors inspected | - | required | host model only |
+| 5 | Image integrity checks pass | - | required | host model only |
+| 6 | Signature enforcement tested on a Secure Boot-enabled target | - | required | `BLOCKED`, no such target |
+| 7 | All hardware results independently recorded | required | required | not started |
+| 8 | Existing host regression remains green | required | required | `PASS` |
+
+The H2 public-root caveat in section 7.2 and the separate reset/power-cut
+reporting rule apply to every item. Item 6 needs a different sacrificial board
+with Secure Boot v2 enabled and a test key enrolled; Board A cannot satisfy it
+and no burn is authorised. Items 1 to 5 need explicit per-step authorisation, a
+verified full-flash backup and a sacrificial board.
+
+No M4 completion tag is created by this milestone. Gate 3 remains `BLOCKED`
+until the readiness review grants it separately.
 
 ## 8. Recovery instructions
 

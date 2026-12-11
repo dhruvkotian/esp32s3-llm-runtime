@@ -137,6 +137,10 @@ for case in empty-otadata valid-otadata invalid-crc two-populated-slots \
 done
 have "$CASES_TOOL" "separate 4 KiB sectors" \
      "the case tool mirrors the otadata sector layout"
+absent "$CASES_TOOL" "import zlib" \
+     "the case tool does not use an ordinary zlib CRC"
+have "$CASES_TOOL" "0x4743989A" \
+     "the case tool pins the ROM CRC known answer"
 have "$MAIN" "CASE_UNKNOWN_STATE" "the application classifies an unknown state"
 have "$MAIN" "CASE_MISSING_IMAGE" "the application classifies a missing image"
 have "$MAIN" "CASE_BAD_DESCRIPTOR" \
