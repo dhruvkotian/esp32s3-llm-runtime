@@ -23,6 +23,10 @@ POLICY="$DOCS/M4-I3-FAILURE-POLICY.md"
 FROZEN="$DOCS/M4-PROVISIONING.md"
 TAG=m4-design-baseline-v1
 TAG_SHA=d98aaa5c935afee98a5bbd712673bf458e6d2c05
+# SHA-256 of docs/M4-PROVISIONING.md at the frozen tag. The public snapshot
+# clone is shallow and does not carry the tag, so the revision-1 bytes are
+# pinned here as the reference that every clone can enforce.
+V1_SHA256=4018b560dbf571d890976ae2e8dae482885bd6cd568c177c30eddea6bcd70d15
 
 TMP=$(mktemp -d) || exit 1
 trap 'rm -rf "$TMP"' EXIT INT TERM
@@ -275,32 +279,46 @@ else
     bad "the derived artifacts cite the frozen design"
 fi
 
-# The annotated tag must not move.
+# The annotated tag must not move when this clone carries it. The public
+# snapshot clone does not, so the tag is an extra check rather than the only
+# reference for revision 1.
+TAG_PRESENT=0
 if git -C .. rev-parse "$TAG^{}" 2>/dev/null | grep -q "^$TAG_SHA$"; then
     pass "the frozen tag is unchanged"
+    TAG_PRESENT=1
 else
-    bad "the frozen tag is unchanged"
+    printf 'SKIP  the frozen tag is not present in this clone\n'
 fi
 
 # Revision 1 must be preserved byte-for-byte. Strip the revision banner and the
-# appended amendment, then compare with the tagged revision 1 file. A rewrite of
-# revision 1 fails this check even though the tag itself is unchanged.
+# appended amendment, then compare with the pinned revision-1 SHA-256. The pin
+# is the hash of the tagged file, so a shallow, tagless clone enforces the same
+# invariant. A rewrite of revision 1 fails even though the tag itself is
+# unchanged.
 FROZEN_V1="$TMP/frozen-v1.md"
 CURRENT_V1="$TMP/current-v1.md"
-if git -C .. show "$TAG^{}:docs/M4-PROVISIONING.md" >"$FROZEN_V1" 2>/dev/null; then
-    awk '
-        /<!-- design-revision-2-start -->/ { skip = 1; next }
-        /<!-- design-revision-2-end -->/   { skip = 0; next }
-        /<!-- design-amendment-a1-start -->/ { exit }
-        !skip { print }
-    ' "$FROZEN" >"$CURRENT_V1"
-    if cmp -s "$FROZEN_V1" "$CURRENT_V1"; then
-        pass "revision 1 is preserved; the amendment is additive"
-    else
-        bad "revision 1 is preserved; the amendment is additive"
-    fi
+awk '
+    /<!-- design-revision-2-start -->/ { skip = 1; next }
+    /<!-- design-revision-2-end -->/   { skip = 0; next }
+    /<!-- design-amendment-a1-start -->/ { exit }
+    !skip { print }
+' "$FROZEN" >"$CURRENT_V1"
+if [ "$(sha256sum "$CURRENT_V1" | cut -d' ' -f1)" = "$V1_SHA256" ]; then
+    pass "revision 1 matches the pinned bytes"
 else
-    bad "the tagged revision 1 can be read"
+    bad "revision 1 matches the pinned bytes"
+fi
+
+if [ "$TAG_PRESENT" -eq 1 ]; then
+    if git -C .. show "$TAG^{}:docs/M4-PROVISIONING.md" >"$FROZEN_V1" 2>/dev/null; then
+        if [ "$(sha256sum "$FROZEN_V1" | cut -d' ' -f1)" = "$V1_SHA256" ]; then
+            pass "the tagged revision 1 matches the pinned bytes"
+        else
+            bad "the tagged revision 1 matches the pinned bytes"
+        fi
+    else
+        bad "the tagged revision 1 can be read"
+    fi
 fi
 
 # The additive revision 2 must carry the adopted sequence and the new gate.
