@@ -151,6 +151,10 @@ jobs:
         working-directory: host
         run: make check-m4-ota-behaviour
 
+      - name: M4 H3 OTA observation qualification app host gate
+        working-directory: host
+        run: make check-m4-ota-port-qual
+
       - name: M4 device-package documentation host gate
         working-directory: host
         run: make check-m4-docs

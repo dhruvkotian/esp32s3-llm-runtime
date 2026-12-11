@@ -1,0 +1,15 @@
+# H3 OTA observation qualification application.
+#
+# Dedicated test layout with otadata, ota_0 and ota_1. This is not the frozen
+# Candidate A provisioning layout.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0x10000
+CONFIG_APP_REPRODUCIBLE_BUILD=y
+CONFIG_APP_EXCLUDE_PROJECT_VER_VAR=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# A PENDING_VERIFY image is observable on the next boot. The application never
+# calls mark-valid, so the state stays explicit.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

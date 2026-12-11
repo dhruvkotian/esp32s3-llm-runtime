@@ -1,6 +1,6 @@
 {
   "app_cmake_sha256": "90b9209c196ebbed9c997a251d8273dc99ff8b0a7398123350b0cfac9363865d",
-  "app_sha256": "4e1c7821f3c30c32c32ae38e9d2d71ffb511844671cbd50988bd7d8512800cd6",
+  "app_sha256": "5dd9eb58a0b3a2d2806d4ec87369ecd7bd7fe77c0834b2fb354985c39f538bc6",
   "board_validation": false,
   "compiler": "xtensa-esp-elf-gcc (crosstool-NG esp-14.2.0_20260121) 14.2.0",
   "core_source_sha256": "1c567cad5432fc98b45fbd520ec3a0d7d7165c295881eaffc80a406a319ef6bc",
@@ -11,7 +11,7 @@
   "main_source_sha256": "1a00e6d75db6849f1d592043f76630fb6a52eea614ae9de519b401dd8268d0b1",
   "note": "compile record only; not board validation and not independent third-party attestation",
   "port_header_sha256": "850742450a80b6c01cf143cf797a33b57bbfcfa189717d2824a921248467f483",
-  "port_source_sha256": "3a3844368ac925dfd78bfc4152ed7c244f2b859cadff6321f138708350ff8e2f",
+  "port_source_sha256": "f7a051c3d81828587f8ec2c12d623190aea87f86e60ae2db008385e7ad6f2917",
   "read_only": true,
   "reproducible_build": true,
   "result": "pass",

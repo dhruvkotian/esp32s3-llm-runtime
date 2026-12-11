@@ -242,6 +242,20 @@ check-m4-ota-port:
 check-m4-ota-behaviour:
 	./test_m4_ota_port_behaviour.sh
 
+# M4-I3 H3 OTA observation qualification application. Host-only structural
+# gate, crafted case matrix lifted through the real port and the pure model,
+# and the committed compile record. A pass is compile and host evidence, not an
+# H3 board result; signature enforcement needs a Secure Boot-capable board.
+check-m4-ota-port-qual:
+	./check_m4_ota_port_qual.sh
+
+# Rebuild the H3 application and refresh its compile record. Needs IDF_PATH to
+# name an ESP-IDF 5.4.4 checkout. --secure-write additionally builds the Secure
+# Boot v2 profile with an ephemeral key outside the repository.
+build-m4-ota-port-qual:
+	python3 ../tools/m4_ota_port_qual_build.py --write
+	python3 ../tools/m4_ota_port_qual_build.py --secure-write
+
 # M4-I3 device-package, qualification and replica notes.
 check-m4-docs:
 	./check_m4_docs.sh

@@ -417,6 +417,82 @@ A real power cut is not simulated by the in-application hook. The hook proves
 the ordering rule and the recovery path; the actual cut fixture is an H2
 hardware instrument and remains outstanding.
 
+### 7.3 H3 OTA observation
+
+Status: **IMPLEMENTED, HOST-GATED; HARDWARE EXECUTION NOT YET AUTHORISED**.
+**Signature enforcement on Board A is `BLOCKED`**.
+
+The compile-only `test_apps/m4_ota_port` proves the read-only mapping builds.
+It does not prove that a real otadata pair, a real app descriptor and a real
+image are classified correctly on a board. The H3 application is
+`test_apps/m4_ota_port_qualification`. It uses a dedicated test layout with
+`otadata`, `ota_0` and `ota_1` only, so it does not touch the frozen
+Candidate A provisioning layout.
+
+The application is strictly read-only. It reads the live partition table, both
+otadata entries, both app descriptors and both images through
+`components/m4_ota_port`, prints the observed bank, runs the pure
+`m4_ota_model` boot decision and reports whether the observed case agrees with
+the model. It never calls `esp_ota_set_boot_partition`,
+`esp_ota_mark_app_valid`, `esp_ota_write`, `esp_partition_write`,
+`esp_partition_erase` or `nvs_set`, and it writes no eFuse. It identifies the
+running slot but does not change it.
+
+The two otadata entries live in separate 4 KiB sectors at offsets `0x0000` and
+`0x1000`, not in adjacent 32-byte records. The earlier port read them
+contiguously; the H3 case probe found that defect and the port and its host
+fake were corrected. The CRC covers only `ota_seq` and must use the ESP-IDF
+ROM convention (`esp_rom_crc32_le(UINT32_MAX, ...)`), which is not
+`zlib.crc32`; the case generator reproduces the ROM bits.
+
+| Case | Expected observation | Model | Board |
+|---|---|---|---|
+| Empty otadata | `EMPTY`, counter 0 | initial scan, boot `ota_0` | host-probed |
+| Valid metadata / sequence | `POPULATED`, `slot0` valid, seq 1 | boot `ota_0` | host-probed |
+| Invalid CRC | `slot1` CRC 0 | never select the bad-CRC entry | host-probed |
+| Two populated slots | both present and verified | boot the higher sequence | host-probed |
+| `PENDING_VERIFY` | `slot0` pending | entry aborts on the next boot | host-probed |
+| Missing image | selected slot erased | do not select the missing image | host-probed |
+| Invalid descriptor | `slot1_desc=0` | do not select the corrupt descriptor | host-probed |
+| Invalid checksum | `slot1_desc=1`, `slot1_image=0` | do not select the failed image | host-probed |
+| Invalid signature | image verification fails | do not select the image | **BLOCKED** |
+| Unsupported state | `FAIL-CLOSED`, no selected slot | fail closed | host-probed |
+
+The signature row only becomes a signature verdict when the running
+configuration enforces Secure Boot signatures. Board A has Secure Boot
+disabled and no eFuse burn is authorised, so on Board A the application prints
+`SIGNATURE-ENFORCEMENT not-established` and
+`SIGNATURE-VERDICT not-claimed`. The descriptor and checksum rejections are
+integrity results, not signature results. Executing the signature row needs a
+different sacrificial board that has Secure Boot v2 enabled and a test key
+enrolled; that board and the enrolment authorisation do not exist yet.
+
+`test_apps/m4_ota_port_qualification/sdkconfig.secure.defaults` enables Secure
+Boot v2 and signed binaries for a build profile check. The signing key is
+generated ephemerally at build time outside the repository and is never
+committed. The secure record is
+`logs/m4/ota-port-qual/build-check-secure.json`. Building the profile does not
+prove that a board enforces the signature.
+
+The serial transcript ends with `OTA-Q: PASS` only when every observation case
+executed on that boot matches the pure model. The standard compile record is
+`logs/m4/ota-port-qual/build-check.json`, produced by
+`tools/m4_ota_port_qual_build.py --write`. The structural gate is
+`host/check_m4_ota_port_qual.sh`, run by `make check-m4-ota-port-qual`. The
+case matrix and otadata images are produced by `tools/m4_ota_qual_cases.py`;
+`host/m4_ota_qual_cases_probe.c` lifts each crafted image through the real port
+and the pure model so the matrix cannot drift from the implementation.
+
+To execute H3 on a sacrificial board, build and flash the dedicated layout
+after the full-flash backup is verified, stage each case with
+`tools/m4_ota_qual_cases.py --write`, capture the boot at `115200`, and store
+the transcript under `logs/m4/h3/` with the board MAC redacted. The signature
+case additionally requires the Secure Boot-capable board described above. This
+procedure is not authorised by this repository, by a host gate or by CI.
+
+Host evidence is not hardware acceptance. H3 signature enforcement remains
+`BLOCKED` and live otadata, descriptor and image observation remain `PENDING`.
+
 ## 8. Recovery instructions
 
 | Failure class | Action |

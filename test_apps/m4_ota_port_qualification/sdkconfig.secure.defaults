@@ -1,0 +1,20 @@
+# H3 Secure Boot profile for the OTA observation qualification.
+#
+# Layer this file over sdkconfig.defaults:
+#
+#   idf.py -B build-secure \
+#       -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.secure.defaults" \
+#       build
+#
+# The signing key is supplied by the build tool as an ephemeral file outside
+# the repository. Never commit a signing key. This profile proves that the
+# application is built with Secure Boot v2 and signed binaries enabled; it does
+# not prove that a board enforces the signature until a Secure Boot-capable
+# sacrificial board is used.
+CONFIG_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_V2_ENABLED=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+# The build tool overrides CONFIG_SECURE_BOOT_SIGNING_KEY with an ephemeral
+# path. The placeholder keeps the profile explicit for review.
+CONFIG_SECURE_BOOT_SIGNING_KEY="secure_boot_signing_key.pem"
+CONFIG_SECURE_BOOT_INSECURE=n

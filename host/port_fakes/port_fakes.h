@@ -46,7 +46,9 @@ extern int fake_hmac_calls;
 typedef struct {
     int present;
     esp_partition_t part;
-    uint8_t data[256];
+    // Large enough for the two 4 KiB otadata sectors, not just the 32-byte
+    // entries. The bootloader spaces the entries by SPI_SEC_SIZE.
+    uint8_t data[0x2000];
     size_t data_len;
     int desc_ok;
     uint32_t secure_version;

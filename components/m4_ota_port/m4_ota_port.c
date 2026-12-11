@@ -36,6 +36,10 @@ _Static_assert((unsigned)M4_OTA_IMG_ABORTED == (unsigned)ESP_OTA_IMG_ABORTED,
                "the model mirrors the IDF ABORTED state");
 
 #define M4_OTA_PORT_OTADATA_ENTRIES 2u
+// ESP-IDF keeps the two otadata entries in separate 4 KiB sectors. The
+// bootloader reads entry 0 at offset 0 and entry 1 at SPI_SEC_SIZE (0x1000),
+// not at offset 32. The host fake mirrors this layout.
+#define M4_OTA_PORT_OTADATA_SECTOR_BYTES 0x1000u
 
 static const esp_partition_subtype_t APP_SUBTYPES[M4_OTA_SLOTS] = {
     ESP_PARTITION_SUBTYPE_APP_OTA_0,
@@ -65,17 +69,20 @@ static bool read_otadata(esp_ota_select_entry_t entries[M4_OTA_PORT_OTADATA_ENTR
     const esp_partition_t *part = esp_partition_find_first(
         ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, NULL);
     if (part == NULL ||
-        part->size < sizeof(esp_ota_select_entry_t) * M4_OTA_PORT_OTADATA_ENTRIES) {
+        part->size <
+            M4_OTA_PORT_OTADATA_SECTOR_BYTES * M4_OTA_PORT_OTADATA_ENTRIES) {
         return false;
     }
 
-    uint8_t raw[sizeof(esp_ota_select_entry_t) * M4_OTA_PORT_OTADATA_ENTRIES];
-    esp_err_t rc = esp_partition_read(part, 0, raw, sizeof(raw));
-    if (rc != ESP_OK) {
-        return false;
+    for (unsigned i = 0; i < M4_OTA_PORT_OTADATA_ENTRIES; i++) {
+        esp_err_t rc = esp_partition_read(
+            part, i * M4_OTA_PORT_OTADATA_SECTOR_BYTES, &entries[i],
+            sizeof(entries[i]));
+        if (rc != ESP_OK) {
+            memset(entries, 0, sizeof(*entries) * M4_OTA_PORT_OTADATA_ENTRIES);
+            return false;
+        }
     }
-    memcpy(entries, raw, sizeof(raw));
-    memset(raw, 0, sizeof(raw));
     return true;
 }
 

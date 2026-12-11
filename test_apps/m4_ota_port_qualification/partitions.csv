@@ -1,0 +1,19 @@
+# H3 qualification test layout: otadata, ota_0 and ota_1.
+#
+# This is a dedicated test layout. It is not the frozen Candidate A
+# provisioning layout and it must never be used for a production image.
+#
+# The partition table sits at 0x10000 so the signed Secure Boot v2 bootloader
+# (about 40 KiB with its signature sector) fits below it. The application
+# partitions move to 0x20000 so nvs and otadata can follow the table.
+#
+#   nvs      0x011000  0x004000
+#   otadata  0x015000  0x002000
+#   ota_0    0x020000  0x300000
+#   ota_1    0x0320000 0x300000
+#
+# Name,     Type, SubType, Offset,   Size,     Flags
+nvs,        data, nvs,     0x11000,  0x4000,
+otadata,    data, ota,     0x15000,  0x2000,
+ota_0,      app,  ota_0,   0x20000,  0x300000,
+ota_1,      app,  ota_1,   0x320000, 0x300000,

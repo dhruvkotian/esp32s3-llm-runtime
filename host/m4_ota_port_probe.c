@@ -16,6 +16,7 @@
 
 #include "m4_ota_model.h"
 #include "m4_ota_port.h"
+#include "esp_flash_partitions.h"
 #include "esp_ota_ops.h"
 #include "port_fakes.h"
 
@@ -227,6 +228,37 @@ static void test_rollback(void)
           "rollback: a VALID entry stays valid");
 }
 
+static void test_otadata_sector_layout(void)
+{
+    layout(true);
+    fake_set_otadata(UINT32_MAX, ESP_OTA_IMG_UNDEFINED, 0,
+                     7u, ESP_OTA_IMG_VALID, 1);
+
+    fake_part_t *otadata = fake_find_part(ESP_PARTITION_TYPE_DATA,
+                                          ESP_PARTITION_SUBTYPE_DATA_OTA);
+    check(otadata != NULL, "layout: the otadata partition exists");
+    if (otadata != NULL) {
+        esp_ota_select_entry_t *first =
+            (esp_ota_select_entry_t *)otadata->data;
+        esp_ota_select_entry_t *second =
+            (esp_ota_select_entry_t *)(otadata->data + 0x1000);
+        check(otadata->data[32] == 0xFF,
+              "layout: entry 1 is not at offset 32");
+        check(second->ota_seq == 7u,
+              "layout: entry 1 is in the second 4 KiB sector");
+        check(first->ota_seq == UINT32_MAX,
+              "layout: entry 0 is still unset");
+    }
+
+    m4_ota_bank_t bank;
+    check(m4_ota_port_read_bank(&bank, 1),
+          "layout: the bank reads the second sector");
+    check(bank.slot[0].ota_seq == UINT32_MAX && !bank.slot[0].crc_ok,
+          "layout: an unset first entry stays unset");
+    check(bank.slot[1].ota_seq == 7u && bank.slot[1].crc_ok,
+          "layout: the second entry is read with its CRC");
+}
+
 static void test_errors(void)
 {
     layout(true);
@@ -254,6 +286,7 @@ int main(void)
     test_descriptor_and_image();
     test_verification_mode();
     test_rollback();
+    test_otadata_sector_layout();
     test_errors();
 
     printf("\n%d passed, %d failed\n", passes, failures);

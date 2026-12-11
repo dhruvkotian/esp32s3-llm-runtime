@@ -371,8 +371,13 @@ void fake_set_otadata(uint32_t seq0, uint32_t state0, int valid0,
             entries[i].crc = 0xDEADBEEFu;
         }
     }
-    memcpy(part->data, entries, sizeof(entries));
-    part->data_len = sizeof(entries);
+    // ESP-IDF stores the two entries in separate 4 KiB sectors. Mirroring the
+    // real layout is what lets the host probe catch a port that reads them
+    // contiguously.
+    memset(part->data, 0xFF, sizeof(part->data));
+    memcpy(part->data, &entries[0], sizeof(entries[0]));
+    memcpy(part->data + 0x1000, &entries[1], sizeof(entries[1]));
+    part->data_len = sizeof(part->data);
 }
 
 const esp_partition_t *esp_ota_get_running_partition(void)
