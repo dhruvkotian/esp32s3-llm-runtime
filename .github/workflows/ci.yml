@@ -151,6 +151,10 @@ jobs:
         working-directory: host
         run: make check-m4-docs
 
+      - name: M4 H1 entropy and HMAC probe host gate
+        working-directory: host
+        run: make check-m4-h1-probes
+
       - name: M4 Gate 3 readiness fixture host gate
         working-directory: host
         run: make check-m4-gate3-fixtures

@@ -1,0 +1,8 @@
+# H1 HMAC known-answer probe.
+#
+# Reproducible build so the application binary hash is stable across clean
+# rebuilds of the same sources.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
+CONFIG_APP_EXCLUDE_PROJECT_VER_VAR=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192

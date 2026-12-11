@@ -1,0 +1,22 @@
+Read-only eFuse extract, captured 2026-12-11. MAC redacted from public evidence.
+
+WR_DIS (BLOCK0)                                    Disable programming of individual eFuses           = 33555456 R/W (0x02000400)
+RD_DIS (BLOCK0)                                    Disable reading from BlOCK4-10                     = 4 R/W (0b0000100)
+SPI_BOOT_CRYPT_CNT (BLOCK0)                        Enables flash encryption when 1 or 3 bits are set  = Disable R/W (0b000)
+KEY_PURPOSE_0 (BLOCK0)                             Purpose of Key0                                    = USER R/W (0x0)
+KEY_PURPOSE_1 (BLOCK0)                             Purpose of Key1                                    = USER R/W (0x0)
+KEY_PURPOSE_2 (BLOCK0)                             Purpose of Key2                                    = HMAC_UP R/- (0x8)
+KEY_PURPOSE_3 (BLOCK0)                             Purpose of Key3                                    = USER R/W (0x0)
+KEY_PURPOSE_4 (BLOCK0)                             Purpose of Key4                                    = USER R/W (0x0)
+KEY_PURPOSE_5 (BLOCK0)                             Purpose of Key5                                    = USER R/W (0x0)
+SECURE_BOOT_EN (BLOCK0)                            Set this bit to enable secure boot                 = False R/W (0b0)
+DIS_DOWNLOAD_MODE (BLOCK0)                         Set this bit to disable download mode (boot_mode[3 = False R/W (0b0)
+SECURE_VERSION (BLOCK0)                            Secure version (used by ESP-IDF anti-rollback feat = 0 R/W (0x0000)
+
+BLOCK_KEY2 (BLOCK6)
+            Key2 or user data                                 
+   = ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? -/- 
+
+BLOCK_KEY3 (BLOCK7)
+               Key3 or user data                                 
+   = 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 R/W 

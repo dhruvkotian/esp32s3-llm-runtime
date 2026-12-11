@@ -128,10 +128,15 @@ static stats_t analyse(const uint8_t *buf, size_t len)
             prev = cur;
         }
         {
+            // Runs of a fair independent bit sequence: each adjacent pair
+            // differs with probability 1/2, so R = 1 + Binomial(n - 1, 1/2).
+            // Mean (n+1)/2, variance (n-1)/4. The previous (2n-1)/3 mean is the
+            // conditional Wald-Wolfowitz form, which does not apply here and
+            // biased every random sample to a large negative z score.
             double n = (double)(len * 8u);
             double runs = (double)transitions + 1.0;
-            double mean = (2.0 * n - 1.0) / 3.0;
-            double var = (16.0 * n - 29.0) / 90.0;
+            double mean = (n + 1.0) / 2.0;
+            double var = (n - 1.0) / 4.0;
             s.runs_z = (runs - mean) / (var > 0.0 ? sqrt(var) : 1.0);
         }
     }

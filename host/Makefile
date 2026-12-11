@@ -53,6 +53,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-m4-identity check-m4-record check-m4-release-auth \
         check-m4-ota check-m4-ota-port check-m4-state-behaviour \
         check-m4-ota-behaviour check-m4-docs check-m4-gate3-fixtures \
+        check-m4-h1-probes \
         check-m4-structural-secure \
         atomicity clean build-m4-dsign-device
 
@@ -233,6 +234,12 @@ check-m4-ota-behaviour:
 # M4-I3 device-package, qualification and replica notes.
 check-m4-docs:
 	./check_m4_docs.sh
+
+# M4-I3 H1 entropy and HMAC probe consistency. Keeps the corrected runs
+# statistic, the HMAC path and the committed H1 record aligned. Host only; the
+# board result is logs/m4/h1/, not this gate.
+check-m4-h1-probes:
+	./check_m4_h1_probes.sh
 
 # M4-I3 secure-profile structural checker regression. Needs ESP-IDF for
 # gen_esp32part.py; without IDF_PATH the script reports SKIP and exits 0.

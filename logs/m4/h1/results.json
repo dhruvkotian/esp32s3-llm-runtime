@@ -1,0 +1,116 @@
+{
+  "schema": "m4-i3-h1-hardware/v1",
+  "phase": "H1",
+  "captured_utc": "2026-12-11T18:11:01Z",
+  "board": {
+    "name": "Board A",
+    "role": "sacrificial qualification board; deployment target",
+    "module": "ESP32-S3-WROOM-1-N16R8",
+    "chip": "ESP32-S3 QFN56 revision v0.2",
+    "cores": 2,
+    "psram": "8 MB embedded",
+    "flash_bytes": 16777216,
+    "identifiers": "redacted from public evidence"
+  },
+  "firmware": {
+    "idf": "ESP-IDF v5.4.4",
+    "entropy_probe": {
+      "project": "m4_entropy_probe",
+      "app_sha256": "76d12d694555ef43063346e990afc4d667d551494e482703e9767f51e9f20746",
+      "transcript": "entropy-probe.txt",
+      "transcript_sha256": "a81b85ad36cee6bce543908a8feedf5cc84993ce06da28586ee5667e13183947"
+    },
+    "hmac_probe": {
+      "project": "m4_hmac_probe",
+      "app_sha256": "a66e0186b31530138b2a60702e947886f4fd386ca15948ffc7865db5019c6ea6",
+      "transcript": "hmac-probe.txt",
+      "transcript_sha256": "1e6d2c8ae2f07aa2109d6c3ff318d7f4266a074e1351925296879b5dabf763be"
+    },
+    "flash_method": "application only at 0x10000; bootloader and partition table untouched"
+  },
+  "backup": {
+    "kind": "full flash, 0x0-0x1000000",
+    "bytes": 16777216,
+    "mode": "0600",
+    "sha256": "7ab98a645b4899fc10b6eee5fc46ed1ed109401496874025e0d1ef52a8f1a508",
+    "location": "station-side backup directory, not committed",
+    "verified_before_flash": true
+  },
+  "efuse_read_only": {
+    "secure_boot_en": false,
+    "secure_version": 0,
+    "spi_boot_crypt_cnt": "Disable",
+    "dis_download_mode": false,
+    "key_purpose_2": "HMAC_UP (8)",
+    "key2_read_write": "read protected, write protected",
+    "rd_dis": "0x00000004",
+    "wr_dis": "0x02000400",
+    "key_purpose_3": "USER (0), blank",
+    "key_purpose_0_1_4_5": "USER (0), blank"
+  },
+  "entropy": {
+    "verdict": "PASS",
+    "sample_bytes": 4096,
+    "window_runs": 3,
+    "statistic": "runs of a fair independent bit sequence: R = 1 + Binomial(n-1, 1/2), mean (n+1)/2, variance (n-1)/4",
+    "probe_bug_found": "the first build used the conditional Wald-Wolfowitz mean (2n-1)/3 and variance (16n-29)/90, which does not apply to this run count and produced runs_z near -70",
+    "samples": [
+      {"phase": "early", "ones": 0.500610, "chi2": 247.38, "r": 0.006284, "dups": 0, "runs_z": -0.31, "verdict": "PASS"},
+      {"phase": "window[1]", "ones": 0.497131, "chi2": 263.62, "r": 0.012482, "dups": 0, "runs_z": -0.48, "verdict": "PASS"},
+      {"phase": "window[2]", "ones": 0.502258, "chi2": 257.62, "r": -0.003905, "dups": 0, "runs_z": 0.90, "verdict": "PASS"},
+      {"phase": "window[3]", "ones": 0.495697, "chi2": 256.62, "r": -0.010831, "dups": 0, "runs_z": 0.61, "verdict": "PASS"}
+    ]
+  },
+  "hmac": {
+    "verdict": "PASS",
+    "key_id": "HMAC_KEY2",
+    "key_purpose": "HMAC_UP (8)",
+    "burned_root": "public qualification KAT root 0x00..0x1f from test_apps/m4_dsign_qualification/main/m4q_test_key.h",
+    "burned_root_sha256": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+    "domain": "m4/provisioning-state/v1",
+    "fields_bytes": 96,
+    "fields_sha256": "06ff0b348ef7f9785dc465afde6447eaddb1c17b3d84bf30632950c5e5e05cce",
+    "k_state": "e07762ae2ec90b2c69e13580baf6003c2403fc72455a89ea4362438c67af69ed",
+    "device_tag": "9be3695433257654c7571f8fe4f91d9f13ab6e2ce4d62d2fd6d56956271d4ebc",
+    "station_recompute": "PASS",
+    "station_tag_source": "HMAC-SHA256(K_state, fields) in host Python",
+    "determinism": "PASS",
+    "domain_separation": "PASS",
+    "wrong_purpose_refused": "PASS (HMAC_KEY0 at purpose USER)",
+    "independent_cross_check": "K_state equals the KAT recorded in logs/m4/gate3-readiness/dsign-qualification/key2-burn-7ce8b1b047a4.txt"
+  },
+  "root_identity_finding": {
+    "finding": "the custody fixture d_root.bin is not the key burned into Board A KEY2",
+    "custody_d_root_sha256": "61e44330cb2d870d20de1eaed4f0728b34e73d0dca13e3ccc1eae61dcbcf24c5",
+    "custody_d_root_k_state": "53358df556396141a20c5909980a434c0730629bf7c196727db1860e9d4091d9",
+    "custody_d_root_tag": "0b7ae53ea0b6a164a1b1c22452052684bf9c47bc45a57b16d511b4725e79ae6c",
+    "matches_burned_root": false,
+    "key2_state": "read and write protected; the burned value cannot be replaced",
+    "consequence": "H1 qualifies the HMAC peripheral against the burned KAT root. It does not qualify a station custody root. H4 on this board cannot use d_root.bin and must either use the burned KAT root as an explicit test root or run on a different board. H4 remains BLOCKED until that is decided."
+  },
+  "claim_boundary": {
+    "proves": [
+      "esp_fill_random health statistics pass on this board with the corrected runs statistic",
+      "esp_hmac_calculate uses KEY2 in upstream HMAC_UP mode",
+      "the exact domain and 96-byte field vector produce a deterministic, domain-separated tag",
+      "a USER-purpose key is refused"
+    ],
+    "does_not_prove": [
+      "production D_ROOT behaviour or confidentiality",
+      "resistance to an attacker who knows the public KAT root",
+      "NVS durability or a state transition (H2)",
+      "that the port wires the same bytes on the device (the host probe checks that)",
+      "any Gate 3 result; Gate 3 remains BLOCKED"
+    ]
+  },
+  "irreversible_operations": false,
+  "restore": {
+    "performed": true,
+    "method": "full 16 MiB flash write at 0x0 from the verified backup",
+    "boot_project_after_restore": "m4_dsign_qualification",
+    "efuse_unchanged": true,
+    "transcript": "post-restore.txt",
+    "transcript_sha256": "024daa92debbde04fed26afb39e3bb746657f010989a576985bd6dc78aec0ce6"
+  },
+  "note": "H1 is read-only with respect to eFuse. Only the application at 0x10000 was written, and the full-flash backup was verified before the write. The backup was restored after the evidence capture."
+}

@@ -127,9 +127,11 @@ plaintext reaches the loader, not that the DEK is unwrapped last.
 
 Destructive. Sacrificial board only. Test keys only. Every burn is logged before
 and after and read back raw. The station burns the test `D_ROOT` into `KEY2`.
-Board A scope note, 2026-12-11: Board A already has the test `D_ROOT` in `KEY2`
-under Decision 2, so `HQ-3.2` is a read-only verification there. A blank
-sacrificial board still performs the burn. The verified provisioning firmware
+Board A scope note, 2026-12-11: Board A already has a test HMAC root in `KEY2`
+under Decision 2, so `HQ-3.2` is a read-only verification there. That root is
+the public qualification KAT vector `0x00..0x1f` from `m4q_test_key.h`, not the
+custody fixture `d_root.bin`; see section 7.1. A blank sacrificial board still
+performs the burn. The verified provisioning firmware
 burns the test DS HMAC key into `KEY3` at
 HQ-3.10, after Secure Boot is enabled. The station must not burn `KEY3` or
 `WR_DIS.RD_DIS` before that point.
@@ -278,8 +280,10 @@ Ordering constraints:
 2. H3 needs a test layout with `otadata`, `ota_0` and `ota_1`. Signed-image
    enforcement is not proved until H6 enables Secure Boot, so H3 observation
    may run earlier and the signature verdict is completed in H6.
-3. H4 needs a burned test `D_ROOT` and a committed identity. H5 needs the
-   verified provisioning firmware and the `KEY3` burn.
+3. H4 needs a burned test `D_ROOT` and a committed identity. On Board A the
+   burned root is the public KAT vector, not `d_root.bin`, so H4 there must
+   name that root explicitly or move to a different board. See section 7.1.
+   H5 needs the verified provisioning firmware and the `KEY3` burn.
 4. H6 is the destructive Gate 3 block. H7 starts only after H6 passes and the
    production image is signed.
 5. H2 and H3 are not evidence for H4, H5 or H6. A host model or a software KAT
@@ -298,6 +302,43 @@ Two limits are explicit:
 No phase below is executed by this repository, a host gate or CI. Execution
 requires the Gate 3 readiness review to read `READY` and each irreversible step
 to have named operator authorisation.
+
+### 7.1 H1 result on Board A, 2026-12-11
+
+Verdict: **PASS**, for the entropy health check and the HMAC peripheral
+known-answer test. The record is `logs/m4/h1/`, with the raw transcripts
+`entropy-probe.txt` and `hmac-probe.txt` and the machine-readable
+`results.json`. Board identifiers are redacted from the public record.
+
+Entropy. The first build failed with `runs_z` near -70 on every sample. The
+defect was in the probe, not the silicon: it used the conditional
+Wald-Wolfowitz mean `(2n-1)/3` and variance `(16n-29)/90` for a run count that
+is actually `1 + Binomial(n-1, 1/2)`. The corrected mean is `(n+1)/2` and the
+corrected variance is `(n-1)/4`. The early sample and three window samples then
+passed. `host/check_m4_h1_probes.sh` checks the corrected statistic and the
+probe entry points so the fix cannot silently regress.
+
+HMAC. `esp_hmac_calculate` used `KEY2` in upstream `HMAC_UP` mode. The 24-byte
+domain `m4/provisioning-state/v1` and the 96-byte field vector produced
+`K_state = e07762ae...69ed` and tag `9be36954...4ebc`. The station recomputed
+the same tag from the burned root, the tag was deterministic across three runs,
+the `v2` domain separated, and `HMAC_KEY0` at purpose `USER` was refused. The
+`K_state` value also matches the independent KAT written when `KEY2` was
+burned.
+
+Root identity. Board A's `KEY2` holds the public qualification KAT vector
+`0x00..0x1f`, not the custody fixture `~/.m4-gate3-testkeys/d_root.bin`.
+Against that custody fixture the expected tag would be `0b7ae53e...ae6c`,
+which does not match the device. `KEY2` is read and write protected, so the
+burned value cannot be replaced. H1 therefore qualifies the peripheral and the
+derivation against the burned test root; it does not qualify a station custody
+root. H4 on Board A must either use the burned KAT root as an explicitly named
+test root or move to another board, and H4 stays `BLOCKED` until that choice is
+recorded.
+
+H1 does not prove production-root confidentiality or resistance to an attacker
+who knows the public KAT root. It does not prove NVS durability or a state
+transition (H2), and it does not unblock Gate 3.
 
 ## 8. Recovery instructions
 
