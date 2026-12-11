@@ -1,0 +1,87 @@
+# M4-I1 factory baseline manifest, manifest_version 1.
+#
+# Frozen for the blank ESP32-S3 development board: revision 0.2, wafer 0.2,
+# block 1.3, 16 MiB flash. Every checked eFuse field is expected zero and every
+# key block is expected blank. Freeze a new file per batch from the read-only
+# inventory. Unknown, missing or out-of-range fields fail closed.
+#
+# The canonical defaults are emitted by:
+#   host/build/m4_preflight_probe --emit-manifest
+manifest_version = 1
+chip.model = 9
+chip.revision_major = 0
+chip.revision_minor = 2
+chip.wafer_major = 0
+chip.wafer_minor = 2
+chip.blk_major = 1
+chip.blk_minor = 3
+flash.size_bytes = 16777216
+flash.spi_boot_crypt_cnt = 0
+efuse.secure_version = 0
+efuse.soft_dis_jtag = 0
+bit.WR_DIS_RD_DIS = 0
+bit.WR_DIS_DIS_ICACHE = 0
+bit.WR_DIS_SPI_BOOT_CRYPT_CNT = 0
+bit.WR_DIS_SECURE_BOOT_EN = 0
+bit.WR_DIS_SECURE_BOOT_KEY_REVOKE0 = 0
+bit.WR_DIS_SECURE_BOOT_KEY_REVOKE1 = 0
+bit.WR_DIS_SECURE_BOOT_KEY_REVOKE2 = 0
+bit.WR_DIS_KEY_PURPOSE_0 = 0
+bit.WR_DIS_KEY_PURPOSE_1 = 0
+bit.WR_DIS_KEY_PURPOSE_2 = 0
+bit.WR_DIS_KEY_PURPOSE_3 = 0
+bit.WR_DIS_KEY_PURPOSE_4 = 0
+bit.WR_DIS_KEY_PURPOSE_5 = 0
+bit.WR_DIS_SECURE_VERSION = 0
+bit.WR_DIS_DIS_USB_OTG_DOWNLOAD_MODE = 0
+bit.WR_DIS_BLOCK_USR_DATA = 0
+bit.WR_DIS_BLOCK_KEY0 = 0
+bit.WR_DIS_BLOCK_KEY1 = 0
+bit.WR_DIS_BLOCK_KEY2 = 0
+bit.WR_DIS_BLOCK_KEY3 = 0
+bit.WR_DIS_BLOCK_KEY4 = 0
+bit.WR_DIS_BLOCK_KEY5 = 0
+bit.WR_DIS_BLOCK_SYS_DATA2 = 0
+bit.RD_DIS_BLOCK_KEY0 = 0
+bit.RD_DIS_BLOCK_KEY1 = 0
+bit.RD_DIS_BLOCK_KEY2 = 0
+bit.RD_DIS_BLOCK_KEY3 = 0
+bit.RD_DIS_BLOCK_KEY4 = 0
+bit.RD_DIS_BLOCK_KEY5 = 0
+bit.RD_DIS_BLOCK_SYS_DATA2 = 0
+bit.SECURE_BOOT_EN = 0
+bit.SECURE_BOOT_KEY_REVOKE0 = 0
+bit.SECURE_BOOT_KEY_REVOKE1 = 0
+bit.SECURE_BOOT_KEY_REVOKE2 = 0
+bit.DIS_ICACHE = 0
+bit.DIS_DCACHE = 0
+bit.DIS_DOWNLOAD_ICACHE = 0
+bit.DIS_DOWNLOAD_DCACHE = 0
+bit.DIS_FORCE_DOWNLOAD = 0
+bit.DIS_USB_OTG = 0
+bit.DIS_TWAI = 0
+bit.DIS_APP_CPU = 0
+bit.DIS_PAD_JTAG = 0
+bit.DIS_DOWNLOAD_MANUAL_ENCRYPT = 0
+bit.DIS_USB_JTAG = 0
+bit.DIS_USB_SERIAL_JTAG = 0
+bit.STRAP_JTAG_SEL = 0
+bit.USB_PHY_SEL = 0
+bit.DIS_DOWNLOAD_MODE = 0
+bit.DIS_USB_SERIAL_JTAG_DOWNLOAD_MODE = 0
+bit.DIS_USB_OTG_DOWNLOAD_MODE = 0
+bit.DIS_DIRECT_BOOT = 0
+key.0.purpose = 0
+key.0.empty = 1
+key.1.purpose = 0
+key.1.empty = 1
+key.2.purpose = 0
+key.2.empty = 1
+key.3.purpose = 0
+key.3.empty = 1
+key.4.purpose = 0
+key.4.empty = 1
+key.5.purpose = 0
+key.5.empty = 1
+block.BLOCK_USR_DATA.empty = 1
+block.BLOCK_SYS_DATA2.empty = 1

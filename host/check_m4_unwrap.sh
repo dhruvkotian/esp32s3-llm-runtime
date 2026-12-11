@@ -1,0 +1,167 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# M4-I3 D_UNWRAP storage record gate.
+#
+# Builds the pure record module with sanitizers, runs the fixture matrix, and
+# proves at the source level that the module has no flash, eFuse, NVS, OTA or
+# mbedTLS dependency and no write, burn or espefuse symbol.
+#
+# It also cross-checks the header and AAD bytes against a real AES-256-GCM
+# known-answer vector. The C probe prints the 28-byte header and 47-byte AAD;
+# Python seals a fixed plaintext with that AAD and compares the ciphertext and
+# tag with a committed vector. This ties the record's AAD construction to a real
+# GCM implementation even though the host fixture uses a test AEAD.
+#
+# Run from host/: ./check_m4_unwrap.sh
+
+set -u
+
+CC=${CC:-cc}
+PROVDIR=../components/m4_provisioning
+SRC="$PROVDIR/m4_unwrap.c"
+
+SAN=""
+if printf 'int main(void){return 0;}\n' | \
+   "$CC" -x c -fsanitize=address,undefined -o /dev/null - >/dev/null 2>&1; then
+    SAN="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+    echo "sanitizers: address,undefined ($CC)"
+else
+    echo "sanitizers: unavailable ($CC); running the same cases unsanitized"
+fi
+
+mkdir -p build
+# shellcheck disable=SC2086
+"$CC" $SAN -O1 -std=gnu11 -Wall -Wextra -Werror \
+    -I../src -I"$PROVDIR/include" \
+    -o build/m4_unwrap_probe m4_unwrap_probe.c \
+    $SRC ../src/secure/rt_sec_format.c || exit 1
+
+ASAN_OPTIONS=detect_leaks=0 ./build/m4_unwrap_probe || exit 1
+
+fail=0
+pass() { printf 'PASS  %s\n' "$1"; }
+bad()  { printf 'FAIL  %s\n' "$1"; fail=1; }
+blocked() { printf 'BLOCKED  %s\n' "$1"; fail=1; }
+
+# The host record module must not reference a hardware, storage or crypto
+# library symbol.
+if nm build/m4_unwrap_probe 2>/dev/null | \
+        grep -qE 'esp_efuse|esp_ota|esp_partition|nvs_|esp_flash|mbedtls|esp_hmac|esp_random'; then
+    bad "host record binary has no hardware or storage symbol"
+    nm build/m4_unwrap_probe | \
+        grep -E 'esp_efuse|esp_ota|esp_partition|nvs_|esp_flash|mbedtls|esp_hmac|esp_random' >&2
+else
+    pass "host record binary has no hardware or storage symbol"
+fi
+
+# The record module must stay free of hardware headers and error codes.
+if grep -nE 'esp_efuse|esp_err|esp_flash|esp_ota|esp_partition|nvs_|esp_system|mbedtls|esp_hmac|esp_random' \
+        "$SRC" "$PROVDIR/include/m4_unwrap.h"; then
+    bad "record module is hardware independent"
+else
+    pass "record module is hardware independent"
+fi
+
+# No write, protect, commit, burn or flash API anywhere in the component.
+BANNED='esp_efuse_write_field_blob|esp_efuse_write_field_bit|esp_efuse_write_block|esp_efuse_batch_write_begin|esp_efuse_batch_write_commit|esp_efuse_set_key_dis_write|esp_efuse_set_key_dis_read|esp_efuse_set_write_protect|esp_efuse_set_read_protect|esp_efuse_update_secure_version|esp_efuse_utility_write|esp_efuse_utility_burn|esp_ota_set_boot_partition|esp_ota_mark_app_valid_cancel_rollback|nvs_set|nvs_commit|nvs_erase|esp_partition_write|esp_partition_erase|esp_flash_write|espefuse'
+
+# Strip line comments: the OTA model documents the IDF functions it mirrors.
+STRIPPED=build/m4_unwrap_stripped
+rm -rf "$STRIPPED"
+mkdir -p "$STRIPPED"
+for f in $(find "$PROVDIR" -type f \( -name '*.c' -o -name '*.h' \)); do
+    sed 's://.*$::' "$f" > "$STRIPPED/$(basename "$f")"
+done
+
+if grep -nE "$BANNED" "$STRIPPED"/*.c "$STRIPPED"/*.h ; then
+    bad "no write, burn, OTA or storage API in the component"
+else
+    pass "no write, burn, OTA or storage API in the component"
+fi
+
+# The new sources and the plan must be ASCII with no em dashes.
+if LC_ALL=C grep -nP '[^\x00-\x7F]' "$SRC" "$PROVDIR/include/m4_unwrap.h" \
+        m4_unwrap_probe.c check_m4_unwrap.sh ../docs/M4-I3-PLAN.md; then
+    bad "ASCII only, no em dashes"
+else
+    pass "ASCII only, no em dashes"
+fi
+
+# Known-answer cross-check. The probe prints the header and AAD bytes; Python
+# reproduces the AES-256-GCM seal and compares a committed vector.
+VECTOR=$(ASAN_OPTIONS=detect_leaks=0 ./build/m4_unwrap_probe --vector) || {
+    bad "emit the known-answer header and AAD"
+    VECTOR=""
+}
+HEADER_HEX=$(printf '%s\n' "$VECTOR" | sed -n 's/^header //p')
+AAD_HEX=$(printf '%s\n' "$VECTOR" | sed -n 's/^aad //p')
+
+if python3 - "$HEADER_HEX" "$AAD_HEX" <<'EOF'
+import sys
+
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+except ImportError:
+    print("BLOCKED  python cryptography is unavailable")
+    sys.exit(2)
+
+header_hex, aad_hex = sys.argv[1], sys.argv[2]
+domain = b"m4/d-unwrap-blob/v1"
+expected_header = bytes.fromhex(
+    "4d345542"          # magic M4UB
+    "0001"              # format_version 1
+    "0001"              # device_key_generation 1
+    "01"                # key_algorithm RSA-3072 PKCS#8
+    "00"                # flags 0
+    "000102030405060708090a0b"  # nonce 00..0b
+    "0000"              # reserved 0
+    "00000040")         # ciphertext_len 64
+
+if header_hex != expected_header.hex():
+    print(f"FAIL  header mismatch: {header_hex}")
+    sys.exit(1)
+if aad_hex != (domain + expected_header).hex():
+    print(f"FAIL  AAD mismatch: {aad_hex}")
+    sys.exit(1)
+
+key = bytes(range(32))
+nonce = bytes(range(12))
+plain = bytes(((i * 13 + 7) & 0xFF) for i in range(64))
+expected_ct = bytes.fromhex(
+    "4016f735fead9779e23d1e1d1259c5a7543276cafb637a4e072bbce36ee98d28"
+    "a6a46f327429e79a7bb856dbcbd7755299ddf113f16e6608e07bd31f0bc3d8d4")
+expected_tag = bytes.fromhex("8ddafc555eaff25a61d00481164fe20a")
+
+sealed = AESGCM(key).encrypt(nonce, plain, domain + expected_header)
+if sealed != expected_ct + expected_tag:
+    print("FAIL  AES-256-GCM known-answer mismatch")
+    sys.exit(1)
+
+try:
+    AESGCM(key).decrypt(nonce, sealed, (domain + expected_header)[:-1] + b"X")
+except Exception:
+    pass
+else:
+    print("FAIL  a tampered AAD was accepted")
+    sys.exit(1)
+
+print("PASS  header and AAD match the AES-256-GCM known-answer vector")
+EOF
+then
+    pass "AES-256-GCM known-answer cross-check"
+else
+    rc=$?
+    if [ "$rc" -eq 2 ]; then
+        blocked "AES-256-GCM known-answer: python cryptography is unavailable"
+    else
+        bad "AES-256-GCM known-answer cross-check"
+    fi
+fi
+
+if [ "$fail" -ne 0 ]; then
+    printf '\nM4-I3 D_UNWRAP gate FAIL\n'
+    exit 1
+fi
+
+printf '\nM4-I3 D_UNWRAP gate PASS\n'
+exit 0

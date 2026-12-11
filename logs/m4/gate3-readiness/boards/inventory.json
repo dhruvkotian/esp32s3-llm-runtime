@@ -1,0 +1,265 @@
+{
+  "schema": "m4-gate3-board-inventory/v1",
+  "captured_unix": 1796878327,
+  "read_only": true,
+  "tools": {
+    "esptool": "4.12.0",
+    "espefuse": "4.12.0"
+  },
+  "board_count_basis": "HQ-3.11 and design 13.6 terminal-state matrix",
+  "required_boards": 6,
+  "recommended_with_spare": 7,
+  "allocated_boards": 2,
+  "deficit_consumed": 4,
+  "deficit_with_spare": 5,
+  "board_type_note": "USB descriptors are identical CH343 bridges. The mapping uses the USB serial, USB path and flash ID; the physical labels must still be applied and witnessed.",
+  "boards": [
+    {
+      "mac": "3c:dc:75:6f:09:ac",
+      "port": "/dev/ttyACM0",
+      "chip": "ESP32-S3 (QFN56) rev v0.2",
+      "flash_bytes": 16777216,
+      "psram": "8MB embedded, AP_3v3",
+      "secure_version": 0,
+      "secure_boot_en": false,
+      "rd_dis": "0x00",
+      "wr_dis": "0x00000000",
+      "key_purpose_3": "USER",
+      "key3_blank": true,
+      "board_type": "s3cam with 32GB SD card",
+      "flash_id_snapshot": "3c-dc-75-6f-09-ac/flash-id.txt",
+      "efuse_snapshot": "3c-dc-75-6f-09-ac/efuse-summary.txt",
+      "usb_serial": "5B3E137243",
+      "usb_path": "pci-0000:00:14.0-usb-0:2",
+      "flash_manufacturer": "0x68",
+      "flash_device": "0x4018",
+      "physical_label": "unassigned",
+      "role": "board B reserve",
+      "allocation_status": "proposed, not authorized",
+      "snapshot_captured_utc": "2026-12-10T04:52:07Z",
+      "snapshot_tools": "esptool 4.12.0, espefuse 4.12.0",
+      "snapshot_source_commit": "f2884d6",
+      "snapshot_evidence_status": "operator-reported capture; not independently witnessed",
+      "witnessed": false,
+      "connected_now": false
+    },
+    {
+      "mac": "7c:e8:b1:b0:47:a4",
+      "port": "/dev/ttyACM1",
+      "chip": "ESP32-S3 (QFN56) rev v0.2",
+      "flash_bytes": 16777216,
+      "psram": "8MB embedded, AP_3v3",
+      "secure_version": 0,
+      "secure_boot_en": false,
+      "rd_dis": "0x00",
+      "wr_dis": "0x00000000",
+      "key_purpose_3": "USER",
+      "key3_blank": true,
+      "board_type": "dev module",
+      "flash_id_snapshot": "7c-e8-b1-b0-47-a4/flash-id.txt",
+      "efuse_snapshot": "7c-e8-b1-b0-47-a4/efuse-summary.txt",
+      "usb_serial": "5CE5198681",
+      "usb_path": "pci-0000:00:14.0-usb-0:4",
+      "flash_manufacturer": "0xc2",
+      "flash_device": "0x2018",
+      "physical_label": "unassigned",
+      "role": "board A primary; deployment target",
+      "allocation_status": "proposed, not authorized",
+      "snapshot_captured_utc": "2026-12-10T04:52:07Z",
+      "snapshot_tools": "esptool 4.12.0, espefuse 4.12.0",
+      "snapshot_source_commit": "f2884d6",
+      "snapshot_evidence_status": "operator-reported capture; not independently witnessed",
+      "witnessed": false,
+      "connected_now": true
+    }
+  ],
+  "board_type_assignment": "operator-reported on 2026-12-10; not independently witnessed",
+  "identity_record": "MAC + USB serial + applied physical label",
+  "connection_locator": "USB by-path; a locator for the current cable and port, not a board identity",
+  "flash_id_role": "flash variant discriminator only; not a globally unique board identifier",
+  "available_boards": 2,
+  "full_hq_3_11_complete": false,
+  "intake_required_fields": [
+    "applied physical label",
+    "MAC",
+    "USB serial",
+    "chip revision",
+    "flash size",
+    "flash variant",
+    "snapshot path",
+    "capture UTC",
+    "tool name and version",
+    "source commit"
+  ],
+  "limited_qualification": {
+    "possible": true,
+    "boards": 2,
+    "covers": [
+      "read-only eFuse inspection",
+      "normal D_SIGN provisioning",
+      "independent signature verification",
+      "recoverable power loss on one board in sequence",
+      "resume after successful KEY3 programming on the same board"
+    ],
+    "does_not_cover": [
+      "complete HQ-3.11 independent terminal-state matrix",
+      "every partial KEY3 failure scenario",
+      "multiple independent terminal states"
+    ],
+    "matrix": "docs/M4-I3-BOARD-SCENARIOS.md",
+    "note": "A two-board result is a limited qualification result, not Gate 3 completion."
+  },
+  "allocation_proposal": {
+    "status": "proposed, not authorized; no burn permission",
+    "board_a": {
+      "mac": "7c:e8:b1:b0:47:a4",
+      "board_type": "dev module",
+      "role": "primary D_SIGN path, recoverable cuts, deployment target"
+    },
+    "board_b": {
+      "mac": "3c:dc:75:6f:09:ac",
+      "board_type": "s3cam with 32GB SD card",
+      "role": "reserve; recovery, T1 wrong-purpose scenario, or comparison"
+    },
+    "note": "Board A is the confirmed deployment target. Swapping roles again requires a recorded operator decision."
+  },
+  "deployment_target": {
+    "board_type": "dev module",
+    "mac": "7c:e8:b1:b0:47:a4",
+    "usb_serial": "5CE5198681",
+    "confirmed_by": "operator",
+    "confirmed_utc": "2026-12-10",
+    "note": "Operator confirmation supersedes the earlier CAM-as-Board-A proposal."
+  },
+  "intake_status": "operator-reported captures; independent intake and witnessing are not complete",
+  "intake_record": "docs/M4-I3-INTAKE-RECORD.md",
+  "intake_evidence": {
+    "intake_permission": "not recorded",
+    "physical_labels": "not recorded",
+    "snapshot_verification": "not recorded",
+    "power_cut_fixture": "not recorded",
+    "test_key_custody": "prepared, unwitnessed",
+    "build_provenance": "not recorded"
+  },
+  "intake_complete": false,
+  "provisioning_authorized": false,
+  "hardware_diagnostics": {
+    "record": "hardware-probe/results.json",
+    "status": "operator-reported, unwitnessed",
+    "board_mac": "3c:dc:75:6f:09:ac",
+    "sd": "PASS: SK32G SDHC 30436MB, MBR type 0x0c, FAT32, 31913410560 bytes",
+    "camera": "PRESENT: OV3660, SCCB 0x3c, SDA 4 / SCL 5, XCLK 15",
+    "efuse_written": false,
+    "note": "Throwaway diagnostic firmware, not the qualification build. Does not change intake or Gate 3 status.",
+    "restore_analysis": {
+      "document": "docs/M4-I3-BOARD-B-FLASH-RESTORE.md",
+      "fully_restorable": true,
+      "backup_sha256": "3db35dac11f3d9dd43ee8d22d69ee670c6d7c4fdf2c9bd275f54d955a5db65a2",
+      "durable_copy": "<offline-backup>/ttyACM0-cam-0x0-0x100000.bin",
+      "restored": false,
+      "note": "Analysed, not executed. The 1 MB backup covers the bootloader, partition table and the complete original app; nothing above 0x50000 was written."
+    }
+  },
+  "external_sd_option": {
+    "document": "docs/M4-I3-EXTERNAL-SD-OPTION.md",
+    "target": "7c:e8:b1:b0:47:a4",
+    "deployment_target_unchanged": true,
+    "feasible": true,
+    "validated": false,
+    "note": "Module confirmed as N16R8. 1-bit SDMMC needs three free GPIOs and the runtime pins are configurable. Dev kit header map and LED pin still to verify.",
+    "module": "ESP32-S3-WROOM-1-N16R8",
+    "flash": "16MB quad SPI",
+    "psram": "8MB octal",
+    "reserved_gpio": "26-37 flash and octal PSRAM",
+    "general_gpio": [
+      1,
+      2,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      21
+    ],
+    "recommended_1bit": {
+      "cmd": 5,
+      "clk": 6,
+      "d0": 7
+    },
+    "recommended_4bit_extra": {
+      "d1": 8,
+      "d2": 9,
+      "d3": 10
+    },
+    "header_map_verified": false
+  },
+  "qualification_scope": {
+    "adopted": "limited two-board D_SIGN pilot",
+    "document": "docs/M4-I3-BOARD-SCENARIOS.md section 1a",
+    "objectives": [
+      "normal hardware provisioning on Board A",
+      "D_SIGN signing and independent host verification",
+      "recoverable interruption points S1 to S5 on Board A",
+      "Board B reserved for one independent terminal scenario, T1 by default"
+    ],
+    "untested_in_pilot": [
+      "T2",
+      "T3",
+      "T4",
+      "T5",
+      "second independent terminal state",
+      "KEY5 decommission"
+    ],
+    "full_gate3_complete": false,
+    "full_gate3_blocked": true,
+    "gate3_criteria_revised": false,
+    "note": "A pilot result is a limited result. Gate 3 stays blocked under its original criteria."
+  },
+  "board_a_backup": {
+    "record": "board-a-backup/results.json",
+    "board_mac": "7c:e8:b1:b0:47:a4",
+    "range": "0x0-0x400000",
+    "bytes": 4194304,
+    "sha256": "d741a99ede9683053f65d07b6d9ad1e1859f9b3f32d0243be0b956749e228d84",
+    "path": "<offline-backup>/board-a-7ce8b1b047a4-0x0-0x400000.bin",
+    "captured_utc": "2026-12-10T10:42:20Z",
+    "verified": true,
+    "complete_for_original_firmware": true,
+    "restore_executed": false,
+    "witnessed": false,
+    "note": "Read-only capture. Covers every partition the original firmware references. Required before any flash to Board A."
+  },
+  "current_connection": {
+    "observed_utc": "2026-12-10T10:49:30Z",
+    "present": [
+      {
+        "mac": "7c:e8:b1:b0:47:a4",
+        "usb_serial": "5CE5198681",
+        "port": "/dev/ttyACM1",
+        "usb_path": "pci-0000:00:14.0-usb-0:4",
+        "board_type": "dev module",
+        "chip": "ESP32-S3 QFN56 rev v0.2"
+      }
+    ],
+    "absent": [
+      {
+        "mac": "3c:dc:75:6f:09:ac",
+        "usb_serial": "5B3E137243",
+        "board_type": "S3-CAM with 32 GB SD card"
+      }
+    ],
+    "physical_confirmation": "operator reports the connected board is the dev module and the S3-CAM is not connected",
+    "witnessed": false,
+    "note": "Port names can change when the other board is reconnected. Use the USB serial and MAC, not the port."
+  }
+}

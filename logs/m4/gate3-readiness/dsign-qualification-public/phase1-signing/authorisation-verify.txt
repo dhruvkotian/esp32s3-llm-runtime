@@ -1,0 +1,18 @@
+M4 Phase 1 signing authorisation - detached signature verification
+Verified: 2026-12-11
+
+Document: docs/M4-SECURE-BOOT-PHASE1-AUTHORISATION.md
+e785be17f0152072de29bab0a4e153938aa429035a972ee0d2d2e2325876b898  docs/M4-SECURE-BOOT-PHASE1-AUTHORISATION.md
+
+Signature: docs/M4-SECURE-BOOT-PHASE1-AUTHORISATION.md.asc
+367eacdac36ceb798110e82a99bcf09cac0e4879296fdd7e954a8a915406190a  docs/M4-SECURE-BOOT-PHASE1-AUTHORISATION.md.asc
+
+Expected signer: 0AA92C12B40C7D40BCDC632F42299B6699155400
+
+gpg:                using EDDSA key 0AA92C12B40C7D40BCDC632F42299B6699155400
+[GNUPG:] GOODSIG 42299B6699155400 Dhruv Kotian <dhruvkotian@users.noreply.github.com>
+gpg: Good signature from "Dhruv Kotian <dhruvkotian@users.noreply.github.com>" [ultimate]
+[GNUPG:] VALIDSIG 0AA92C12B40C7D40BCDC632F42299B6699155400 2026-12-11 1796974833 0 4 0 22 10 00 0AA92C12B40C7D40BCDC632F42299B6699155400
+[GNUPG:] TRUST_ULTIMATE 0 pgp
+
+Result: signature verifies; document hash is unchanged from the reviewed text.

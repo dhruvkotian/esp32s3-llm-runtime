@@ -1,0 +1,15 @@
+# ESP-IDF Partition Table
+# Name, Type, SubType, Offset, Size, Flags
+#
+# The m4keys and m4ds partitions are fixed by docs/M4-PROVISIONING.md sections
+# 3.4 and 3.5. Each is one 4096-byte record with an erased tail. Both carry the
+# encrypted flag; esp_partition only reports them as encrypted when flash
+# encryption is active, and the adapter rejects them otherwise on purpose.
+#
+# The layout leaves room below 0x10000 for the bootloader, the partition table
+# and the two key records, and gives the application a 3 MB factory slot.
+nvs,      data, nvs,       0x9000,  0x4000,
+phy_init, data, phy,       0xd000,  0x1000,
+m4keys,   data, undefined, 0xe000,  0x1000, encrypted
+m4ds,     data, undefined, 0xf000,  0x1000, encrypted
+factory,  app,  factory,   0x10000, 0x300000,

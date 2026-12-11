@@ -1,0 +1,167 @@
+{
+  "cases": [
+    {
+      "decrypt_calls": 12,
+      "error": null,
+      "events": [
+        "signature",
+        "unwrap",
+        "derive",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag"
+      ],
+      "name": "valid package",
+      "plaintext_entries": 3
+    },
+    {
+      "decrypt_calls": 0,
+      "error": "PackageError",
+      "events": [
+        "signature"
+      ],
+      "name": "invalid publisher signature",
+      "plaintext_entries": 0
+    },
+    {
+      "decrypt_calls": 0,
+      "error": "PackageError",
+      "events": [
+        "signature",
+        "unwrap",
+        "derive",
+        "tag"
+      ],
+      "name": "tampered ciphertext",
+      "plaintext_entries": 0
+    },
+    {
+      "decrypt_calls": 0,
+      "error": "PackageError",
+      "events": [
+        "signature",
+        "unwrap",
+        "derive",
+        "tag"
+      ],
+      "name": "tampered tag",
+      "plaintext_entries": 0
+    },
+    {
+      "decrypt_calls": 11,
+      "error": "PackageError",
+      "events": [
+        "signature",
+        "unwrap",
+        "derive",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag",
+        "plaintext",
+        "tag",
+        "tag"
+      ],
+      "name": "late ciphertext after earlier tiles",
+      "plaintext_entries": 0
+    },
+    {
+      "decrypt_calls": 0,
+      "error": "PackageError",
+      "events": [
+        "signature"
+      ],
+      "name": "truncated payload",
+      "plaintext_entries": 0
+    },
+    {
+      "decrypt_calls": 0,
+      "error": "PackageError",
+      "events": [
+        "signature",
+        "unwrap"
+      ],
+      "name": "wrong device key",
+      "plaintext_entries": 0
+    },
+    {
+      "decrypt_calls": 0,
+      "error": null,
+      "events": [
+        "signature"
+      ],
+      "name": "metadata only, no device key",
+      "plaintext_entries": 0
+    }
+  ],
+  "checks": 36,
+  "failures": 0,
+  "package": {
+    "entries": 3,
+    "manifest_sha256": "682440fef13848d268cb9dae591079fbd73d5f67701395152937114e49a694c4",
+    "model_id": "synthetic-package",
+    "model_version": 1,
+    "payload_sha256": "0d4bf13fa1a549c3e80bee25c0be1cf30e5c63f2aecfe839093b1223c42c4b3b"
+  },
+  "schema": "m4-hq24-evidence/v1"
+}

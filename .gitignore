@@ -22,6 +22,18 @@ examples/stream_exec/sdkconfig.old
 examples/stream_exec/dependencies.lock
 examples/stream_exec/managed_components/
 
+# ESP-IDF compile-check applications (the source is committed, the build is not)
+test_apps/*/sdkconfig
+test_apps/*/sdkconfig.old
+test_apps/*/dependencies.lock
+test_apps/*/build-*/
+test_apps/*/artifacts/
+
+# M4 restricted operational records stay local: signed authorisations, key
+# ceremony records and amendments, custody details and the full evidence tree.
+# Sanitised results are published separately under docs/.
+logs/m4/gate3-readiness/dsign-qualification/
+
 # Host build models (derived; regenerate with `make -C host models`)
 host/models/
 
@@ -45,3 +57,25 @@ fuzz/crash-*
 fuzz/leak-*
 fuzz/timeout-*
 fuzz/oom-*
+
+examples/m4_preflight/sdkconfig
+examples/m4_preflight/sdkconfig.old
+examples/m4_preflight/dependencies.lock
+examples/m4_preflight/managed_components/
+examples/m4_generation/sdkconfig
+examples/m4_generation/sdkconfig.old
+examples/m4_generation/dependencies.lock
+examples/m4_generation/managed_components/
+
+# M4 key custody: encrypted backups, private keys and passphrases never belong
+# in the repository. Backup A lives on removable media outside the tree.
+*.gpg
+*.pem
+*.key
+*.p12
+*.pfx
+passphrase*
+*passphrase*
+m4-backups/
+sdkconfig.secure
+sdkconfig.secure.old

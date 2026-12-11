@@ -1,0 +1,7 @@
+espsecure.py v4.12.0
+Signature block 0 is valid (RSA).
+Signature block 0 is not signed by the supplied key. Checking the next block
+Signature block 1 invalid. Skipping.
+Signature block 2 invalid. Skipping.
+
+A fatal error occurred: Checked all blocks. Signature could not be verified with the provided key.

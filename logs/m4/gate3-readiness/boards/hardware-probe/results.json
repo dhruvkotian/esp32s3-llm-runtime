@@ -1,0 +1,105 @@
+{
+  "schema": "m4-gate3-hardware-diagnostic/v1",
+  "status": "operator-reported diagnostic; not witnessed; not intake evidence; not Gate 3 progress",
+  "captured_utc": "2026-12-10T10:14:26Z",
+  "board": {
+    "mac": "3c:dc:75:6f:09:ac",
+    "usb_serial": "5B3E137243",
+    "board_type": "S3-CAM with 32 GB SD card",
+    "role": "board B reserve",
+    "physical_label": "unassigned"
+  },
+  "firmware": {
+    "name": "board_probe",
+    "target": "esp32s3",
+    "idf": "v5.4.4",
+    "source_sha256": "6df5f69156be5745f2e17f49bc6c27c66dc206bb0c326e983da9fcbaa3c88df3",
+    "elf_sha256": "5aff69fcf6cec5a2686f7aed6f86d7c4dc5d105eb6cb0961293d7c61303304c5",
+    "bin_sha256": "6e6d9d8a1a9a2ea3e341dcff09f6658b2740cada610b71df3cf31dfd137cd78f",
+    "built_outside_frozen_tree": true,
+    "qualification_build": false,
+    "note": "Throwaway diagnostic built in /tmp. It is not the frozen qualification firmware and carries no provisioning code."
+  },
+  "sd": {
+    "result": "PASS",
+    "pins": {
+      "cmd": 38,
+      "clk": 39,
+      "d0": 40,
+      "width": 1
+    },
+    "frequency_khz": 40000,
+    "card_init_us": 54155,
+    "cid_name": "SK32G",
+    "card_type": "SDHC",
+    "reported_mb": 30436,
+    "csd_capacity_sectors": 62333952,
+    "sector_size": 512,
+    "mbr_signature": "55AA",
+    "partition_type": "0x0c",
+    "partition_lba": 2048,
+    "partition_sectors": 62330880,
+    "filesystem": "FAT32",
+    "bytes_per_sector": 512,
+    "sectors_per_cluster": 32,
+    "volume_bytes": 31913410560,
+    "read_only": true,
+    "note": "Raw sdmmc init and sector reads only. No filesystem mount and no write."
+  },
+  "camera": {
+    "result": "PRESENT",
+    "sccb_address": "0x3c",
+    "sccb_pins": {
+      "sda": 4,
+      "scl": 5
+    },
+    "xclk_gpio": 15,
+    "xclk_hz": 20000000,
+    "sensor_id_16bit": "0x3660",
+    "sensor": "OV3660",
+    "note": "Presence and identity read over SCCB only. No image capture was attempted."
+  },
+  "flash_state": {
+    "original_firmware": "network_adapter 55a9703-dirty, ESP-IDF 24394052-dirty",
+    "backup_range": "0x0-0x100000",
+    "backup_sha256": "3db35dac11f3d9dd43ee8d22d69ee670c6d7c4fdf2c9bd275f54d955a5db65a2",
+    "backup_host_path": "/tmp/opencode/backups/ttyACM0-cam-0x0-0x100000.bin",
+    "current_firmware": "board_probe",
+    "note": "The backup covers the bootloader, partition table, NVS and the factory app. It can restore the prior firmware. No eFuse was written.",
+    "backup_durable_copy": "<offline-backup>/ttyACM0-cam-0x0-0x100000.bin"
+  },
+  "witnessed": false,
+  "intake_complete": false,
+  "provisioning_authorized": false,
+  "restore_analysis": {
+    "document": "docs/M4-I3-BOARD-B-FLASH-RESTORE.md",
+    "backup_range": "0x0-0x100000",
+    "backup_sha256": "3db35dac11f3d9dd43ee8d22d69ee670c6d7c4fdf2c9bd275f54d955a5db65a2",
+    "durable_copy": "<offline-backup>/ttyACM0-cam-0x0-0x100000.bin",
+    "original_bootloader": {
+      "offset": "0x0",
+      "length": "0x4580",
+      "appended_hash_verified": true
+    },
+    "original_app": {
+      "offset": "0x10000",
+      "length": "0xa6fa0",
+      "end": "0xb6fa0",
+      "project": "network_adapter",
+      "version": "55a9703-dirty",
+      "appended_hash_verified": true,
+      "factory_partition_end": "0xd0000"
+    },
+    "highest_written_boundary": "0x50000",
+    "regions_outside_backup_written": false,
+    "fully_restorable": true,
+    "conditions": [
+      "Re-verify the backup sha256 immediately before use.",
+      "Restore the whole 1 MB at 0x0, not only the app image.",
+      "Confirm the board MAC before writing.",
+      "Do not boot another firmware under the probe partition table first; it claims a 1 MB factory partition overlapping the original etc partition.",
+      "Plain restore is valid only because flash encryption is off."
+    ],
+    "restored": false
+  }
+}

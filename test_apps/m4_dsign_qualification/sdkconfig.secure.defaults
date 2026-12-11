@@ -1,0 +1,64 @@
+# Base secure overlay for the M4 Secure Boot v2 and flash encryption campaign.
+#
+# Prepared for the Phase 1 signing session. It is not authorisation to build or
+# sign; that needs the separately signed Phase 1 authorisation. See
+# docs/M4-SECURE-BOOT-PHASE1.md and docs/M4-SECURE-BOOT-FE-PLAN.md revision 4.
+#
+# The disarmed build, its sdkconfig.defaults, and the frozen milestone are
+# unchanged. This file is inert until it is passed as an SDKCONFIG_DEFAULTS
+# fragment to a separate build directory.
+#
+# The signing key path must point outside the repository and is replaced during
+# the key ceremony. The generated sdkconfig.secure is git-ignored.
+
+CONFIG_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_V2_ENABLED=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="/secure/offline/m4_sb_active.pem"
+
+# Required so KEY3 can still be read-protected after Secure Boot is enabled.
+# Stage 9 (`protect burn`) completes any missing one-way protection bit and
+# burns WR_DIS.RD_DIS in the same campaign, closing the window. It is the 3D
+# operation, separate from the stage 8 KEY3 burn under 3C.
+CONFIG_SECURE_BOOT_V2_ALLOW_EFUSE_RD_DIS=y
+CONFIG_SECURE_BOOT_INSECURE=n
+CONFIG_SECURE_BOOT_ALLOW_JTAG=n
+
+# SECURE_BOOT_ALLOW_UNUSED_DIGEST_SLOTS depends on SECURE_BOOT_INSECURE and is
+# not available here. The default n applies, and the station revokes slot 2.
+
+CONFIG_SECURE_FLASH_ENC_ENABLED=y
+CONFIG_SECURE_FLASH_ENCRYPTION_MODE_DEVELOPMENT=y
+
+# One key block, so BLOCK_KEY3 stays free for KEY3. The setting is ignored once
+# the station pre-burns KEY1 with purpose XTS_AES_128_KEY, which is intended.
+CONFIG_SECURE_FLASH_ENCRYPTION_AES128=y
+
+# Candidate A secure layout, recorded 2026-12-10. The signed bootloader is
+# 0xb000 bytes and does not fit the disarmed 0x8000 table offset. The disarmed
+# build keeps partitions.csv.
+CONFIG_PARTITION_TABLE_OFFSET=0xC000
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.secure.csv"
+
+# Bench recovery: allow a plaintext signed recovery image to be written over the
+# USB-Serial-JTAG ROM download path and encrypted by the device.
+#
+# Consequence, recorded in docs/M4-DECISION-3B-DELTA.md section 5.1: this option
+# selects SECURE_FLASH_SKIP_WRITE_PROTECTION_CACHE on the S3, so the first boot
+# does NOT burn WR_DIS_DIS_ICACHE (WR_DIS bit 2). That is the expected pilot
+# state. The download cache disables are still burned because ALLOW_CACHE is not
+# set. Do not add an assertion that bit 2 is set under this overlay.
+CONFIG_SECURE_FLASH_UART_BOOTLOADER_ALLOW_ENC=y
+CONFIG_SECURE_INSECURE_ALLOW_DL_MODE=y
+
+# Deliberately not set:
+# - CONFIG_SECURE_FLASH_UART_BOOTLOADER_ALLOW_CACHE: the first boot burns the
+#   download cache disables, as listed in section 7.2 of the plan.
+# - CONFIG_SECURE_FLASH_REQUIRE_ALREADY_ENABLED: the first authorized boot
+#   enables flash encryption.
+# - Any option that burns WR_DIS.SPI_BOOT_CRYPT_CNT during the pilot.
+#
+# The core's release-mode crypt-count path is also not enabled here. A release
+# build must set M4_DSIGN_ALLOW_RELEASE_CRYPT_CNT=1 only after its own campaign.
+# The qualification build accepts SPI_BOOT_CRYPT_CNT=1 and refuses 0, 3, 7 and
+# every noncanonical value.

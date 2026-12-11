@@ -1,0 +1,148 @@
+{
+  "schema": "m4-gate3-failure-policy/v1",
+  "authority": "docs/M4-PROVISIONING.md section 13.6",
+  "decision_authority": {
+    "resume": "operator, with the independent witness confirming the blank KEY3 readback",
+    "quarantine": "operator and witness, countersigned by the security reviewer",
+    "scrap": "operator and witness, countersigned by the security reviewer; the board is removed from the allocation",
+    "fail": "operator and witness; the unit is not shipped and is replaced"
+  },
+  "common_rules": [
+    "The next boot reads the authenticated state and the raw KEY3 fields before it does anything else.",
+    "A terminal case writes the authenticated dsign_fault state record.",
+    "If KEY3 is still esp_efuse_key_block_unused(), the station may clear the fault with a signed command and authorise one full restart. No identity has left the device.",
+    "If KEY3 is non-empty, the fault is terminal and the unit is scrapped. It is never returned to the allocation.",
+    "A device is never shipped with a non-empty KEY3 that is not purpose 7 and not fully read-disabled, write-disabled and purpose-frozen.",
+    "The station records the raw purpose, the three disable bits and whether the block is blank before it scraps a unit."
+  ],
+  "rows": [
+    {
+      "point": "Before 13.5 step 8 completes",
+      "key3": "blank",
+      "outcome": "resume",
+      "success": "erase and rewrite m4ds, then restart from step 4",
+      "failure": null,
+      "terminal_on_failure": false,
+      "board_after": "reusable",
+      "marking": "no terminal mark; m4ds erased",
+      "evidence": "m4ds erase log and a blank KEY3 readback"
+    },
+    {
+      "point": "During step 8",
+      "key3": "blank",
+      "outcome": "resume",
+      "success": "the partial m4ds record is erased and rewritten, then restart from step 4",
+      "failure": null,
+      "terminal_on_failure": false,
+      "board_after": "reusable",
+      "marking": "no terminal mark; m4ds erased",
+      "evidence": "partial m4ds dump, erase log and a blank KEY3 readback"
+    },
+    {
+      "point": "After step 8, before step 9 is durable",
+      "key3": "blank",
+      "outcome": "resume",
+      "success": "discard m4ds, rewrite it and restart from step 4; no identity was exported",
+      "failure": null,
+      "terminal_on_failure": false,
+      "board_after": "reusable",
+      "marking": "no terminal mark",
+      "evidence": "m4ds record hash and a blank KEY3 readback"
+    },
+    {
+      "point": "During or after step 9, before step 10",
+      "key3": "blank",
+      "outcome": "resume",
+      "success": "verify the block is unused, discard m4ds, generate a new keypair and HMAC key, rewrite m4ds and dsign_pending, then attempt step 10",
+      "failure": null,
+      "terminal_on_failure": false,
+      "board_after": "reusable",
+      "marking": "dsign_pending overwritten",
+      "evidence": "esp_efuse_key_block_unused true, dsign_pending hash and a blank KEY3 readback"
+    },
+    {
+      "point": "During step 10, block still unused",
+      "key3": "blank",
+      "outcome": "resume",
+      "success": "treat as before step 10 and retry the sequence",
+      "failure": null,
+      "terminal_on_failure": false,
+      "board_after": "reusable",
+      "marking": "retry counter incremented",
+      "evidence": "raw block read showing blank and a retry counter"
+    },
+    {
+      "point": "During step 10, purpose 7 and all three protection bits 1",
+      "key3": "burned, protected",
+      "outcome": "attempt_resume",
+      "success": "attempt step 13; if the signature verifies, burn WR_DIS.RD_DIS if still 0, write keys_ready and continue",
+      "failure": "quarantine",
+      "terminal_on_failure": true,
+      "board_after": "reusable only on success",
+      "marking": "dsign_fault and QUARANTINE on failure",
+      "evidence": "KEY_PURPOSE_3, RD_DIS.BLOCK_KEY3, WR_DIS.BLOCK_KEY3, WR_DIS.KEY_PURPOSE_3 raw reads and the DS self-test transcript"
+    },
+    {
+      "point": "During step 10, purpose 7 but one or more protection bits 0",
+      "key3": "burned, partly protected",
+      "outcome": "attempt_resume",
+      "success": "complete only the missing one-way protection bits, then attempt step 13; if it verifies, burn WR_DIS.RD_DIS if needed and write keys_ready",
+      "failure": "quarantine",
+      "terminal_on_failure": true,
+      "board_after": "reusable only on success",
+      "marking": "dsign_fault and QUARANTINE on failure",
+      "evidence": "the missing bit, its completion log and the DS self-test transcript"
+    },
+    {
+      "point": "During step 10, block non-empty and purpose is not 7",
+      "key3": "partial key",
+      "outcome": "scrap",
+      "success": null,
+      "failure": "scrap",
+      "terminal_on_failure": true,
+      "board_after": "scrapped",
+      "marking": "dsign_fault and SCRAP; removed from the allocation",
+      "evidence": "raw purpose, the three disable bits, the non-blank block and the scrap sign-off"
+    },
+    {
+      "point": "After step 11, before step 12",
+      "key3": "burned, protected",
+      "outcome": "attempt_resume",
+      "success": "attempt step 13; if it verifies, burn WR_DIS.RD_DIS and write keys_ready",
+      "failure": "quarantine",
+      "terminal_on_failure": true,
+      "board_after": "reusable only on success",
+      "marking": "dsign_fault and QUARANTINE on failure",
+      "evidence": "WR_DIS.RD_DIS raw read and the DS self-test transcript"
+    },
+    {
+      "point": "After step 12, before step 15",
+      "key3": "burned, protected, map frozen",
+      "outcome": "attempt_resume",
+      "success": "attempt step 13; if it verifies, write keys_ready",
+      "failure": "quarantine",
+      "terminal_on_failure": true,
+      "board_after": "reusable only on success",
+      "marking": "dsign_fault and QUARANTINE; D_SIGN is not recoverable",
+      "evidence": "frozen RD_DIS map, WR_DIS.RD_DIS raw read and the DS self-test transcript"
+    },
+    {
+      "point": "After keys_ready",
+      "key3": "burned, protected",
+      "outcome": "re_export_or_fail",
+      "success": "re-export the same identity if the records verify; never regenerate",
+      "failure": "fail",
+      "terminal_on_failure": true,
+      "board_after": "reused for re-export only; never reprovisioned",
+      "marking": "FAIL and replacement",
+      "evidence": "keys_ready, m4ds and dsign_pending record hashes"
+    }
+  ],
+  "terminal_states": [
+    {"id": "T1", "point": "During step 10, block non-empty and purpose is not 7", "outcome": "scrap"},
+    {"id": "T2", "point": "During step 10, purpose 7 but one or more protection bits 0", "outcome": "quarantine"},
+    {"id": "T3", "point": "During step 10, purpose 7 and all three protection bits 1", "outcome": "quarantine"},
+    {"id": "T4", "point": "After step 12, before step 15", "outcome": "quarantine"},
+    {"id": "T5", "point": "After keys_ready", "outcome": "fail"}
+  ]
+}

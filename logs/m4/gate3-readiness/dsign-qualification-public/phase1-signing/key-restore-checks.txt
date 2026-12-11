@@ -1,0 +1,34 @@
+M4 Phase 1 - Backup A restore checks
+date: 2026-12-11T07:51:19Z
+
+== tar members ==
+manifest.json
+active.pem
+active-public.pem
+active-digest.bin
+standby.pem
+standby-public.pem
+standby-digest.bin
+fe-key.bin
+SHA256SUMS
+
+== extract ==
+extracted; plaintext tar shredded
+
+== SHA256SUMS ==
+manifest.json: OK
+active.pem: OK
+active-public.pem: OK
+active-digest.bin: OK
+standby.pem: OK
+standby-public.pem: OK
+standby-digest.bin: OK
+fe-key.bin: OK
+
+== private key checks (no key output) ==
+active: RSA key ok
+standby: RSA key ok
+
+== distinctness ==
+public keys distinct
+digests distinct

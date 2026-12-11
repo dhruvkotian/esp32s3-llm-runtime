@@ -1,0 +1,111 @@
+# HQ-2.2 D_UNWRAP seal and unseal
+
+$ make -s check-m4-unwrap
+sanitizers: address,undefined (cc)
+PASS  magic is M4UB
+PASS  format_version is big-endian 1
+PASS  generation is big-endian 1
+PASS  key_algorithm is 1
+PASS  flags is 0
+PASS  nonce starts at offset 10
+PASS  ciphertext_len is big-endian
+PASS  header decodes
+PASS  header round trips
+PASS  baseline validates
+PASS  wrong expected generation fails
+PASS  unknown format version fails
+PASS  unsupported generation fails
+PASS  unknown algorithm fails
+PASS  nonzero flags fails
+PASS  nonzero reserved fails
+PASS  zero ciphertext_len fails
+PASS  ciphertext_len above 2048 fails
+PASS  all-zero nonce fails
+PASS  bad magic fails
+PASS  missing header fails
+PASS  ct=1 layout
+PASS  ct=1 L_blob is 45
+PASS  ct=1 L_stored is 48
+PASS  ct=2048 layout
+PASS  ct=2048 L_blob is 2092
+PASS  ct=2048 L_stored is 2096
+PASS  the max record fits the 4096-byte partition
+PASS  ct=2049 layout fails
+PASS  ct=0 layout fails
+PASS  NULL layout fails
+PASS  domain is 19 bytes
+PASS  AAD is 47 bytes
+PASS  AAD starts with the domain string
+PASS  AAD carries the encoded header
+PASS  a header change changes the AAD
+PASS  a length change changes the AAD
+PASS  seal a 128-byte plaintext
+PASS  header records the length
+PASS  sealed magic is M4UB
+PASS  sealed format is 1
+PASS  sealed generation is 1
+PASS  128-byte record stores 176 bytes
+PASS  the seal ledger counts one seal
+PASS  the seal ledger keeps the nonce
+PASS  storage padding is zero
+PASS  partition tail is erased
+PASS  open the sealed record
+PASS  open returns the plaintext length
+PASS  open returns the plaintext
+PASS  seal a second record
+PASS  a second seal uses a fresh nonce
+PASS  seal a tamper fixture
+PASS  a wrong K_wrap fails
+PASS  a failed open zeroes the output
+PASS  a magic change fails
+PASS  a nonce change fails the tag
+PASS  a length change fails
+PASS  a flags change fails
+PASS  a ciphertext change fails the tag
+PASS  a tag change fails
+PASS  nonzero padding fails
+PASS  a non-erased tail fails
+PASS  a short stored record fails
+PASS  a tail length mismatch fails
+PASS  an undersized output buffer fails
+PASS  an undersized seal buffer fails
+PASS  a failed seal reports no stored length
+PASS  a failed seal does not count
+PASS  a zero first draw is redrawn
+PASS  the redrawn nonce is not zero
+PASS  the first constant nonce seals
+PASS  a repeated nonce is refused
+PASS  an all-zero RNG is refused
+PASS  the seal ledger refuses 2^20 seals
+PASS  zero-length plaintext is refused
+PASS  oversized plaintext is refused
+PASS  DS 1604 layout
+PASS  DS 1604 stores 1616 bytes
+PASS  DS 1 stores 16 bytes
+PASS  DS 4096 stores 4096 bytes
+PASS  DS above the partition fails
+PASS  DS zero fails
+PASS  a clean DS record validates
+PASS  nonzero DS padding fails
+PASS  a non-erased DS tail fails
+PASS  an unaligned DS stored length fails
+PASS  a DS tail length mismatch fails
+PASS  a NULL DS record fails
+
+PASS  Header encoding and validation              21 checks
+PASS  Record layout and alignment                 10 checks
+PASS  AAD construction                             6 checks
+PASS  Seal and open round trip                    15 checks
+PASS  Tamper and trailing-data rejection          17 checks
+PASS  Nonce freshness and seal ledger              8 checks
+PASS  DS parameter storage                        12 checks
+
+89 checks, 0 failures, 7 groups, 0 group failures
+PASS  host record binary has no hardware or storage symbol
+PASS  record module is hardware independent
+PASS  no write, burn, OTA or storage API in the component
+PASS  ASCII only, no em dashes
+PASS  header and AAD match the AES-256-GCM known-answer vector
+PASS  AES-256-GCM known-answer cross-check
+
+M4-I3 D_UNWRAP gate PASS

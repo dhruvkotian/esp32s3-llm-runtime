@@ -1,0 +1,26 @@
+# HQ-2.1 Software HMAC-SHA256 KAT
+
+$ mkdir -p build
+
+
+$ cc -std=gnu11 -O2 -Wall -Wextra -Werror -I../src -o build/m4_hq21_probe m4_hq21_probe.c ../src/secure/rt_sec_format.c
+
+
+$ ./build/m4_hq21_probe
+HQ-2.1 software HMAC-SHA256 KAT
+PASS  RFC 4231 case 1
+PASS  RFC 4231 case 2
+PASS  RFC 4231 case 3
+PASS  RFC 4231 case 4
+PASS  RFC 4231 case 5 truncated
+PASS  RFC 4231 case 6
+PASS  RFC 4231 case 7
+PASS  K_wrap derivation
+PASS  K_floor derivation
+PASS  K_state derivation
+PASS  domain separation: the three labels differ
+PASS  incorrect key fails the expected value
+PASS  incorrect label fails the expected value
+PASS  explicit key buffer wipe clears the target
+cleanup note: compiler temporaries and registers are not claimed
+HQ-2.1 PASS  0 failure(s)

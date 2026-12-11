@@ -1,0 +1,25 @@
+espsecure.py v4.12.0
+Signature block 0 is valid (RSA).
+Signature block 0 verification successful using the supplied key (RSA).
+Signature block 1 is valid (RSA).
+Signature block 1 is not signed by the supplied key. Checking the next block
+Signature block 2 invalid. Skipping.
+espsecure.py v4.12.0
+Signature block 0 is valid (RSA).
+Signature block 0 is not signed by the supplied key. Checking the next block
+Signature block 1 is valid (RSA).
+Signature block 1 verification successful using the supplied key (RSA).
+Signature block 2 invalid. Skipping.
+espsecure.py v4.12.0
+Signature block 0 is valid (RSA).
+Signature block 0 verification successful using the supplied key (RSA).
+Signature block 1 invalid. Skipping.
+Signature block 2 invalid. Skipping.
+PASS: recovery app is active-signed only
+bootloader.bin: OK
+partition-table.bin: OK
+app.bin: OK
+active-public.pem: OK
+standby-public.pem: OK
+active-digest.bin: OK
+standby-digest.bin: OK

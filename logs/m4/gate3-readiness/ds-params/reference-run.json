@@ -1,0 +1,48 @@
+{
+  "schema": "m4-gate3-ds-params-reference-run/v1",
+  "test_only": true,
+  "reference": {
+    "repo": "espressif/esp_secure_cert_mgr",
+    "commit": "59cb5cce6c63424735393fbbe867b978a69d8cad",
+    "path": "tools/esp_secure_cert/configure_ds.py",
+    "function": "calculate_rsa_ds_params"
+  },
+  "url": "https://raw.githubusercontent.com/espressif/esp_secure_cert_mgr/59cb5cce6c63424735393fbbe867b978a69d8cad/tools/esp_secure_cert/configure_ds.py",
+  "reference_source_sha256": "49219786d878e62b528a552c64075182776ae6bb80bf9dc0c9e00b226e119c4f",
+  "substitutions": [
+    "RSA key object exposes key_size, private_numbers().d and public_key().public_numbers().n",
+    "load_private_key returns that object",
+    "AES cipher is an identity transform so the function returns the plaintext block it built"
+  ],
+  "deterministic_iv_hex": "00070e151c232a31383f464d545b6269",
+  "vectors": [
+    {
+      "fixture": "rsa3072.json",
+      "key_bits": 3072,
+      "storage_bits": 4096,
+      "storage_bytes": 512,
+      "operation_bits": 3072,
+      "operation_words": 96,
+      "length": 95,
+      "padding_words": 32,
+      "m_prime": "0x7e33ed37",
+      "block_bytes": 1584,
+      "block_sha256": "4b64496ecef1efe07cc0dc7c39851eb36497dbdf62438393bc5c4c9c08f2a3a9",
+      "operand_sha256": "e0d9700aff3f2a022ac9cc0c17e9ce022ef875f957889a0e9eb2a39e0d699b0b"
+    },
+    {
+      "fixture": "boundary4096.json",
+      "key_bits": 4096,
+      "storage_bits": 4096,
+      "storage_bytes": 512,
+      "operation_bits": 4096,
+      "operation_words": 128,
+      "length": 127,
+      "padding_words": 0,
+      "m_prime": "0xc2ec81f3",
+      "block_bytes": 1584,
+      "block_sha256": "e1835e57fdbbe2f6119e439555cc4886b59f085f4bb87cedecda6f33e667fbe2",
+      "operand_sha256": "0b05e4bd235f35872f9283d907c08de1a27070b47000852073c69c4089ea5c7e"
+    }
+  ]
+}

@@ -43,7 +43,14 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-moe-transaction check-serving check-runtime-baseline \
         check-model-tool check-bench-reports check-compat-table \
         check-model-package check-model-artifact check-secure-loader \
-        check-stream-loader check-encrypted-moe atomicity clean
+        check-stream-loader check-encrypted-moe check-m4-preflight \
+        check-m4-generation check-m4-manifest check-m4-factory \
+        check-m4-provisioning \
+        check-m4-unwrap check-m4-dsign check-m4-dsign-device \
+        check-m4-ds-params check-m4-ds-params-reference \
+        check-m4-decommission \
+        check-m4-identity \
+        check-m4-ota check-m4-docs atomicity clean build-m4-dsign-device
 
 all: $(BUILD)/host_probe
 
@@ -115,6 +122,101 @@ check-model-artifact:
 # hardware acceptance tests are covered by examples/secure_loader.
 check-secure-loader:
 	./check_secure.sh
+
+# M4-I1 read-only eFuse preflight. The same evaluator runs on the host fixture
+# matrix and on the ESP32-S3. The gate also scans for eFuse write APIs and
+# checks that the shipped factory manifest matches the schema defaults.
+check-m4-preflight:
+	./check_m4_preflight.sh
+
+# M4-I2 security-generation state machine. Runs the policy and power-loss
+# fixtures and proves the adapter is read-only with advancement disabled.
+check-m4-generation:
+	./check_m4_generation.sh
+
+# M4-I3 provisioning manifest and key-generation tooling.
+check-m4-manifest:
+	./check_m4_manifest.sh
+
+# M4-I3 signed factory manifest, m4-factory-manifest/v1 under P_MFG.
+check-m4-factory:
+	./check_m4_factory.sh
+
+# M4-I3 provisioning state record and power-loss fixtures.
+check-m4-provisioning:
+	./check_m4_provisioning.sh
+
+# M4-I3 D_UNWRAP storage record and AES-256-GCM known-answer check.
+check-m4-unwrap:
+	./check_m4_unwrap.sh
+
+# M4-I3 qualification-only D_SIGN sequence. Pure core plus a host matrix for
+# the durable order, the section 13.6 rows and the precondition refusals. Host
+# only; no board and no burn. HQ-3.9 and HQ-3.10 remain the hardware gate.
+check-m4-dsign:
+	./check_m4_dsign.sh
+
+# M4-I3 qualification-only D_SIGN device adapter. Checks the ESP-IDF mapping,
+# the interlock, the resume table and the committed ESP-IDF 5.4.4 compile
+# record. Host only; no board, no eFuse and no DS operation.
+check-m4-dsign-device:
+	./check_m4_dsign_device.sh
+
+# Rebuild the device adapter test application and refresh the compile record.
+# Needs IDF_PATH to name an ESP-IDF 5.4.4 checkout. The record is consistency
+# evidence, not board validation.
+build-m4-dsign-device:
+	python3 ../tools/m4_dsign_device_build.py --write
+
+# M4-I3 DS parameter conversion. Pure core compared byte-for-byte against the
+# pinned Espressif reference, including a 4096-bit width boundary and every
+# malformed-input refusal. Host only; the real DS peripheral is HQ-3.10.
+check-m4-ds-params:
+	./check_m4_ds_params.sh
+
+# Optional reference re-run. Fetches the exact pinned Espressif function and
+# compares it to the fixtures. Needs network; not part of the offline gate.
+check-m4-ds-params-reference:
+	python3 ../tools/m4_ds_params_reference_run.py
+
+# M4-I3 KEY5 decommission planner, retry and quarantine fixtures.
+check-m4-decommission:
+	./check_m4_decommission.sh
+
+# M4-I3 identity export and publisher authorisation fixtures.
+check-m4-identity:
+	./check_m4_identity.sh
+
+# M4-I3 OTA selection and Option A transition fixtures.
+check-m4-ota:
+	./check_m4_ota.sh
+
+# M4-I3 device-package, qualification and replica notes.
+check-m4-docs:
+	./check_m4_docs.sh
+
+# M4-I3 Gate 2 evidence runner and record self-check. Host-only software
+# crypto qualification, HQ-2.1 to HQ-2.7. No board and no eFuse.
+check-m4-gate2:
+	./check_m4_gate2.sh
+
+# M4-I3 Gate 3 readiness review. Checks the review is recorded and still
+# NOT READY. Does not authorise or perform any burn.
+check-m4-gate3-readiness:
+	./check_m4_gate3_readiness.sh
+
+# M4-I3 Gate 3 eFuse change matrix and interruption policy. Validated against
+# the ESP-IDF eFuse table and the frozen section 13.6 matrix. Host only.
+check-m4-gate3-matrix:
+	python3 ../tools/m4_gate3_matrix.py
+	python3 ../tools/m4_gate3_matrix.py --selftest
+
+# M4-I3 Gate 3 test-only key custody record. Checks the committed record
+# without the offline key directory, then proves the checker rejects
+# tampered records. Host only; no key material is read from the repository.
+check-m4-gate3-testkeys:
+	python3 ../tools/m4_gate3_testkeys.py verify --record-only
+	python3 ../tools/m4_gate3_testkeys.py selftest
 
 # M2 bounded tile execution. Checks the DMA/in-place CTR probe, the tile
 # matmul seam against the dense kernel, streamed-vs-dense greedy agreement,

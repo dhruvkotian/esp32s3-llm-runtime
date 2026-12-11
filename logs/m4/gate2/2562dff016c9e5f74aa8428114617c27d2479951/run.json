@@ -1,0 +1,267 @@
+{
+  "blocked": 0,
+  "branch": "archive",
+  "commit": "2562dff016c9e5f74aa8428114617c27d2479951",
+  "created_unix": 1796877992,
+  "failures": 0,
+  "missing_runner_artifacts": [],
+  "overall": "PASS",
+  "runner_artifacts": {
+    "host/check_m4_gate2.sh": "c2fe0c20d5f2731c4cd4cb66775cb12df7b748bd3f08e69e089ec4d919e007e7",
+    "tools/m4_gate2_runner.py": "23553e3de3c2e00c3a698d13913c1af15fc95abc2a0ee749f7ba443e07b232f1"
+  },
+  "schema": "m4-gate2-evidence/v1",
+  "source": "git-archive",
+  "tests": [
+    {
+      "artifacts": {
+        "host/m4_hq21_probe.c": "123f84e4c41c2bcece4b9fcf40e0db533cad1c1bb3cf8a1e9360f96b635b1aea",
+        "src/secure/rt_sec_format.c": "e1ae9e871f57af652d93abe30a030cd48c9fb7ec90e54914c0676b7069dc9787",
+        "src/secure/rt_sec_format.h": "c3d9fef2ab1003595a36449bddadc9c4671ed7136e85eafe174406d88f2b5712"
+      },
+      "commands": [
+        [
+          "mkdir",
+          "-p",
+          "build"
+        ],
+        [
+          "cc",
+          "-std=gnu11",
+          "-O2",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-I../src",
+          "-o",
+          "build/m4_hq21_probe",
+          "m4_hq21_probe.c",
+          "../src/secure/rt_sec_format.c"
+        ],
+        [
+          "./build/m4_hq21_probe"
+        ]
+      ],
+      "cwd": "host",
+      "id": "HQ-2.1",
+      "log": "HQ-2.1.log",
+      "log_sha256": "7be0ffe80acf8cd8be6f9e245dafb828da4fd17a27992999cbacccaefb5f7803",
+      "markers": [
+        "RFC 4231 case 1",
+        "RFC 4231 case 7",
+        "K_wrap derivation",
+        "K_floor derivation",
+        "K_state derivation",
+        "domain separation",
+        "explicit key buffer wipe",
+        "HQ-2.1 PASS"
+      ],
+      "missing_artifacts": [],
+      "missing_markers": [],
+      "name": "Software HMAC-SHA256 KAT",
+      "verdict": "PASS"
+    },
+    {
+      "artifacts": {
+        "components/m4_provisioning/include/m4_unwrap.h": "10902571b558cc30f1af6a308ddf872413dd18154fc45e1adddd5758811ae17e",
+        "components/m4_provisioning/m4_unwrap.c": "31a7119481193ac7ad92ff5467c040d114d9dbf4bc03fbb25d442b7947e1af00",
+        "host/check_m4_unwrap.sh": "30ced37e7841a4dea107bad575f28378ff90b6cb502d2dbd263274a9910b32c3",
+        "host/m4_unwrap_probe.c": "7703bc6b5dd3cd80e0d9fdcf8508fc0481f2f551844daf84271a5aada27c7a02"
+      },
+      "commands": [
+        [
+          "make",
+          "-s",
+          "check-m4-unwrap"
+        ]
+      ],
+      "cwd": "host",
+      "id": "HQ-2.2",
+      "log": "HQ-2.2.log",
+      "log_sha256": "e69ea100083d585bd429d69e5e93a170d2326a0e8e7b17af229a14c7ac7f6698",
+      "markers": [
+        "AES-256-GCM known-answer",
+        "M4-I3 D_UNWRAP gate PASS"
+      ],
+      "missing_artifacts": [],
+      "missing_markers": [],
+      "name": "D_UNWRAP seal and unseal",
+      "verdict": "PASS"
+    },
+    {
+      "artifacts": {
+        "host/check_m4_identity.sh": "613084cf27afcd3b7ee05bce3861debfaa23b1d230daf471f146ab149551ff2a",
+        "tools/m4_identity.py": "4e5d77b445a65d6c7c0af3e1c9fd3a4dbd69da8d5e2c2545c8667eaf371c4f37",
+        "tools/m4_manifest.py": "b4766d4f87882d542fa947c4d6f82bdb25bfe36956a4439eec2ed5c8b49abb63"
+      },
+      "commands": [
+        [
+          "/home/dhruvk/.espressif/python_env/idf5.4_py3.12_env/bin/python3",
+          "tools/m4_identity.py",
+          "self-test"
+        ]
+      ],
+      "cwd": ".",
+      "id": "HQ-2.3",
+      "log": "HQ-2.3.log",
+      "log_sha256": "03bb73b6b6f1b559f1dd0c0996803aac5a9b05feccffbcad63018482f188584a",
+      "markers": [
+        "a valid P_REL record signature verifies",
+        "a one-bit signature change is rejected",
+        "a substituted public key is rejected",
+        "38 checks, 0 failures"
+      ],
+      "missing_artifacts": [],
+      "missing_markers": [],
+      "name": "RSA software profile",
+      "verdict": "PASS"
+    },
+    {
+      "artifacts": {
+        "docs/MODEL-PACKAGE-FORMAT.md": "a2d04564f5717e730396520a23c949aea5c1a088e9c23f63c52255cc85c40b57",
+        "host/secure_probe.c": "13a0caeebea904c1817c86b21a0aacce3773822147d5591ff1e8d47b19e49a85",
+        "src/secure/rt_sec_load.c": "5e1d32d5146b3776c45635e361eb849ef2cc52bd11c5e3c0f7aee48c9fe8e637",
+        "tools/m4_hq24.py": "9de257ba7b79bb91bfbe42fa355de69489f251adac5dc29e9f14389661969b06",
+        "tools/model_package.py": "fcc05844c032dc36e677469c155736dd8af815fbb23550f9ec8fa51abb615735"
+      },
+      "commands": [
+        [
+          "/home/dhruvk/.espressif/python_env/idf5.4_py3.12_env/bin/python3",
+          "tools/m4_hq24.py",
+          "--evidence",
+          "/home/dhruvk/esp/esp32s3-llm-runtime/logs/m4/gate2/2562dff016c9e5f74aa8428114617c27d2479951/HQ-2.4.json"
+        ],
+        [
+          "make",
+          "-C",
+          "host",
+          "-s",
+          "check-secure-loader"
+        ]
+      ],
+      "cwd": ".",
+      "extra_evidence": {
+        "path": "HQ-2.4.json",
+        "sha256": "fce216dfc526697c07b057c38aa5c5f9e574d0ffda46b4d82cb901733f8247c3"
+      },
+      "id": "HQ-2.4",
+      "log": "HQ-2.4.log",
+      "log_sha256": "18c48b2218a2fcd846702c8f857c2bb925e157065cc9afba3153715f03e160fc",
+      "markers": [
+        "valid package: signature is verified before DEK unwrap",
+        "valid package: a tag check precedes plaintext release",
+        "tampered ciphertext: no plaintext is released on failure",
+        "tampered tag: no plaintext is released on failure",
+        "wrong device key: no plaintext is released on failure",
+        "HQ-2.4 PASS",
+        "PASS  76 checks, 0 failure(s)"
+      ],
+      "missing_artifacts": [],
+      "missing_markers": [],
+      "name": "Package authentication ordering",
+      "verdict": "PASS"
+    },
+    {
+      "artifacts": {
+        "host/check_m4_identity.sh": "613084cf27afcd3b7ee05bce3861debfaa23b1d230daf471f146ab149551ff2a",
+        "tools/m4_identity.py": "4e5d77b445a65d6c7c0af3e1c9fd3a4dbd69da8d5e2c2545c8667eaf371c4f37",
+        "tools/m4_manifest.py": "b4766d4f87882d542fa947c4d6f82bdb25bfe36956a4439eec2ed5c8b49abb63"
+      },
+      "commands": [
+        [
+          "/home/dhruvk/.espressif/python_env/idf5.4_py3.12_env/bin/python3",
+          "tools/m4_identity.py",
+          "self-test"
+        ]
+      ],
+      "cwd": ".",
+      "id": "HQ-2.5",
+      "log": "HQ-2.5.log",
+      "log_sha256": "3842a20fe47f51de3beff0edc732dcbf29860bceed48e18bc110968553e544d4",
+      "markers": [
+        "a fresh D_SIGN challenge verifies",
+        "a replayed nonce is rejected",
+        "a substituted D_SIGN key is rejected",
+        "38 checks, 0 failures"
+      ],
+      "missing_artifacts": [],
+      "missing_markers": [],
+      "name": "Device identity, software",
+      "verdict": "PASS"
+    },
+    {
+      "artifacts": {
+        "components/m4_generation/m4_generation.c": "48af15900cf9455afe99aae7d43a988e3638e4d12f720854ddc1b9580817bf5d",
+        "components/m4_provisioning/include/m4_provisioning_state.h": "720d926c551f9b48874faf70d4663ff5623085e5faf8ff037a3964431eddac59",
+        "components/m4_provisioning/m4_provisioning_state.c": "63c22e64483090c71690499c16a7870919a46d6247fecd863fb8a68dce2cd928",
+        "host/check_m4_generation.sh": "7958a4fd87faf7867868ee03469f66a373070ebcc917f907c2b46feb74e267a7",
+        "host/check_m4_provisioning.sh": "f88574ec5a4a80a96b0036a506ea412410da3d53f25dbd9ca172ed5a407a9a9f",
+        "host/m4_generation_probe.c": "3867917d07e74a35cfe11f113c99d4bdfbfbb231b4a462f051aba7243eee2b0f",
+        "host/m4_provisioning_probe.c": "b2fe066fbdcc6485b938c1252db3d609d2adc168e6585913d00d9a88e077f4f0"
+      },
+      "commands": [
+        [
+          "make",
+          "-s",
+          "check-m4-provisioning"
+        ],
+        [
+          "make",
+          "-s",
+          "check-m4-generation"
+        ]
+      ],
+      "cwd": "host",
+      "id": "HQ-2.6",
+      "log": "HQ-2.6.log",
+      "log_sha256": "fb0c05c8da2db2122aceeda88e207ea90f260efd160830573b7bee36dfc951e3",
+      "markers": [
+        "M4-I3 provisioning state gate PASS",
+        "212 checks, 0 failures"
+      ],
+      "missing_artifacts": [],
+      "missing_markers": [],
+      "name": "State and generation records",
+      "verdict": "PASS"
+    },
+    {
+      "artifacts": {
+        "components/m4_generation/include/m4_generation.h": "7c3fff7fb64caac75a64c74c6c30b47b2023ee7b07aa1a499297d37f7064a87b",
+        "components/m4_generation/m4_generation.c": "48af15900cf9455afe99aae7d43a988e3638e4d12f720854ddc1b9580817bf5d",
+        "components/m4_generation/m4_generation_s3.c": "7cf53e808e4abce51cb129a3aba02a4ae42bb0d144c4595bf614dbc38f468b86",
+        "host/check_m4_generation.sh": "7958a4fd87faf7867868ee03469f66a373070ebcc917f907c2b46feb74e267a7",
+        "host/m4_generation_probe.c": "3867917d07e74a35cfe11f113c99d4bdfbfbb231b4a462f051aba7243eee2b0f"
+      },
+      "commands": [
+        [
+          "make",
+          "-s",
+          "check-m4-generation"
+        ]
+      ],
+      "cwd": "host",
+      "id": "HQ-2.7",
+      "log": "HQ-2.7.log",
+      "log_sha256": "d291d892c59c452610e081cd515a539ddf23d1fee96836c149865925fd7d8a98",
+      "markers": [
+        "0x0002 is non-prefix",
+        "partial prefix is not loadable and does not use popcount",
+        "212 checks, 0 failures"
+      ],
+      "missing_artifacts": [],
+      "missing_markers": [],
+      "name": "Raw SECURE_VERSION",
+      "verdict": "PASS"
+    }
+  ],
+  "toolchain": {
+    "cc": "cc (GCC) 16.2.1 20260810",
+    "cryptography": "44.0.3",
+    "git": "git version 2.56.1",
+    "kernel": "Linux 7.3.6-arch1-1 x86_64",
+    "make": "GNU Make 4.4.1",
+    "python": "Python 3.12.9"
+  },
+  "worktree_clean": true,
+  "worktree_status": ""
+}

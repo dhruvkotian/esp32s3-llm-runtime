@@ -1,0 +1,78 @@
+{
+  "schema": "m4-gate3-test-key-custody/v1",
+  "production_key": false,
+  "created_unix": 1796879036,
+  "host": "dhruvkarch",
+  "tool": "tools/m4_gate3_testkeys.py",
+  "key_dir": "~/.m4-gate3-testkeys",
+  "key_dir_mode": "0700",
+  "file_mode": "0600",
+  "keys": [
+    {
+      "role": "D_ROOT",
+      "kind": "raw",
+      "bytes": 32,
+      "file": "d_root.bin",
+      "sha256": "61e44330cb2d870d20de1eaed4f0728b34e73d0dca13e3ccc1eae61dcbcf24c5",
+      "public_fingerprint": null,
+      "use": "HMAC root, burned into KEY2 as purpose 8"
+    },
+    {
+      "role": "FLASH_ENCRYPTION",
+      "kind": "raw",
+      "bytes": 32,
+      "file": "xts_key.bin",
+      "sha256": "ebe93bafb80c41df7db188e1a7e95d2ddcdef20319848592a38484ead4ddbefa",
+      "public_fingerprint": null,
+      "use": "XTS flash-encryption key, burned into KEY1 as purpose 4"
+    },
+    {
+      "role": "P_SB_ACTIVE",
+      "kind": "rsa-3072-pkcs8",
+      "bytes": 3072,
+      "file": "P_SB_ACTIVE.pem",
+      "sha256": "cc32975d6a6f062da19da57089c976065b4ac53194c4ee5e3dd699719670b455",
+      "public_fingerprint": "57582da3a9334b752da2f0a78db47c3c064aa7c5bcbe53e1c04f998324bb8a2a",
+      "use": "Secure Boot digest, burned into KEY0 as purpose 9"
+    },
+    {
+      "role": "P_SB_STANDBY",
+      "kind": "rsa-3072-pkcs8",
+      "bytes": 3072,
+      "file": "P_SB_STANDBY.pem",
+      "sha256": "05a993d859683a451e09308d7866d22e21aae138ca3364cf313285ba6eda3267",
+      "public_fingerprint": "0d4ea5068c91ba3a4c5fd40fa8d4d88ecc5316942259b01944a8db515daca13a",
+      "use": "Secure Boot digest, burned into KEY4 as purpose 10"
+    },
+    {
+      "role": "P_ROOT",
+      "kind": "rsa-3072-pkcs8",
+      "bytes": 3072,
+      "file": "P_ROOT.pem",
+      "sha256": "ac91a211cdfe04bbff5129503eaba12756c0895aa6c9aa437c3b4f6a6fb74c40",
+      "public_fingerprint": "08faa24956bc45d9cd64a90675d162df3dd8b655718bff9ae90e87a2c1be259e",
+      "use": "publisher root that certifies P_REL"
+    },
+    {
+      "role": "P_REL",
+      "kind": "rsa-3072-pkcs8",
+      "bytes": 3072,
+      "file": "P_REL.pem",
+      "sha256": "63323b7a3b012802cd4b05d43a195dd103172ccc6cbd353616259a7c2bc83282",
+      "public_fingerprint": "e10c905731f260274ce839023228c14bbd62a72f7f60a3005e50f39cc6f408da",
+      "use": "release station that signs manifests, release records and provisioning records"
+    }
+  ],
+  "device_generated": [
+    {
+      "role": "DS_HMAC_KEY",
+      "source": "M4-PROVISIONING.md section 13.5 step 6",
+      "custody": "device only; never held by the station"
+    }
+  ],
+  "notes": [
+    "Test-only material for sacrificial boards. Never use for a shipped device.",
+    "The DS HMAC key is device-generated and is not part of station custody.",
+    "A private key file hash proves the file was not changed after the record was written; it does not make the key secret."
+  ]
+}

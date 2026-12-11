@@ -1,0 +1,19 @@
+{
+  "configuration_sha256": {
+    "sdkconfig_secure_defaults": "9894463f79da3393cee9558a8601f4a1c2a04d65452fbb179ce2d9e5905dbd9d",
+    "sdkconfig_secure": "17af114d18f74b60b3781f8b0d1c328f30d85fa83c5afc078b060bc41d0ca516",
+    "effective_sdkconfig": "8fb67107f3659fb1a0855395759a80f378db9a6eee7991e52d3757f4d0b9cae3",
+    "bootloader_effective_sdkconfig": "24b6989a65e32403fba73b2790cd11c71c5a891676b7286d5b881d1b928bc5ed"
+  },
+  "sha256sums": [
+    "9894463f79da3393cee9558a8601f4a1c2a04d65452fbb179ce2d9e5905dbd9d  ./test_apps/m4_dsign_qualification/sdkconfig.secure.defaults",
+    "17af114d18f74b60b3781f8b0d1c328f30d85fa83c5afc078b060bc41d0ca516  <tmpfs-workdir>/sdkconfig.secure",
+    "8fb67107f3659fb1a0855395759a80f378db9a6eee7991e52d3757f4d0b9cae3  ./test_apps/m4_dsign_qualification/build-secure/sdkconfig",
+    "24b6989a65e32403fba73b2790cd11c71c5a891676b7286d5b881d1b928bc5ed  ./test_apps/m4_dsign_qualification/build-secure/bootloader/config/sdkconfig.h",
+    "cc6e390c145b2825c6b2155fe5b24f2823a8b3234770eca36451ede5696df1d3  ./test_apps/m4_dsign_qualification/build-secure/m4_dsign_qualification.bin",
+    "40d5ccf769aae9943715c3cef70a28500c14994eff42df3ec5fc5a78c559540d  ./test_apps/m4_dsign_qualification/build-secure/bootloader/bootloader.bin",
+    "b1969c9aad72ad31d975fd92b922c3133d99e131bda3344bd52129e456549686  ./test_apps/m4_dsign_qualification/build-secure/partition_table/partition-table.bin",
+    "1ce85ae5cf703cc4642d5f338e5b31384e2da0e9aa6b25a1f09780efd07150e0  ./test_apps/m4_dsign_qualification/build-secure/m4_dsign_qualification.elf",
+    "ebca18bbf80573774d63ce8335462529ad59f076dbcb8493e5edfdae35ee0989  ./test_apps/m4_dsign_qualification/partitions.secure.csv"
+  ]
+}

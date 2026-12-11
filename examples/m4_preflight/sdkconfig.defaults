@@ -1,0 +1,15 @@
+# Read-only inspector: no flash encryption, no Secure Boot, no provisioning.
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_EFUSE_VIRTUAL=n
+
+# The reference board has 16 MiB of flash. The report compares the physical
+# size, not the image header size.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+# Keep the console on UART0 so the report is visible before any product
+# configuration exists.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y

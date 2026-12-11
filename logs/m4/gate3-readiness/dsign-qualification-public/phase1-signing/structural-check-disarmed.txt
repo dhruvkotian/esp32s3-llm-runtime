@@ -1,0 +1,61 @@
+== M4-I3 qualification structural checks ==
+app:   ./test_apps/m4_dsign_qualification
+build: build-disarmed
+
+PASS  build defines M4Q_ALLOW_IRREVERSIBLE=0
+PASS  build defines M4_DSIGN_DEVICE_ALLOW_IRREVERSIBLE=0
+PASS  no armed definition is present
+PASS  custom partition table is enabled
+PASS  16 MB flash is configured
+PASS  encrypted read and write is compiled in
+PASS  reproducible build is enabled
+PASS  project version is excluded
+PASS  main task stack is at least 16 KiB (24576)
+PASS  m4keys partition is 4 KiB encrypted
+PASS  m4ds partition is 4 KiB encrypted
+PASS  factory partition is 3 MiB
+PASS  both secret partitions carry the encrypted flag
+PASS  m4ds record width is 1604 bytes
+PASS  m4ds stored width is 1616 bytes
+PASS  partition width is 4096 bytes
+PASS  KEY2 uses HMAC_UP
+PASS  KEY3 uses purpose 7
+PASS  K_state label is the frozen label
+PASS  K_wrap label is the frozen label
+PASS  K_floor label is the frozen label
+PASS  the identity stage generates keys inside an entropy window
+PASS  the application requires the bootloader entropy API
+PASS  the adapter requires the bootloader entropy API
+PASS  exactly one entropy window in test_apps/m4_dsign_qualification/main/m4q_engine.c
+PASS  exactly one entropy window in components/m4_dsign_qual/m4_dsign_device.c
+PASS  stage 5 does not call the adapter or the frozen core
+PASS  no other source opens a nested entropy window
+PASS  no RF, ADC or I2S caller exists in the entropy-window sources
+PASS  the RSA callbacks use esp_fill_random directly with no DRBG context
+PASS  the D_SIGN keygen passes the hardware RNG callback
+PASS  the D_UNWRAP keygen passes the hardware RNG callback
+PASS  the adapter orders enable, run, disable
+PASS  the identity stage orders enable, work, disable
+PASS  armed build check exists
+PASS  disarmed build refuses before any write
+PASS  exactly two per-block key writes exist (KEY2, KEY3)
+PASS  no combined multi-key burn helper
+PASS  no eFuse write outside m4q_efuse.c
+PASS  all eleven stage handlers appear in section 13.5 order
+PASS  app_main performs no staged or burn operation before the command loop
+PASS  no print path emits the private key, the HMAC key or plaintext DS operands
+PASS  the exported evidence is the public PEM and the signature only
+PASS  pending records are HMAC sealed
+PASS  sealed records are verified in constant time
+PASS  K_state is derived from KEY2
+PASS  only the sealed pending, ready and fault records are persisted
+PASS  pending encoding uses the frozen record layout
+PASS  reset refuses once KEY3 is burned
+PASS  resume reads the stored record
+PASS  resume quarantines a mismatched stored record
+PASS  DS parameters are encrypted in exactly one stage
+PASS  m4ds tail is checked with a raw read
+PASS  all qualification sources are ASCII and contain no em dash
+
+checks: 54  failures: 0
+STRUCTURAL CHECK: PASS

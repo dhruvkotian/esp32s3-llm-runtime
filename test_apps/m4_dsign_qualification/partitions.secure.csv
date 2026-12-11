@@ -1,0 +1,32 @@
+# ESP-IDF Partition Table
+# Secure-build layout for the M4 Secure Boot v2 and flash encryption campaign.
+#
+# Decision: Candidate A, recorded 2026-12-10. The secure build uses this file
+# because the signed Secure Boot v2 bootloader measures 0xb000 bytes and does
+# not fit the disarmed 0x8000 partition-table offset. See
+# docs/M4-SECURE-BOOT-PHASE1.md sections 6.1 and 6.1.1.
+#
+# CONFIG_PARTITION_TABLE_OFFSET must stay 0xC000. The signed bootloader has
+# 0x1000 bytes of margin at that offset. A larger bootloader fails the size
+# check instead of silently overlapping the table.
+#
+# The disarmed build keeps partitions.csv. The frozen milestone is unchanged.
+# m4keys and m4ds move from 0xe000 and 0xf000; section 3B staging must use the
+# offsets below. Both partitions stay one 4096-byte encrypted record with an
+# erased tail, as fixed by docs/M4-PROVISIONING.md sections 3.4 and 3.5.
+#
+# This file contains data and application partitions only. The primary
+# bootloader at 0x0 and the primary partition table at
+# CONFIG_PARTITION_TABLE_OFFSET=0xC000 are fixed locations, not CSV entries.
+# gen_esp32part.py rejects a bootloader or partition-table row in a CSV. Any
+# Markdown table that shows those rows is address context only.
+#
+# This is a qualification layout: one factory application slot, no otadata and
+# no ota_0 or ota_1. It is not an OTA-capable production layout. See
+# docs/M4-SECURE-BOOT-PHASE1.md section 6.1.2.
+
+nvs,      data, nvs,       0xd000,  0x4000,
+phy_init, data, phy,       0x11000, 0x1000,
+m4keys,   data, undefined, 0x12000, 0x1000, encrypted
+m4ds,     data, undefined, 0x13000, 0x1000, encrypted
+factory,  app,  factory,   0x20000, 0x300000,

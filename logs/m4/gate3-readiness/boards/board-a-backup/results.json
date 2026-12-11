@@ -1,0 +1,43 @@
+{
+  "schema": "m4-gate3-flash-backup/v1",
+  "captured_utc": "2026-12-10T10:42:20Z",
+  "board": {
+    "mac": "7c:e8:b1:b0:47:a4",
+    "usb_serial": "5CE5198681",
+    "board_type": "dev module",
+    "module": "ESP32-S3-WROOM-1-N16R8",
+    "role": "board A primary, deployment target",
+    "physical_label": "unassigned"
+  },
+  "range": "0x0-0x400000",
+  "bytes": 4194304,
+  "sha256": "d741a99ede9683053f65d07b6d9ad1e1859f9b3f32d0243be0b956749e228d84",
+  "path": "<offline-backup>/board-a-7ce8b1b047a4-0x0-0x400000.bin",
+  "tools": {"esptool": "4.12.0"},
+  "partition_table": [
+    {"label": "nvs", "offset": "0x9000", "size": "0x5000", "end": "0xe000"},
+    {"label": "otadata", "offset": "0xe000", "size": "0x2000", "end": "0x10000"},
+    {"label": "app0", "offset": "0x10000", "size": "0x140000", "end": "0x150000"},
+    {"label": "app1", "offset": "0x150000", "size": "0x140000", "end": "0x290000"},
+    {"label": "spiffs", "offset": "0x290000", "size": "0x160000", "end": "0x3f0000"},
+    {"label": "coredump", "offset": "0x3f0000", "size": "0x10000", "end": "0x400000"}
+  ],
+  "images": {
+    "bootloader": {"offset": "0x0", "length": "0x4e00", "appended_hash_verified": true},
+    "app0": {"offset": "0x10000", "length": "0xee290", "end": "0xfe290", "project": "arduino-lib-builder", "version": "6671d0b", "appended_hash_verified": true},
+    "app1": "absent"
+  },
+  "partition_table_matches_live_read": true,
+  "coverage": {
+    "highest_referenced_end": "0x400000",
+    "region_above_backup": "not referenced by the original partition table",
+    "complete_for_original_firmware": true
+  },
+  "restore": {
+    "document": "logs/m4/gate3-readiness/boards/board-a-backup/README.md",
+    "executed": false,
+    "requires_authorization": true
+  },
+  "witnessed": false,
+  "note": "Read-only capture. No flash write and no eFuse write. This backup belongs to Board A only."
+}

@@ -1,0 +1,39 @@
+== clean builds ==
+PASS  two clean builds completed
+== records ==
+PASS  record A written
+PASS  record B written
+PASS  reproducible sdkconfig_secure_defaults hash
+PASS  reproducible sdkconfig_secure hash
+PASS  reproducible effective_sdkconfig hash
+PASS  reproducible bootloader_effective_sdkconfig hash
+PASS  reproducible application image
+PASS  reproducible bootloader image
+PASS  reproducible partition_table image
+PASS  reproducible partition layout record
+PASS  partition table offset is 0xC000
+PASS  partition CSV is partitions.secure.csv
+PASS  secure partition CSV is in the source manifest
+PASS  secure partition CSV is in sha256sums
+PASS  reproducible bootloader margin record
+PASS  bootloader margin meets the 0x1000 minimum
+PASS  bootloader_margin block is in the record
+PASS  bootloader effective configuration is recorded and hashed
+PASS  bootloader required options are recorded with their values
+== overlay sensitivity ==
+PASS  record C written with a modified overlay
+PASS  overlay hash changes
+PASS  effective hash changes
+== defaults sensitivity ==
+PASS  record D written with a modified defaults file
+PASS  defaults hash changes
+PASS  overlay hash unchanged
+PASS  effective hash unchanged
+== missing file fails ==
+PASS  missing overlay rejected
+== bootloader margin policy ==
+PASS  bootloader margin below 0x1000 rejected
+== bootloader read-protection window policy ==
+PASS  a bootloader without ALLOW_EFUSE_RD_DIS is rejected
+
+build record test PASS

@@ -1,0 +1,34 @@
+# M4-I3 qualification application build defaults.
+#
+# Reproducible output: the build record hashes the application image and the
+# source files, so the image must not embed a wall-clock time or a
+# commit-derived version.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
+CONFIG_APP_EXCLUDE_PROJECT_VER_VAR=y
+
+# The application uses a custom table with the m4keys and m4ds records.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# 16 MB flash on the ESP32-S3-WROOM-1-N16R8.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+
+# Console on UART0 at 115200. The dev module exposes UART0 through its
+# USB-UART bridge.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+
+# RSA-3072 key generation and the DS stages use more stack than the default.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=24576
+
+# Encrypted read and write paths must be compiled in for the m4keys and m4ds
+# records. They do nothing until flash encryption is enabled, but the code must
+# be present before the sequence can run under encryption.
+CONFIG_SPI_FLASH_ENABLE_ENCRYPTED_READ_WRITE=y
+
+# The store is authenticated with HMAC-SHA256, not encrypted by NVS.
+CONFIG_NVS_ENCRYPTION=n
+
+# Keep the serial transcript readable and deterministic.
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y

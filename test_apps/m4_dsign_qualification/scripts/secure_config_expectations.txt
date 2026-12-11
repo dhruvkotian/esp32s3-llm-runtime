@@ -1,0 +1,32 @@
+# Expected options in the effective secure build configuration.
+#
+# Format:
+#   CONFIG_X=y     the exact line must appear in the effective sdkconfig
+#   !CONFIG_X      CONFIG_X=y must not appear (absent or "is not set" passes)
+#
+# Comments and blank lines are ignored. build_record.sh reads this file only in
+# secure mode. The file is hashed into the build record so the expectation set
+# itself is part of the provenance.
+
+# Secure Boot v2
+CONFIG_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_V2_ENABLED=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_V2_ALLOW_EFUSE_RD_DIS=y
+!CONFIG_SECURE_BOOT_ALLOW_UNUSED_DIGEST_SLOTS
+!CONFIG_SECURE_BOOT_INSECURE
+!CONFIG_SECURE_BOOT_ALLOW_JTAG
+
+# Flash encryption, development mode for the qualification pilot
+CONFIG_SECURE_FLASH_ENC_ENABLED=y
+CONFIG_SECURE_FLASH_ENCRYPTION_MODE_DEVELOPMENT=y
+CONFIG_SECURE_FLASH_ENCRYPTION_AES128=y
+CONFIG_SECURE_FLASH_UART_BOOTLOADER_ALLOW_ENC=y
+CONFIG_SECURE_INSECURE_ALLOW_DL_MODE=y
+CONFIG_SECURE_FLASH_SKIP_WRITE_PROTECTION_CACHE=y
+!CONFIG_SECURE_FLASH_REQUIRE_ALREADY_ENABLED
+
+# Secure partition layout, Candidate A, recorded 2026-12-10
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_OFFSET=0xC000
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.secure.csv"

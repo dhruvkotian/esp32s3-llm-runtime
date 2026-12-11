@@ -1,0 +1,5 @@
+espsecure.py v4.12.0
+Signature block 0 is valid (RSA).
+1 valid signature block(s) already present in the signature sector.
+1 signing key(s) found.
+Signed 40960 bytes of data from build-secure/bootloader/bootloader.bin. Signature sector now has 2 signature blocks.

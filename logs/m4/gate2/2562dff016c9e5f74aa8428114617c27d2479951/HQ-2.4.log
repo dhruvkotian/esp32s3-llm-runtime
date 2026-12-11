@@ -1,0 +1,49 @@
+# HQ-2.4 Package authentication ordering
+
+$ /home/dhruvk/.espressif/python_env/idf5.4_py3.12_env/bin/python3 tools/m4_hq24.py --evidence /home/dhruvk/esp/esp32s3-llm-runtime/logs/m4/gate2/2562dff016c9e5f74aa8428114617c27d2479951/HQ-2.4.json
+PASS  valid package: accepted
+PASS  valid package: DEK unwrap attempted
+PASS  valid package: signature is verified before DEK unwrap
+PASS  valid package: plaintext is released
+PASS  valid package: a tag check precedes plaintext release
+PASS  valid package: DEK unwrap precedes plaintext release
+PASS  invalid publisher signature: rejected
+PASS  invalid publisher signature: no plaintext is returned to the caller
+PASS  invalid publisher signature: no DEK unwrap
+PASS  invalid publisher signature: no plaintext is released on failure
+PASS  tampered ciphertext: rejected
+PASS  tampered ciphertext: no plaintext is returned to the caller
+PASS  tampered ciphertext: DEK unwrap attempted
+PASS  tampered ciphertext: signature is verified before DEK unwrap
+PASS  tampered ciphertext: no plaintext is released on failure
+PASS  tampered tag: rejected
+PASS  tampered tag: no plaintext is returned to the caller
+PASS  tampered tag: DEK unwrap attempted
+PASS  tampered tag: signature is verified before DEK unwrap
+PASS  tampered tag: no plaintext is released on failure
+PASS  late ciphertext after earlier tiles: rejected
+PASS  late ciphertext after earlier tiles: no plaintext is returned to the caller
+PASS  late ciphertext after earlier tiles: DEK unwrap attempted
+PASS  late ciphertext after earlier tiles: signature is verified before DEK unwrap
+PASS  truncated payload: rejected
+PASS  truncated payload: no plaintext is returned to the caller
+PASS  truncated payload: no DEK unwrap
+PASS  truncated payload: no plaintext is released on failure
+PASS  wrong device key: rejected
+PASS  wrong device key: no plaintext is returned to the caller
+PASS  wrong device key: DEK unwrap attempted
+PASS  wrong device key: signature is verified before DEK unwrap
+PASS  wrong device key: no plaintext is released on failure
+PASS  metadata only, no device key: accepted
+PASS  metadata only, no device key: no DEK unwrap
+PASS  metadata only, no device key: no plaintext is released on failure
+36 checks, 0 failures
+HQ-2.4 PASS
+
+$ make -C host -s check-secure-loader
+build/secure/model.m8
+build/secure/model.moe
+wrote build/secure/pkg_pair entries=38 payload=296424
+PASS  76 checks, 0 failure(s)
+wrote build/secure/pkg_committed entries=23 payload=148640
+PASS  76 checks, 0 failure(s)

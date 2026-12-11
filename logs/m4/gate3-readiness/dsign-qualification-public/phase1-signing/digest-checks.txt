@@ -1,0 +1,18 @@
+M4 Phase 1 - Secure Boot digest checks
+date: 2026-12-11T07:51:31Z
+
+espsecure.py v4.12.0
+Writing the public key digest of <tmpfs-workdir>/keys/active-public.pem to <tmpfs-workdir>/active-digest-check.bin.
+espsecure.py v4.12.0
+Writing the public key digest of <tmpfs-workdir>/keys/standby-public.pem to <tmpfs-workdir>/standby-digest-check.bin.
+
+== compare recomputed with restored ==
+active: match
+standby: match
+
+== digest hex ==
+active  3677f61eb25cbc5118309f357616b4dfb599767169c324a04d37fa9c96912639
+standby 6bbeea5866061855e7c886f50a903a96f5f2d0a37e5b0f1617ab9d93f0926953
+
+== FE key hash ==
+1e5c2ad57d09b8698889afc825194a9f1b8020c3ddd8e92b3446d6550a569c47  <tmpfs-workdir>/keys/fe-key.bin

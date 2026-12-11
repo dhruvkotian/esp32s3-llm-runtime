@@ -1,0 +1,16 @@
+{
+  "adapter_sha256": "0b916bcc86f7133f9541be987dd6d6cd283f92b581b802a4a227b8649c2e8987",
+  "app_sha256": "0421fa379b657450567efaabad30fd13e45cd349e0825ec2d15bd4ccfa1b050b",
+  "compiler": "xtensa-esp-elf-gcc (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+  "header_sha256": "8e265de18ae5697a6a5f43caf9c3a813839b9a29aba3d782aa63b93fa48ac86b",
+  "idf_commit": "296b6eab9445fd720e71aecab961e2d3fbca9944",
+  "idf_version": "ESP-IDF v5.4.4",
+  "irreversible_default": 0,
+  "note": "compile record only; not board validation and not independent third-party attestation",
+  "partition_sha256": "8332a99112fd6abbea8a9fee29cbcd68a096c4637206ee85e24aff488b3717b8",
+  "reproducible_build": true,
+  "result": "pass",
+  "schema": "m4-dsign-device-build/v1",
+  "sdkconfig_defaults_sha256": "91d5811471c57dab4427715529f6b0a81dd7e66446b469e962227e7be7d1d594",
+  "target": "esp32s3"
+}

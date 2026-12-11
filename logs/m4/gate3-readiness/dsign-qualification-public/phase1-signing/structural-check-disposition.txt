@@ -1,0 +1,47 @@
+M4 Phase 1 - structural check disposition
+
+Date: 2026-12-11
+Operator decision: continue with recorded disposition (asked and approved during the session).
+
+Finding
+-------
+scripts/build_record.sh always appends the output of scripts/structural_check.sh for
+the build directory it is given. structural_check.sh is written for the disarmed
+build. Against build-secure it reports:
+
+  checks: 54  failures: 7
+  STRUCTURAL CHECK: FAIL
+
+All seven failures are consequences of the armed, secure layout, not defects:
+
+  1. build does not define M4Q_ALLOW_IRREVERSIBLE=0
+  2. build does not define M4_DSIGN_DEVICE_ALLOW_IRREVERSIBLE=0
+  3. build also defines M4Q_ALLOW_IRREVERSIBLE=1
+  4. m4keys partition is 4 KiB encrypted (expects 0xe000)
+  5. m4ds partition is 4 KiB encrypted (expects 0xf000)
+  6. factory partition is 3 MiB (expects 0x10000)
+  7. a secret partition is not 4 KiB encrypted data/undefined
+
+Items 1 to 3: the secure build must define both macros as 1, which the
+authorisation and the compile database confirm. The check demands the disarmed
+value 0.
+
+Items 4 to 7: Decision 3B Candidate A moves m4keys to 0x12000, m4ds to 0x13000,
+and factory to 0x20000. The check hardcodes the disarmed offsets 0xe000, 0xf000,
+and 0x10000.
+
+Evidence
+--------
+structural-check-disarmed.txt: 54 checks, 0 failures, PASS.
+structural-check-secure.txt: 54 checks, 7 failures, all listed above.
+
+The independent gates the signed authorisation names all pass:
+  - expected_options.check: PASS
+  - bootloader_margin.check: PASS (margin_bytes 4096)
+  - precheck and signed bootloader option values identical
+  - compile database defines both irreversible macros as 1
+  - generated partition table equals partitions.secure.csv
+
+The frozen source commit 271a1fc81b1ea4cbbe82214186485d9debef1ba7 was not
+modified. No authorisation text was changed after signing. This record explains
+the embedded line in build-record.txt; it grants no new authority.

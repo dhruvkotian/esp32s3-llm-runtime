@@ -1,0 +1,6 @@
+# Disarmed hardware entropy probe. No secure boot, no flash encryption and no
+# eFuse operation. The image is only a test payload for the RNG experiment.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
+CONFIG_APP_EXCLUDE_PROJECT_VER_VAR=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192

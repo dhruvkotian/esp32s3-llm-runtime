@@ -1,0 +1,238 @@
+{
+  "schema": "m4-gate3-efuse-change-matrix/v1",
+  "chip": "ESP32-S3",
+  "efuse_table": "components/efuse/esp32s3/esp_efuse_table.csv",
+  "authority": [
+    "docs/M4-PROVISIONING.md section 6.2.2",
+    "docs/M4-PROVISIONING.md section 13.4",
+    "docs/M4-PROVISIONING.md section 13.5"
+  ],
+  "notes": [
+    "Bit positions and widths are not restated here. The checker resolves every field against the ESP-IDF eFuse table so a field name or width cannot drift.",
+    "The station never sets RD_DIS.BLOCK_KEY3, WR_DIS.BLOCK_KEY3, WR_DIS.KEY_PURPOSE_3 or WR_DIS.RD_DIS. Only the device step s15a-dsign does, inside the 13.5 sequence.",
+    "A key block entry names the two fuse bits that protect it. The checker requires those bits to exist and to be burned to 1 by the end of the matrix."
+  ],
+  "steps": [
+    {
+      "id": "preflight",
+      "actor": "station",
+      "source": "13.4 preflight",
+      "action": "Read only. Record every field and refuse the board if any precondition differs.",
+      "fields": [
+        {"field": "SECURE_VERSION", "before": "0x0000", "after": "0x0000"},
+        {"field": "SECURE_BOOT_EN", "before": "0", "after": "0"},
+        {"field": "SPI_BOOT_CRYPT_CNT", "before": "0", "after": "0"},
+        {"field": "KEY_PURPOSE_3", "before": "USER (0)", "after": "USER (0)"},
+        {"field": "BLOCK_KEY3", "before": "blank", "after": "blank"},
+        {"field": "RD_DIS.BLOCK_KEY0", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY1", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY2", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY3", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY4", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY5", "before": "0", "after": "0"},
+        {"field": "WR_DIS.BLOCK_KEY3", "before": "0", "after": "0"},
+        {"field": "WR_DIS.KEY_PURPOSE_3", "before": "0", "after": "0"},
+        {"field": "WR_DIS.RD_DIS", "before": "0", "after": "0"},
+        {"field": "BLOCK_SYS_DATA2", "before": "zero", "after": "zero"},
+        {"field": "RD_DIS.BLOCK_SYS_DATA2", "before": "0", "after": "0"},
+        {"field": "WR_DIS.BLOCK_SYS_DATA2", "before": "0", "after": "0"}
+      ]
+    },
+    {
+      "id": "s1-key1",
+      "actor": "station",
+      "source": "6.2.2 step 1",
+      "action": "Burn the test flash-encryption key and set its purpose.",
+      "fields": [
+        {"field": "BLOCK_KEY1", "before": "blank", "after": "test XTS key, fingerprint recorded", "write_protected_by": "WR_DIS.BLOCK_KEY1", "read_protected_by": "RD_DIS.BLOCK_KEY1"},
+        {"field": "KEY_PURPOSE_1", "before": "USER (0)", "after": "4 XTS_AES_128_KEY"}
+      ]
+    },
+    {
+      "id": "s2-droot",
+      "actor": "station",
+      "source": "6.2.2 step 2",
+      "action": "Burn the test D_ROOT and prove the purpose with the K_wrap KAT.",
+      "fields": [
+        {"field": "BLOCK_KEY2", "before": "blank", "after": "test D_ROOT, fingerprint recorded", "write_protected_by": "WR_DIS.BLOCK_KEY2", "read_protected_by": "RD_DIS.BLOCK_KEY2"},
+        {"field": "KEY_PURPOSE_2", "before": "USER (0)", "after": "8 HMAC_UP"}
+      ]
+    },
+    {
+      "id": "s3-key3-skip",
+      "actor": "station",
+      "source": "13.4 step 3",
+      "action": "Do not burn KEY3. This step changes no fuse and exists to make the omission explicit.",
+      "fields": [
+        {"field": "BLOCK_KEY3", "before": "blank", "after": "blank"},
+        {"field": "KEY_PURPOSE_3", "before": "USER (0)", "after": "USER (0)"}
+      ]
+    },
+    {
+      "id": "s4-sb-digests",
+      "actor": "station",
+      "source": "6.2.2 step 4",
+      "action": "Burn the two Secure Boot digests. The digests are not read-protected.",
+      "fields": [
+        {"field": "BLOCK_KEY0", "before": "blank", "after": "P_SB_ACTIVE digest", "write_protected_by": "WR_DIS.BLOCK_KEY0"},
+        {"field": "KEY_PURPOSE_0", "before": "USER (0)", "after": "9 SECURE_BOOT_DIGEST0"},
+        {"field": "BLOCK_KEY4", "before": "blank", "after": "P_SB_STANDBY digest", "write_protected_by": "WR_DIS.BLOCK_KEY4"},
+        {"field": "KEY_PURPOSE_4", "before": "USER (0)", "after": "10 SECURE_BOOT_DIGEST1"}
+      ]
+    },
+    {
+      "id": "s5-revoke2",
+      "actor": "station",
+      "source": "6.2.2 step 5",
+      "action": "Revoke the unused digest slot 2 so no spare trust anchor remains.",
+      "fields": [
+        {"field": "SECURE_BOOT_KEY_REVOKE2", "before": "0", "after": "1"}
+      ]
+    },
+    {
+      "id": "s6-rdkey12",
+      "actor": "station",
+      "source": "13.4 step 6",
+      "action": "Read-protect KEY1 and KEY2 only. KEY3 stays readable and writable for the device sequence.",
+      "fields": [
+        {"field": "RD_DIS.BLOCK_KEY1", "before": "0", "after": "1"},
+        {"field": "RD_DIS.BLOCK_KEY2", "before": "0", "after": "1"},
+        {"field": "RD_DIS.BLOCK_KEY3", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY0", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY4", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY5", "before": "0", "after": "0"}
+      ]
+    },
+    {
+      "id": "s7-wrkey",
+      "actor": "station",
+      "source": "13.4 step 7",
+      "action": "Write-protect KEY0, KEY1, KEY2 and KEY4 plus purposes 0, 1, 2, 4 and 5. Purpose 3 and KEY3 stay open.",
+      "fields": [
+        {"field": "WR_DIS.BLOCK_KEY0", "before": "0", "after": "1"},
+        {"field": "WR_DIS.BLOCK_KEY1", "before": "0", "after": "1"},
+        {"field": "WR_DIS.BLOCK_KEY2", "before": "0", "after": "1"},
+        {"field": "WR_DIS.BLOCK_KEY4", "before": "0", "after": "1"},
+        {"field": "WR_DIS.KEY_PURPOSE_0", "before": "0", "after": "1"},
+        {"field": "WR_DIS.KEY_PURPOSE_1", "before": "0", "after": "1"},
+        {"field": "WR_DIS.KEY_PURPOSE_2", "before": "0", "after": "1"},
+        {"field": "WR_DIS.KEY_PURPOSE_4", "before": "0", "after": "1"},
+        {"field": "WR_DIS.KEY_PURPOSE_5", "before": "0", "after": "1"},
+        {"field": "WR_DIS.BLOCK_KEY3", "before": "0", "after": "0"},
+        {"field": "WR_DIS.KEY_PURPOSE_3", "before": "0", "after": "0"},
+        {"field": "WR_DIS.BLOCK_KEY5", "before": "0", "after": "0"},
+        {"field": "WR_DIS.RD_DIS", "before": "0", "after": "0"}
+      ]
+    },
+    {
+      "id": "s8-usrdata",
+      "actor": "station",
+      "source": "6.2.2 step 8",
+      "action": "Confirm BLOCK_USR_DATA is zero and freeze it. Leave BLOCK_SYS_DATA2 untouched.",
+      "fields": [
+        {"field": "BLOCK_USR_DATA", "before": "zero", "after": "zero, frozen", "write_protected_by": "WR_DIS.BLOCK_USR_DATA"},
+        {"field": "WR_DIS.BLOCK_USR_DATA", "before": "0", "after": "1"},
+        {"field": "BLOCK_SYS_DATA2", "before": "zero", "after": "zero"},
+        {"field": "WR_DIS.BLOCK_SYS_DATA2", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_SYS_DATA2", "before": "0", "after": "0"},
+        {"field": "SECURE_VERSION", "before": "0x0000", "after": "0x0000"}
+      ]
+    },
+    {
+      "id": "s9-debug",
+      "actor": "station",
+      "source": "6.2.2 step 9",
+      "action": "Disable software and hardware JTAG and direct boot.",
+      "fields": [
+        {"field": "SOFT_DIS_JTAG", "before": "0", "after": "7"},
+        {"field": "DIS_PAD_JTAG", "before": "0", "after": "1"},
+        {"field": "DIS_USB_JTAG", "before": "0", "after": "1"},
+        {"field": "DIS_DIRECT_BOOT", "before": "0", "after": "1"}
+      ]
+    },
+    {
+      "id": "s10-rdmap-skip",
+      "actor": "station",
+      "source": "13.4 step 10",
+      "action": "Do not burn WR_DIS.RD_DIS. The device burns it after KEY3 is protected.",
+      "fields": [
+        {"field": "WR_DIS.RD_DIS", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY3", "before": "0", "after": "0"}
+      ]
+    },
+    {
+      "id": "s11-flashenc",
+      "actor": "station",
+      "source": "6.2.2 step 11",
+      "action": "Enable flash encryption with an odd count, freeze the count, and block the manual-encrypt download path.",
+      "fields": [
+        {"field": "SPI_BOOT_CRYPT_CNT", "before": "0", "after": "7"},
+        {"field": "WR_DIS.SPI_BOOT_CRYPT_CNT", "before": "0", "after": "1"},
+        {"field": "DIS_DOWNLOAD_MANUAL_ENCRYPT", "before": "0", "after": "1"}
+      ]
+    },
+    {
+      "id": "s12-images",
+      "actor": "station",
+      "source": "6.2.2 step 12",
+      "action": "Stage both signed encrypted images and constrain the ROM download cache paths.",
+      "fields": [
+        {"field": "DIS_DOWNLOAD_ICACHE", "before": "0", "after": "1"},
+        {"field": "DIS_DOWNLOAD_DCACHE", "before": "0", "after": "1"}
+      ]
+    },
+    {
+      "id": "s13-secboot",
+      "actor": "station",
+      "source": "6.2.2 step 13",
+      "action": "Enable Secure Boot under dual control. This is the last station security gate.",
+      "fields": [
+        {"field": "SECURE_BOOT_EN", "before": "0", "after": "1"},
+        {"field": "SECURE_BOOT_AGGRESSIVE_REVOKE", "before": "0", "after": "0"}
+      ]
+    },
+    {
+      "id": "s15a-dsign",
+      "actor": "device",
+      "source": "13.5 steps 10 to 12",
+      "action": "Burn the device-generated DS HMAC key into KEY3 as purpose 7, close its three protection bits, then freeze the read-disable map. This is the only step that burns a KEY3 field.",
+      "fields": [
+        {"field": "BLOCK_KEY3", "before": "blank", "after": "DS HMAC key, read-disabled", "write_protected_by": "WR_DIS.BLOCK_KEY3", "read_protected_by": "RD_DIS.BLOCK_KEY3"},
+        {"field": "KEY_PURPOSE_3", "before": "USER (0)", "after": "7 HMAC_DOWN_DIGITAL_SIGNATURE"},
+        {"field": "RD_DIS.BLOCK_KEY3", "before": "0", "after": "1"},
+        {"field": "WR_DIS.BLOCK_KEY3", "before": "0", "after": "1"},
+        {"field": "WR_DIS.KEY_PURPOSE_3", "before": "0", "after": "1"},
+        {"field": "WR_DIS.RD_DIS", "before": "0", "after": "1"},
+        {"field": "RD_DIS.BLOCK_KEY0", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY4", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_KEY5", "before": "0", "after": "0"}
+      ]
+    },
+    {
+      "id": "s17-retire",
+      "actor": "device",
+      "source": "6.2.2 step 17b",
+      "action": "Retire provisioning by advancing the generation through the OTA transition.",
+      "fields": [
+        {"field": "SECURE_VERSION", "before": "0x0000", "after": "0x0001"}
+      ]
+    },
+    {
+      "id": "s18-lockdown",
+      "actor": "station",
+      "source": "6.2.2 step 18",
+      "action": "Final lockdown. Freeze the download-disable alias group and confirm the reserved block and KEY5 stay open.",
+      "fields": [
+        {"field": "DIS_FORCE_DOWNLOAD", "before": "0", "after": "1"},
+        {"field": "DIS_DOWNLOAD_MODE", "before": "0", "after": "1"},
+        {"field": "DIS_USB_SERIAL_JTAG_DOWNLOAD_MODE", "before": "0", "after": "1"},
+        {"field": "DIS_USB_OTG_DOWNLOAD_MODE", "before": "0", "after": "1"},
+        {"field": "WR_DIS.DIS_ICACHE", "before": "0", "after": "1"},
+        {"field": "WR_DIS.BLOCK_KEY5", "before": "0", "after": "0"},
+        {"field": "WR_DIS.BLOCK_SYS_DATA2", "before": "0", "after": "0"},
+        {"field": "RD_DIS.BLOCK_SYS_DATA2", "before": "0", "after": "0"},
+        {"field": "SECURE_VERSION", "before": "0x0001", "after": "0x0001"}
+      ]
+    }
+  ]
+}

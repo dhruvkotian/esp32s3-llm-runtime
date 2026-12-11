@@ -1,0 +1,11 @@
+# Reproducible qualification build.
+#
+# The compile record hashes the application binary. Without these options the
+# ESP-IDF app descriptor embeds the wall-clock build time and date, and the
+# git describe version, so clean builds of the same sources differ. The gate
+# requires byte-identical output from a clean checkout, and the record must be
+# committable with the commit it describes, so the image carries neither a
+# timestamp nor a commit-derived version. The record names the source and
+# configuration hashes instead.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
+CONFIG_APP_EXCLUDE_PROJECT_VER_VAR=y

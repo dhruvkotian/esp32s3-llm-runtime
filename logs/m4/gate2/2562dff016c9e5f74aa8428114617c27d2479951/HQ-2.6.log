@@ -1,0 +1,380 @@
+# HQ-2.6 State and generation records
+
+$ make -s check-m4-provisioning
+sanitizers: address,undefined (cc)
+PASS  encode/decode round trip
+PASS  record magic is M4ST
+PASS  fields are 96 bytes
+PASS  record is 128 bytes
+PASS  record version is little-endian
+PASS  state is little-endian
+PASS  counter low byte is at offset 24
+PASS  identity digest starts at offset 32
+PASS  prev_hash starts at offset 64
+PASS  hmac starts at offset 96
+PASS  encode of NULL zeroes the record
+PASS  blank boot is PASS
+PASS  blank device resolves to blank
+PASS  blank device may generate keys
+PASS  blank device does not load a model
+PASS  blank device is not retired
+PASS  keys_ready without an identity fails
+PASS  blank to keys_ready commits
+PASS  blank to keys_ready records both states
+PASS  boot resolves keys_ready
+PASS  keys_ready may export but does not load a model
+PASS  keys_ready to provisioned commits
+PASS  provisioned requests the OTA selection
+PASS  provisioned to production_pending commits
+PASS  production_pending requests the OTA selection
+PASS  production_pending still allows provisioning key use
+PASS  production_active at G=0 is refused
+PASS  production_active without a committed generation is refused
+PASS  production_active at G=1 commits
+PASS  boot resolves production_active
+PASS  production_active refuses all key use
+PASS  production_active may load the model
+PASS  production_active is retired
+PASS  eFuse floor C(1) is 1024
+PASS  blank cannot skip to pending
+PASS  keys_ready from blank
+PASS  keys_ready cannot skip provisioned
+PASS  same-state advance is a no-op
+PASS  state 5 is not writable
+PASS  G=17 is refused
+PASS  release generation must match the model
+PASS  a state cannot be lowered
+PASS  identity-only boot is PASS
+PASS  identity-only boot is blank with an identity
+PASS  identity-only boot requests repair
+PASS  identity-only boot may use the keys
+PASS  resume adopts the durable identity
+PASS  adopted identity advances
+PASS  boot rejects a substituted identity
+PASS  advance rejects a substituted identity
+PASS  restoring the identity restores the record
+PASS  the recorded identity digest never changes
+PASS  replayed record at G=1 is PASS
+PASS  the replay lowers only the recorded state
+PASS  a replayed record cannot re-enable provisioning at G=1
+PASS  a replayed record still lets the production image run
+PASS  the replay cannot lower G or C(G)
+PASS  the replay is repaired, not trusted
+PASS  resume repairs the replayed record
+PASS  a tampered record is discarded and repaired
+PASS  keys_ready record at G=2 is PASS
+PASS  the eFuse generation is authoritative
+PASS  the floor is C(2)=2048, not the record
+PASS  G=2 retires provisioning
+PASS  G=16 boot is PASS
+PASS  G=16 floor is 16384
+PASS  a record ahead of the eFuse is rejected
+PASS  G=17 boot is blocked
+PASS  power loss keys_ready/state-record-written advances
+PASS  the fixture reached the power-loss point
+PASS  power loss keys_ready/state-record-written resumes to the target
+PASS  power loss keys_ready/state-record-verified advances
+PASS  the fixture reached the power-loss point
+PASS  power loss keys_ready/state-record-verified resumes to the target
+PASS  power loss keys_ready/state-record-committed advances
+PASS  the fixture reached the power-loss point
+PASS  power loss keys_ready/state-record-committed resumes to the target
+PASS  power loss provisioned/state-record-written advances
+PASS  the fixture reached the power-loss point
+PASS  power loss provisioned/state-record-written resumes to the target
+PASS  power loss provisioned/state-record-verified advances
+PASS  the fixture reached the power-loss point
+PASS  power loss provisioned/state-record-verified resumes to the target
+PASS  power loss provisioned/state-record-committed advances
+PASS  the fixture reached the power-loss point
+PASS  power loss provisioned/state-record-committed resumes to the target
+PASS  power loss production_pending/state-record-written advances
+PASS  the fixture reached the power-loss point
+PASS  power loss production_pending/state-record-written resumes to the target
+PASS  power loss production_pending/state-record-verified advances
+PASS  the fixture reached the power-loss point
+PASS  power loss production_pending/state-record-verified resumes to the target
+PASS  power loss production_pending/state-record-committed advances
+PASS  the fixture reached the power-loss point
+PASS  power loss production_pending/state-record-committed resumes to the target
+PASS  power loss production_active/state-record-written advances
+PASS  the fixture reached the power-loss point
+PASS  power loss production_active/state-record-written resumes to the target
+PASS  power loss production_active/state-record-verified advances
+PASS  the fixture reached the power-loss point
+PASS  power loss production_active/state-record-verified resumes to the target
+PASS  power loss production_active/state-record-committed advances
+PASS  the fixture reached the power-loss point
+PASS  power loss production_active/state-record-committed resumes to the target
+PASS  a failed write is FAIL
+PASS  the write failure was exercised
+PASS  a failed write does not advance the state
+PASS  stale record at G=1 is PASS
+PASS  stale record keeps its state until repaired
+PASS  stale record requests repair
+PASS  stale record still refuses keys and loads the model
+PASS  resume at G=0 does not invent a production state
+PASS  resume at G=1 repairs production_active
+PASS  the repaired state still refuses all key use
+PASS  replayed keys_ready at G=1 is PASS
+PASS  replayed keys_ready cannot re-enable provisioning
+PASS  replayed keys_ready still lets the production image run
+PASS  repair promotes the replayed record to production_active
+
+PASS  Record encoding                             11 checks
+PASS  Five-state lifecycle                        23 checks
+PASS  Transition ordering                          8 checks
+PASS  Identity adoption and no regeneration       10 checks
+PASS  Replay and rollback resistance               8 checks
+PASS  Generation authority                         8 checks
+PASS  Power-loss recovery                         39 checks
+PASS  Production repair after retirement          11 checks
+
+118 checks, 0 failures, 8 groups, 0 group failures
+PASS  host state binary has no hardware or storage symbol
+PASS  no write, burn, OTA or storage API in the component
+PASS  state module is hardware independent
+PASS  generation component stays independent of provisioning
+PASS  provisioning component does not require hardware packages
+PASS  ASCII only, no em dashes
+
+M4-I3 provisioning state gate PASS
+
+$ make -s check-m4-generation
+sanitizers: address,undefined (cc)
+M4-I2 security-generation host fixture matrix
+G=16 is terminal: floor 16384, only model 16384, no further advance
+
+PASS  unary G=0 is a prefix
+PASS  unary G=0 decodes as a generation
+PASS  unary G=0 floor is 0
+PASS  unary G=1 is a prefix
+PASS  unary G=1 decodes as a generation
+PASS  unary G=1 floor is 1024
+PASS  unary G=2 is a prefix
+PASS  unary G=2 decodes as a generation
+PASS  unary G=2 floor is 2048
+PASS  unary G=3 is a prefix
+PASS  unary G=3 decodes as a generation
+PASS  unary G=3 floor is 3072
+PASS  unary G=4 is a prefix
+PASS  unary G=4 decodes as a generation
+PASS  unary G=4 floor is 4096
+PASS  unary G=5 is a prefix
+PASS  unary G=5 decodes as a generation
+PASS  unary G=5 floor is 5120
+PASS  unary G=6 is a prefix
+PASS  unary G=6 decodes as a generation
+PASS  unary G=6 floor is 6144
+PASS  unary G=7 is a prefix
+PASS  unary G=7 decodes as a generation
+PASS  unary G=7 floor is 7168
+PASS  unary G=8 is a prefix
+PASS  unary G=8 decodes as a generation
+PASS  unary G=8 floor is 8192
+PASS  unary G=9 is a prefix
+PASS  unary G=9 decodes as a generation
+PASS  unary G=9 floor is 9216
+PASS  unary G=10 is a prefix
+PASS  unary G=10 decodes as a generation
+PASS  unary G=10 floor is 10240
+PASS  unary G=11 is a prefix
+PASS  unary G=11 decodes as a generation
+PASS  unary G=11 floor is 11264
+PASS  unary G=12 is a prefix
+PASS  unary G=12 decodes as a generation
+PASS  unary G=12 floor is 12288
+PASS  unary G=13 is a prefix
+PASS  unary G=13 decodes as a generation
+PASS  unary G=13 floor is 13312
+PASS  unary G=14 is a prefix
+PASS  unary G=14 decodes as a generation
+PASS  unary G=14 floor is 14336
+PASS  unary G=15 is a prefix
+PASS  unary G=15 decodes as a generation
+PASS  unary G=15 floor is 15360
+PASS  unary G=16 is a prefix
+PASS  unary G=16 decodes as a generation
+PASS  unary G=16 floor is 16384
+PASS  G=0 floor is 0
+PASS  G=0 can advance
+PASS  G=0 model 0 is valid
+PASS  G=0 model 1024 is above the interval
+PASS  G=1 floor is 1024
+PASS  G=1 model 1024 is valid
+PASS  G=1 model 1023 is below the floor
+PASS  G=1 model 2048 is above the interval
+PASS  G=15 floor is 15360
+PASS  G=15 model 15360 is valid
+PASS  G=15 model 16384 is above the interval
+PASS  G=16 floor is 16384
+PASS  G=16 is terminal
+PASS  G=16 cannot advance
+PASS  G=16 model 16384 is the only valid model
+PASS  G=16 model 16383 is below the floor
+PASS  terminal policy is described
+PASS  0x0002 is non-prefix
+PASS  0x0002 is not a generation
+PASS  0x0005 is non-prefix
+PASS  0x0005 is not a generation
+PASS  0x0006 is non-prefix
+PASS  0x0006 is not a generation
+PASS  0x8000 is non-prefix
+PASS  0x8000 is not a generation
+PASS  0xaaaa is non-prefix
+PASS  0xaaaa is not a generation
+PASS  repair plan completes 0x0005 to G=3
+PASS  repair plan honours a staged target of 5
+PASS  repair is blocked when firmware cannot support the target
+PASS  partial prefix is not loadable and does not use popcount
+PASS  partial prefix is repaired and committed
+PASS  repair completed the unary prefix to G=3
+PASS  pending flag is cleared after repair
+PASS  highest counter selects the newest record
+PASS  replayed NVS snapshot cannot lower the floor below C(G)
+PASS  replayed older release is revoked
+PASS  pending record behind the anchor uses C(G)
+PASS  resume rewrites a base record at C(G)
+PASS  mixed NVS pair is rejected
+PASS  record generation ahead of the eFuse is rejected
+PASS  model at or above C(G)+1024 is rejected as stale
+PASS  target G=1 power loss at pending-record-written stops the advance
+PASS  target G=1 crash at pending-record-written never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=1 resumes to a committed generation after pending-record-written
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=1 power loss at pending-record-verified stops the advance
+PASS  target G=1 crash at pending-record-verified never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=1 resumes to a committed generation after pending-record-verified
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=1 power loss at advance-requested stops the advance
+PASS  target G=1 crash at advance-requested never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=1 resumes to a committed generation after advance-requested
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=1 power loss at partial-burn stops the advance
+PASS  target G=1 crash at partial-burn never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=1 resumes to a committed generation after partial-burn
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=1 power loss at efuse-readback-done stops the advance
+PASS  target G=1 crash at efuse-readback-done never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=1 resumes to a committed generation after efuse-readback-done
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=1 power loss at nvs-generation-committed stops the advance
+PASS  target G=1 crash at nvs-generation-committed never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=1 resumes to a committed generation after nvs-generation-committed
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=1 power loss at ota-confirmed stops the advance
+PASS  target G=1 crash at ota-confirmed never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=1 resumes to a committed generation after ota-confirmed
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=2 power loss at pending-record-written stops the advance
+PASS  target G=2 crash at pending-record-written never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=2 resumes to a committed generation after pending-record-written
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=2 power loss at pending-record-verified stops the advance
+PASS  target G=2 crash at pending-record-verified never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=2 resumes to a committed generation after pending-record-verified
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=2 power loss at advance-requested stops the advance
+PASS  target G=2 crash at advance-requested never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=2 resumes to a committed generation after advance-requested
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=2 power loss at partial-burn stops the advance
+PASS  target G=2 crash at partial-burn never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=2 resumes to a committed generation after partial-burn
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=2 power loss at efuse-readback-done stops the advance
+PASS  target G=2 crash at efuse-readback-done never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=2 resumes to a committed generation after efuse-readback-done
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=2 power loss at nvs-generation-committed stops the advance
+PASS  target G=2 crash at nvs-generation-committed never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=2 resumes to a committed generation after nvs-generation-committed
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  target G=2 power loss at ota-confirmed stops the advance
+PASS  target G=2 crash at ota-confirmed never accepts an older generation
+PASS  no burn target above 16 during the crash
+PASS  target G=2 resumes to a committed generation after ota-confirmed
+PASS  resumed anchor is the full prefix
+PASS  resume confirms the OTA image
+PASS  resumed record is committed
+PASS  generation-1 release is consistent
+PASS  release_key_generation must match min_security_generation
+PASS  min_security_generation must match the model interval
+PASS  generation-2 release is consistent
+PASS  model 16384 belongs to generation 16
+PASS  retirement plan advances G=0 to G=1 for model 1024
+PASS  a target above the running firmware is rejected
+PASS  same-generation model update needs no advance
+PASS  release below the current generation is revoked
+PASS  a generation-2 model plans a G=2 advance
+PASS  retirement G=1 cannot anchor a generation-2 model
+PASS  installed model below the effective floor is rejected
+PASS  installed model at the effective floor is accepted
+PASS  terminal floor accepts model 16384
+PASS  disabled advance stages nothing and writes no NVS record
+PASS  lowering the generation never burns
+PASS  update target above 16 is rejected
+PASS  target G=17 is rejected before any burn
+PASS  terminal G=16 performs no advance
+PASS  G=0 with no NVS uses C(0)
+PASS  G=1 with no NVS uses C(1)
+
+Acceptance table:
+  Unary encoding                             PASS (51 checks)
+  Generations 0, 1, 15 and 16                PASS (19 checks)
+  Non-prefix detection                       PASS (13 checks)
+  Partial advancement recovery               PASS (4 checks)
+  NVS replay                                 PASS (6 checks)
+  Future-generation rejection                PASS (1 checks)
+  Stale-floor rejection                      PASS (1 checks)
+  Power-loss simulation                      PASS (98 checks)
+  Firmware/model generation compatibility    PASS (14 checks)
+  No unintended eFuse writes                 PASS (3 checks)
+  No advance beyond G=16                     PASS (2 checks)
+
+212 checks, 0 failures, 0 failed groups
+PASS  host policy and transaction have no eFuse symbol
+PASS  no eFuse write, protect, commit or advance API in the source
+PASS  adapter uses only esp_efuse_read_field_blob
+PASS  pure policy and transaction are hardware independent
+PASS  adapter advancement is disabled
+PASS  generation component is independent of provisioning

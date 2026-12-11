@@ -1,0 +1,6 @@
+espsecure.py v4.12.0
+Signature block 0 is valid (RSA).
+Public key digest for block 0: 36 77 f6 1e b2 5c bc 51 18 30 9f 35 76 16 b4 df b5 99 76 71 69 c3 24 a0 4d 37 fa 9c 96 91 26 39
+Signature block 1 is valid (RSA).
+Public key digest for block 1: 6b be ea 58 66 06 18 55 e7 c8 86 f5 0a 90 3a 96 f5 f2 d0 a3 7e 5b 0f 16 17 ab 9d 93 f0 92 69 53
+Signature block 2 absent/invalid. Skipping checking next blocks.

@@ -1,0 +1,43 @@
+# HQ-2.3 RSA software profile
+
+$ /home/dhruvk/.espressif/python_env/idf5.4_py3.12_env/bin/python3 tools/m4_identity.py self-test
+PASS  baseline manifest validates
+PASS  D_ID is 16 bytes
+PASS  D_ID is the truncated D_SIGN digest
+PASS  the manifest D_ID matches its digest
+PASS  an empty public key has no D_ID
+PASS  a P_REL signature is 384 bytes
+PASS  a valid P_REL record signature verifies
+PASS  a substituted public key is rejected
+PASS  a re-sealed record with a changed field is rejected
+PASS  a one-bit signature change is rejected
+PASS  a missing signature is BLOCKED
+PASS  a missing public key is BLOCKED
+PASS  a short signature is rejected
+PASS  a G=1 release authorises
+PASS  a staged release to G=2 authorises
+PASS  the terminal G=16 release authorises
+PASS  reject: a revoked release below G
+PASS  reject: a chain generation mismatch
+PASS  reject: a release above the target generation
+PASS  reject: a release below the target generation
+PASS  reject: a target generation above 16
+PASS  reject: a model below C(G_target)
+PASS  reject: a model above the interval
+PASS  reject: a model above the cap
+PASS  a fresh D_SIGN challenge verifies
+PASS  the station records the accepted nonce
+PASS  a replayed nonce is rejected
+PASS  a substituted D_SIGN key is rejected
+PASS  a mismatched D_ID is rejected
+PASS  a mismatched generation is rejected
+PASS  a tampered nonce is rejected
+PASS  a missing D_SIGN key is BLOCKED
+PASS  a missing challenge signature is BLOCKED
+PASS  the challenge starts with the domain string
+PASS  the challenge carries nonce, D_ID and generation
+PASS  a malformed challenge input is rejected
+PASS  a malformed challenge input is rejected
+PASS  a malformed challenge input is rejected
+
+38 checks, 0 failures

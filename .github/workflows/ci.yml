@@ -83,6 +83,46 @@ jobs:
         working-directory: host
         run: make check-secure-loader
 
+      - name: M4 read-only eFuse preflight host gate
+        working-directory: host
+        run: make check-m4-preflight
+
+      - name: M4 security-generation host gate
+        working-directory: host
+        run: make check-m4-generation
+
+      - name: M4 provisioning manifest host gate
+        working-directory: host
+        run: make check-m4-manifest
+
+      - name: M4 signed factory manifest host gate
+        working-directory: host
+        run: make check-m4-factory
+
+      - name: M4 provisioning state host gate
+        working-directory: host
+        run: make check-m4-provisioning
+
+      - name: M4 D_UNWRAP storage host gate
+        working-directory: host
+        run: make check-m4-unwrap
+
+      - name: M4 KEY5 decommission host gate
+        working-directory: host
+        run: make check-m4-decommission
+
+      - name: M4 identity and authorization host gate
+        working-directory: host
+        run: make check-m4-identity
+
+      - name: M4 OTA selection model host gate
+        working-directory: host
+        run: make check-m4-ota
+
+      - name: M4 device-package documentation host gate
+        working-directory: host
+        run: make check-m4-docs
+
       - name: Bounded tile execution host gate
         working-directory: host
         run: make check-stream-loader
