@@ -51,6 +51,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-m4-decommission \
         check-m4-identity check-m4-record check-m4-release-auth \
         check-m4-ota check-m4-docs check-m4-gate3-fixtures \
+        check-m4-structural-secure \
         atomicity clean build-m4-dsign-device
 
 all: $(BUILD)/host_probe
@@ -203,6 +204,11 @@ check-m4-ota:
 # M4-I3 device-package, qualification and replica notes.
 check-m4-docs:
 	./check_m4_docs.sh
+
+# M4-I3 secure-profile structural checker regression. Needs ESP-IDF for
+# gen_esp32part.py; without IDF_PATH the script reports SKIP and exits 0.
+check-m4-structural-secure:
+	../test_apps/m4_dsign_qualification/scripts/test_structural_check_secure.sh
 
 # M4-I3 Gate 2 evidence runner and record self-check. Host-only software
 # crypto qualification, HQ-2.1 to HQ-2.7. No board and no eFuse.

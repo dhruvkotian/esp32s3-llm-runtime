@@ -250,6 +250,9 @@ repair mask from the raw field and leaves NVS untouched.
 - `make check-m4-gate3-fixtures` runs the authoritative Gate 3 readiness
   checker against sanitised fixtures, so public CI covers parsing, item state,
   eFuse transitions and failure handling without the local milestone history.
+- `make check-m4-structural-secure` runs the secure-profile structural checker
+  regression. It needs `IDF_PATH` for `gen_esp32part.py` and reports `SKIP`
+  when the toolchain is absent.
 - Keep `make check-m4-generation` and `make check-m4-preflight` green.
 - The gates print a `PASS`/`FAIL`/`BLOCKED` table and exit nonzero on any
   failure.
@@ -279,6 +282,7 @@ repair mask from the raw field and leaves NVS untouched.
 | WP4 identity and authorization | done (host) | `tools/m4_identity.py`, `host/check_m4_identity.sh`, 39 checks with ephemeral RSA-3072 test keys; `tools/m4_release_auth.py`, `host/check_m4_release_auth.sh`, 52 release-authorization checks |
 | WP5 host model | done (host) | `components/m4_provisioning/m4_ota_model.c`, `host/check_m4_ota.sh`, 116 checks over six groups |
 | WP6 `KEY5` planner | done (host) | `components/m4_provisioning/m4_decommission.c`, `host/check_m4_decommission.sh`, 110 checks |
+| Secure structural profile | done (host) | `scripts/structural_check_secure.sh`, `scripts/test_structural_check_secure.sh`, 37 checks; `scripts/build_record_secure.sh` replaces only the structural section of the frozen record |
 | Gate 2 software qualification | done (host) | `tools/m4_gate2_runner.py`, `host/check_m4_gate2.sh`, `host/m4_hq21_probe.c` and `tools/m4_hq24.py`; HQ-2.1 to HQ-2.7 recorded with commit, toolchain and artifact hashes |
 
 WP1, WP2, WP3, WP4, WP5 and WP6 are host-only. No device adapter, NVS write,
