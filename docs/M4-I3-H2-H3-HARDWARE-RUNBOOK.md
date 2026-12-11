@@ -34,8 +34,10 @@ sacrificial board, a verified full-flash backup and an independent witness.
 
 ## 2. H2 real NVS hardware sequence
 
-Target: `test_apps/m4_state_port_qualification`, build
-`m4_state_port_qualification.bin` at `0x10000`, isolated `m4sq*` namespaces.
+Target: `test_apps/m4_state_port_qualification`, dedicated 64 KiB NVS at
+`0x110000`, `m4_state_port_qualification.bin` at `0x10000`, isolated `m4sq*`
+namespaces. The device's existing NVS at `0x9000` is not in the test table and
+is not touched.
 
 | Step | Action | Expected marker | Notes |
 |---|---|---|---|

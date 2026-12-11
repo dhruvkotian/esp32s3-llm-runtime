@@ -375,9 +375,10 @@ step, exercises a refused backend write and the caller power-loss hook, and
 then reboots once. On the second boot it reopens the namespace and checks that
 the record and its HMAC survived the reset.
 
-The application writes NVS only. It does not write eFuse, the partition table,
-an OTA image or a key. It uses the HMAC peripheral read-only to derive
-`K_state`. On Board A that key is the qualification KAT root, so this is NVS
+The application writes NVS only, inside its own 64 KiB NVS partition at
+`0x110000` in a dedicated test layout. The device's existing NVS at `0x9000` is
+absent from that layout and is not touched. It does not write eFuse, an OTA
+image or a key. It uses the HMAC peripheral read-only to derive `K_state`. On Board A that key is the qualification KAT root, so this is NVS
 qualification, not an H4 production-root result. The two-slot consistency
 check requires both slots to be present and both HMACs to verify before the
 fallback and repair cases run.
@@ -419,10 +420,11 @@ compile record is `logs/m4/state-port-qual/build-check.json`, produced by
 `host/check_m4_state_port_qual.sh`, run by `make check-m4-state-port-qual`.
 Both are host-only and do not claim a hardware result.
 
-To execute H2 on a sacrificial board, build and flash only the application at
-`0x10000` after the full-flash backup is verified, capture both boots at
-`115200`, and store the transcript under `logs/m4/h2/` with the board MAC
-redacted. The procedure is not authorised by this repository, by a host gate or
+To execute H2 on a sacrificial board, verify the full-flash backup, flash the
+dedicated `partition-table.bin` at `0x8000` and the application at `0x10000`,
+capture both boots at `115200`, and store the transcript under `logs/m4/h2/`
+with the board MAC redacted. The existing NVS at `0x9000` stays in place and
+unreferenced; restore the full-flash backup afterwards. The procedure is not authorised by this repository, by a host gate or
 by CI.
 
 A real power cut is not simulated by the in-application hook. The hook proves

@@ -1,10 +1,13 @@
 # H2 provisioning-state NVS qualification application.
 #
 # Reproducible build so the application hash is stable across clean rebuilds of
-# the same sources. The default NVS partition (0x4000) is large enough for the
-# four test namespaces.
+# the same sources. The dedicated partitions.csv gives the suite its own 64 KiB
+# NVS at 0x110000. The device's existing NVS at 0x9000 is not in that table and
+# is not touched by the application.
 CONFIG_APP_REPRODUCIBLE_BUILD=y
 CONFIG_APP_EXCLUDE_PROJECT_VER_VAR=y
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

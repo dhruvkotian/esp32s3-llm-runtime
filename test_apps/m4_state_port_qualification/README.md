@@ -4,10 +4,12 @@ This application exercises `components/m4_state_port` against the real ESP-IDF
 NVS backend on an ESP32-S3. It is the H2 execution vehicle, not a compile
 check. The compile check lives in `test_apps/m4_state_port`.
 
-The application writes NVS namespaces only. It writes no eFuse, no partition
-table, no OTA image and no key. It derives `K_state` through the port, which on
-Board A uses the qualification KAT root, so a pass here is NVS qualification
-and not an H4 production-root result.
+The application writes NVS namespaces only, inside its own 64 KiB NVS
+partition at `0x110000` (see `partitions.csv`). The device's existing NVS at
+`0x9000` is absent from the test table and is not touched. It writes no eFuse,
+no OTA image and no key. It derives `K_state` through the port, which on Board A
+uses the qualification KAT root, so a pass here is NVS qualification and not an
+H4 production-root result.
 
 ## What it covers
 
@@ -44,9 +46,11 @@ gate is `host/check_m4_state_port_qual.sh`, run by
 ## Hardware procedure
 
 Not authorised by this repository or by CI. A sacrificial board, a verified
-full-flash backup and an explicit operator authorisation are required. Build
-and flash only this application at `0x10000`, capture both boots at `115200`,
-and store the transcript under `logs/m4/h2/` with the board MAC redacted.
+full-flash backup and an explicit operator authorisation are required. Flash
+the dedicated `partition-table.bin` at `0x8000` and the application at
+`0x10000`, leaving the existing NVS at `0x9000` in place and unreferenced.
+Capture both boots at `115200`, and store the transcript under `logs/m4/h2/`
+with the board MAC redacted. Restore the full-flash backup afterwards.
 
 A real power cut is not simulated. The in-application hook proves the ordering
 and recovery rule; the cut fixture remains an outstanding instrument.

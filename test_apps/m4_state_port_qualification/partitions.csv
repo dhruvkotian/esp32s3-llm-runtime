@@ -1,0 +1,18 @@
+# H2 hardware qualification test layout.
+#
+# This is a dedicated test layout, not the frozen Candidate A provisioning
+# layout. It exists so the qualification suite writes to its own NVS partition
+# and never touches the device's existing NVS at 0x9000.
+#
+#   factory   0x010000  0x100000
+#   nvs       0x110000  0x010000   qualification NVS (64 KiB)
+#   phy_init  0x120000  0x001000
+#
+# The device's existing NVS at 0x9000 is deliberately absent from this table.
+# m4keys and m4ds are also absent; the H2 suite does not use them. Restore the
+# full-flash backup after the hardware run.
+#
+# Name,     Type, SubType, Offset,   Size,     Flags
+factory,    app,  factory, 0x10000,  0x100000,
+nvs,        data, nvs,     0x110000, 0x10000,
+phy_init,   data, phy,     0x120000, 0x1000,

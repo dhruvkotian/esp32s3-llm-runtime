@@ -21,6 +21,7 @@ MAIN="$APP/main/main.c"
 APP_CMAKE="$APP/CMakeLists.txt"
 MAIN_CMAKE="$APP/main/CMakeLists.txt"
 DEFAULTS="$APP/sdkconfig.defaults"
+PARTITIONS="$APP/partitions.csv"
 BUILD_TOOL="$REPO/tools/m4_state_port_qual_build.py"
 PORT="$REPO/components/m4_state_port/m4_state_port.c"
 QUALIFICATION="$REPO/docs/M4-I3-HARDWARE-QUALIFICATION.md"
@@ -48,8 +49,8 @@ absent() {
 }
 
 # ---------------------------------------------------------------- file set --
-for path in "$MAIN" "$APP_CMAKE" "$MAIN_CMAKE" "$DEFAULTS" "$BUILD_TOOL" \
-        "$APP/README.md"; do
+for path in "$MAIN" "$APP_CMAKE" "$MAIN_CMAKE" "$DEFAULTS" "$PARTITIONS" \
+        "$BUILD_TOOL" "$APP/README.md"; do
     if [ -f "$path" ]; then
         pass "present: ${path#$REPO/}"
     else
@@ -112,6 +113,14 @@ have "$MAIN_CMAKE" "m4_state_port" "the application links the state port"
 have "$MAIN_CMAKE" "nvs_flash" "the application links NVS"
 have "$DEFAULTS" "CONFIG_APP_REPRODUCIBLE_BUILD=y" \
      "the application builds reproducibly"
+have "$DEFAULTS" "CONFIG_PARTITION_TABLE_CUSTOM=y" \
+     "the application uses the dedicated test layout"
+have "$PARTITIONS" "0x110000" \
+     "the test layout gives the suite its own NVS partition"
+absent "$PARTITIONS" "data, nvs,     0x9000" \
+     "the test layout does not reuse the device NVS at 0x9000"
+have "$PARTITIONS" "0x100000" \
+     "the test layout gives the factory app a bounded region"
 
 # -------------------------------------------------------------- docs link ---
 have "$QUALIFICATION" "### 7.2 H2 NVS state persistence" \
@@ -140,7 +149,7 @@ fi
 
 # ------------------------------------------------------------------- hygiene --
 if LC_ALL=C grep -nP '[^\x00-\x7F]' "$MAIN" "$APP_CMAKE" "$MAIN_CMAKE" \
-        "$DEFAULTS" "$BUILD_TOOL"; then
+        "$DEFAULTS" "$PARTITIONS" "$BUILD_TOOL"; then
     bad "the H2 application files are ASCII only"
 else
     pass "the H2 application files are ASCII only"

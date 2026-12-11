@@ -37,6 +37,7 @@ SRC = ROOT / "components/m4_state_port/m4_state_port.c"
 HDR = ROOT / "components/m4_state_port/include/m4_state_port.h"
 CORE = ROOT / "components/m4_provisioning/m4_provisioning_state.c"
 DEFAULTS = APP / "sdkconfig.defaults"
+PARTITIONS = APP / "partitions.csv"
 MAIN = APP / "main/main.c"
 APP_CMAKE = APP / "CMakeLists.txt"
 MAIN_CMAKE = APP / "main/CMakeLists.txt"
@@ -132,6 +133,9 @@ def build(idf_path: pathlib.Path) -> dict:
         "writes_ota": False,
         "reproducible_build": True,
         "sdkconfig_defaults_sha256": sha256_file(DEFAULTS),
+        "partition_csv_sha256": sha256_file(PARTITIONS),
+        "partition_layout": "factory,dedicated-nvs,phy_init",
+        "nvs_partition_offset": "0x110000",
         "port_source_sha256": sha256_file(SRC),
         "port_header_sha256": sha256_file(HDR),
         "core_source_sha256": sha256_file(CORE),
@@ -179,6 +183,12 @@ def check_record(idf_path: pathlib.Path | None) -> int:
           "the recorded build is reproducible")
     check(record.get("sdkconfig_defaults_sha256") == sha256_file(DEFAULTS),
           "the record matches the committed sdkconfig defaults")
+    check(record.get("partition_csv_sha256") == sha256_file(PARTITIONS),
+          "the record matches the dedicated test layout")
+    check(record.get("partition_layout") == "factory,dedicated-nvs,phy_init",
+          "the record names the dedicated test layout")
+    check(record.get("nvs_partition_offset") == "0x110000",
+          "the record names the isolated NVS offset")
     check(record.get("port_source_sha256") == sha256_file(SRC),
           "the record matches the port source")
     check(record.get("port_header_sha256") == sha256_file(HDR),
