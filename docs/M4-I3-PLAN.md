@@ -299,6 +299,23 @@ repair mask from the raw field and leaves NVS untouched.
 | Secure structural profile | done (host) | `scripts/structural_check_secure.sh`, `scripts/test_structural_check_secure.sh`, 37 checks; `scripts/build_record_secure.sh` replaces only the structural section of the frozen record |
 | Gate 2 software qualification | done (host) | `tools/m4_gate2_runner.py`, `host/check_m4_gate2.sh`, `host/m4_hq21_probe.c` and `tools/m4_hq24.py`; HQ-2.1 to HQ-2.7 recorded with commit, toolchain and artifact hashes |
 
+## Device port matrix
+
+Every port below is compile-checked only. Each has a committed record in
+`logs/m4/` and a host gate that checks the record against the sources. None is
+board-qualified and none authorises an irreversible step.
+
+| Port | IDF bindings | Flash and eFuse access | Stays blocked |
+|---|---|---|---|
+| `m4_unwrap_port` | mbedTLS AES-256-GCM, `esp_fill_random`, `esp_hmac_calculate` | reads no eFuse field; no flash, NVS or OTA | `K_wrap` derivation, GCM round trip, real `D_UNWRAP` key |
+| `m4_state_port` | NVS, `esp_hmac_calculate`, mbedTLS HMAC-SHA256 and SHA-256 | no direct eFuse or flash write; one NVS namespace | `K_state` derivation, NVS durability, a real state transition |
+| `m4_ota_port` | partition table, otadata, `esp_image_verify`, `esp_ota_get_running_partition` | read-only flash; no eFuse | the Option A write path, boot selection, mark-valid, anti-rollback burn |
+| `m4_dsign_qual` | DS peripheral and eFuse mapping | irreversible operations are build-gated off | every DS operation and eFuse write |
+
+The shared rule is that the pure core owns the policy and the port owns only
+the IDF mapping. A port may read state to build the model input; it may not
+add a write path that the pure core does not already gate.
+
 WP1, WP2, WP3, WP4, WP5 and WP6 are host-only in their record logic. No host
 gate performs an NVS write, eFuse write, flash write or OTA selection. Three
 device ports are compile-checked only. The `D_UNWRAP` port maps the pure core
