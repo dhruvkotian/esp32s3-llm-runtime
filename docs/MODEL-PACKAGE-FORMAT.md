@@ -307,6 +307,12 @@ carries no algorithm field, so the algorithm is fixed per firmware build. The
 development fixtures use RSA-2048 for speed; the production packer must use
 RSA-3072, and `tools/model_artifact.py self-test` exercises that profile.
 
+In the M4 production profile, the publisher signature is produced by `P_REL`,
+the model-release key. `P_REL` is a different key from the Secure Boot
+firmware-signing keys `P_SB_ACTIVE` and `P_SB_STANDBY`. The package format does
+not change; only the key role is separated. See
+[`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md) section 4.1.
+
 ## Device envelope
 
 The envelope is the DEK encrypted to a device RSA public key with
@@ -365,9 +371,14 @@ does not revise this format.
 - The model version floor is a device policy, not part of the package. The
   package proves publisher authorisation and carries a signed `model_version`.
   Freshness is enforced by the device version policy: an HMAC-authenticated NVS
-  floor plus an eFuse security epoch. The eFuse epoch is the non-rollbackable
-  anchor; rollback within the epoch window is a documented residual risk. See
-  the threat model.
+  floor plus the eFuse `SECURE_VERSION` security generation `G` and floor
+  `C = G * 1024`. The M4 production profile caps `model_version` at 16384; the
+  generation model, the 1023-version rollback window and the cap are in
+  [`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md) section 5.1. The eFuse
+  generation and floor are the non-rollbackable anchor; rollback within the
+  current generation interval is a documented residual risk. A stale floor fails
+  closed, a record ahead of `G` is rejected, and the minimum release generation
+  is `G`. See the threat model.
 
 ## Known-answer vectors
 

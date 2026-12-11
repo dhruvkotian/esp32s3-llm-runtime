@@ -94,13 +94,36 @@ rest, and provisioning, unwrap and signing are serialised outside the tile
 pipeline. The current loader does not claim those properties.
 
 The M4 design is in [`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md). It keeps
-the revision 2 envelope, protects the device unwrap private key at rest under
-an eFuse-derived key, and states the limit plainly: a running compromised
-firmware can still use the derived key, because eFuse is not a TEE.
+the revision 2 envelope, protects the device unwrap private key at rest as a
+versioned AES-256-GCM blob under an eFuse-derived key, and states the limit
+plainly: a running compromised firmware can still use the derived key, because
+eFuse is not a TEE.
+
+In M4, the manifest's publisher signature is produced by the model-release key
+`P_REL`. It is separate from the Secure Boot firmware-signing keys. A
+`P_REL` compromise cannot make an unsigned firmware image boot, and a
+firmware-signing-key compromise cannot authorise a model package.
 
 The NVS version-floor limitation remains as documented in the threat model. An
-authenticated older NVS snapshot can be replayed until the eFuse security epoch
-advances. HMAC proves integrity, not freshness.
+authenticated older NVS snapshot can be replayed within the current generation
+interval. The design bounds that window at 1023 model versions while
+`C <= V_nvs < C + 1024`, reports a stale floor as `anchor_stale`, and fails
+closed by refusing model loading and inference. The eFuse `SECURE_VERSION`
+generation `G` is shared with firmware anti-rollback; the eFuse floor
+`C = G * 1024` wins over any lower NVS record, and a record whose
+`security_generation` is above `G` is rejected. The minimum accepted `P_REL`
+generation is `G`, so a replay cannot lower it. A generation advance and its NVS
+commit are staged so a power loss completes the update or falls back to `C`
+rather than accepting the previous floor. `model_version` is capped at 16384.
+HMAC proves integrity, not freshness.
+
+Decommission is a separate one-way state, not a version-floor event. The device
+checks a `KEY5` (`BLOCK_KEY5`) eFuse marker immediately before `K_wrap`
+derivation, `D_UNWRAP` unsealing, model loading and `D_SIGN` signing. Any
+non-zero or unreadable marker, a write or verify failure, or a set
+`WR_DIS.BLOCK_KEY5`, blocks all four. Because the marker is outside flash,
+restoring an earlier encrypted image cannot re-enable them. `G=16` is a terminal
+operational generation, not a decommission marker. See M4 section 5.4.
 
 ## Host gate
 
@@ -274,8 +297,8 @@ The app prints only `PASS`, `FAIL` or `SKIPPED` per case and ends with
   [`docs/ENCRYPTED-MOE.md`](ENCRYPTED-MOE.md). Per-expert envelopes, which
   would isolate experts cryptographically, are deferred and are not part of
   M3.
-- Production key storage, eFuse provisioning and the eFuse-anchored freshness
-  epoch are M4. The design is in
+- Production key storage, eFuse provisioning and the eFuse `SECURE_VERSION`
+  security generation are M4. The design is in
   [`docs/M4-PROVISIONING.md`](M4-PROVISIONING.md); implementation and hardware
   evidence are pending.
 - The host gate uses a test-only crypto backend. The device run uses real
