@@ -24,6 +24,8 @@ DEFAULTS="$APP/sdkconfig.defaults"
 BUILD_TOOL="$REPO/tools/m4_state_port_qual_build.py"
 PORT="$REPO/components/m4_state_port/m4_state_port.c"
 QUALIFICATION="$REPO/docs/M4-I3-HARDWARE-QUALIFICATION.md"
+RUNBOOK="$REPO/docs/M4-I3-H2-H3-HARDWARE-RUNBOOK.md"
+H2_LOG="$REPO/logs/m4/h2/README.md"
 
 fail=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -120,6 +122,14 @@ have "$QUALIFICATION" "STATE-PORT-QUAL: PASS" \
      "the qualification procedure names the H2 transcript verdict"
 have "$QUALIFICATION" "two-slot consistency" \
      "the qualification procedure records the two-slot check"
+have "$RUNBOOK" "## 2. H2 real NVS hardware sequence" \
+     "the hardware runbook carries the H2 sequence"
+have "$RUNBOOK" "Physical power interruption" \
+     "the hardware runbook separates a physical power cut"
+have "$RUNBOOK" "previous valid state survives" \
+     "the hardware runbook records the H2 acceptance key"
+have "$H2_LOG" "docs/M4-I3-H2-H3-HARDWARE-RUNBOOK.md" \
+     "the H2 evidence placeholder points at the runbook"
 
 # -------------------------------------------------------------- build record --
 if python3 "$BUILD_TOOL" --check; then

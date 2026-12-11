@@ -31,6 +31,8 @@ BUILD_TOOL="$REPO/tools/m4_ota_port_qual_build.py"
 PROBE_SRC="$REPO/host/m4_ota_qual_cases_probe.c"
 PORT="$REPO/components/m4_ota_port/m4_ota_port.c"
 QUALIFICATION="$REPO/docs/M4-I3-HARDWARE-QUALIFICATION.md"
+RUNBOOK="$REPO/docs/M4-I3-H2-H3-HARDWARE-RUNBOOK.md"
+H3_LOG="$REPO/logs/m4/h3/README.md"
 HOST="$REPO/host"
 
 fail=0
@@ -188,6 +190,14 @@ have "$QUALIFICATION" "OTA-Q: PASS" \
      "the qualification procedure names the H3 transcript verdict"
 have "$QUALIFICATION" "signature enforcement" \
      "the qualification procedure records the Secure Boot limit"
+have "$RUNBOOK" "## 3. H3 real OTA observation sequence" \
+     "the hardware runbook carries the H3 sequence"
+have "$RUNBOOK" "Publisher authenticity" \
+     "the hardware runbook separates publisher authenticity"
+have "$RUNBOOK" "Secure Boot v2" \
+     "the hardware runbook names the signature target"
+have "$H3_LOG" "docs/M4-I3-H2-H3-HARDWARE-RUNBOOK.md" \
+     "the H3 evidence placeholder points at the runbook"
 
 # -------------------------------------------------------------- build record --
 if python3 "$BUILD_TOOL" --check; then

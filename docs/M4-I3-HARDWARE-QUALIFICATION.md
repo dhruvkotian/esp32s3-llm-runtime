@@ -518,7 +518,15 @@ Host evidence is not hardware acceptance. H3 signature enforcement remains
 
 ### 7.4 H2/H3 hardware qualification milestone
 
-Status: **SOFTWARE COMPLETE; HARDWARE QUALIFICATION NOT STARTED**.
+Status: **SOFTWARE COMPLETE; IMPLEMENTATION FROZEN; HARDWARE QUALIFICATION
+NOT STARTED**.
+
+The H2 and H3 adapters are frozen. Do not expand them without a specific
+failing requirement found during qualification; such a change gets its own
+commit and re-runs the host gates. The execution plan, evidence rules and
+acceptance checklists are in `docs/M4-I3-H2-H3-HARDWARE-RUNBOOK.md`.
+Evidence placeholders are `logs/m4/h2/` and `logs/m4/h3/`; both state that no
+board result exists.
 
 H2 and H3 are complete enough to enter hardware qualification. Neither hardware
 milestone is complete. The following definition of done is the exit criterion;
