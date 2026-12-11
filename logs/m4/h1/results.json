@@ -1,6 +1,17 @@
 {
   "schema": "m4-i3-h1-hardware/v1",
   "phase": "H1",
+  "classification": "H1_HMAC_QUALIFICATION_ROOT_PASS",
+  "not_classification": "H4_PRODUCTION_D_ROOT_PASS",
+  "classification_note": "Board A KEY2 carries the public qualification KAT root 0x00..0x1f. H1 qualifies the HMAC peripheral, the K_state derivation and the domain separation against that root. It does not qualify the production D_ROOT, the production K_wrap derivation or production identity acceptance. This distinction is permanent and must appear in every future report.",
+  "h4_board_a_capability": {
+    "hardware_hmac_operation": "PASS",
+    "k_state_derivation": "PASS",
+    "domain_separation": "PASS",
+    "production_d_root_confidentiality": "NOT DEMONSTRATED",
+    "production_k_wrap_derivation": "BLOCKED",
+    "production_identity_acceptance": "BLOCKED"
+  },
   "captured_utc": "2026-12-11T18:11:01Z",
   "board": {
     "name": "Board A",

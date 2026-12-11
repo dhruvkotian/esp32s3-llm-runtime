@@ -143,6 +143,23 @@ want(finding.get("matches_burned_root") is False, "root mismatch flag")
 want(finding.get("custody_d_root_tag") != tag, "custody tag differs")
 want("BLOCKED" in finding.get("consequence", ""), "H4 stays blocked")
 
+# The H1 evidence keeps its permanent classification and is never promoted to
+# an H4 production-root result.
+want(doc.get("classification") == "H1_HMAC_QUALIFICATION_ROOT_PASS",
+     "H1 classification")
+want(doc.get("not_classification") == "H4_PRODUCTION_D_ROOT_PASS",
+     "H1 is not H4 production-root evidence")
+cap = doc.get("h4_board_a_capability", {})
+want(cap.get("hardware_hmac_operation") == "PASS", "H4 hmac capability")
+want(cap.get("k_state_derivation") == "PASS", "H4 K_state capability")
+want(cap.get("domain_separation") == "PASS", "H4 domain capability")
+want(cap.get("production_d_root_confidentiality") == "NOT DEMONSTRATED",
+     "H4 production root confidentiality")
+want(cap.get("production_k_wrap_derivation") == "BLOCKED",
+     "H4 production K_wrap")
+want(cap.get("production_identity_acceptance") == "BLOCKED",
+     "H4 production identity")
+
 # The recorded transcript hashes must match the files that are committed.
 for key, path in (("entropy_probe", entropy_path),
                   ("hmac_probe", hmac_path)):
@@ -183,6 +200,14 @@ fi
 # --------------------------------------------------------------- docs link --
 have "$QUALIFICATION" "### 7.1 H1 result on Board A" \
      "the qualification procedure records the H1 result"
+have "$QUALIFICATION" "H1_HMAC_QUALIFICATION_ROOT_PASS" \
+     "the qualification procedure names the H1 classification"
+have "$QUALIFICATION" "H4_PRODUCTION_D_ROOT_PASS" \
+     "the qualification procedure distinguishes H4 production-root evidence"
+have "$QUALIFICATION" "#### 7.1.1 H4 capability on Board A" \
+     "the qualification procedure records the Board A H4 capability split"
+have "$QUALIFICATION" "Production \`D_ROOT\` confidentiality" \
+     "the qualification procedure records production-root confidentiality"
 have "$QUALIFICATION" "d_root.bin" \
      "the qualification procedure names the custody-root mismatch"
 

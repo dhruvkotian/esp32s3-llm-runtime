@@ -9,6 +9,26 @@ from this public evidence. The full-flash backup is held on the station, not in
 this repository. It was restored after the capture; `post-restore.txt` shows
 the qualification firmware booting again with the eFuse state unchanged.
 
+## Classification
+
+Board A's H1 evidence is permanently classified as
+**`H1_HMAC_QUALIFICATION_ROOT_PASS`**. It is **not**
+`H4_PRODUCTION_D_ROOT_PASS`. The distinction must remain in every future
+report.
+
+| H4 capability | Board A |
+|---|---|
+| Hardware HMAC operation | `PASS` |
+| `K_state` derivation | `PASS` |
+| Domain separation | `PASS` |
+| Production `D_ROOT` confidentiality | `NOT DEMONSTRATED` |
+| Production `K_wrap` derivation | `BLOCKED` |
+| Production identity acceptance | `BLOCKED` |
+
+Production-root qualification needs a different hardware target whose intended
+root is provisioned through the approved process. The existing `KEY2` state is
+not worked around.
+
 ## Result
 
 | Test | Verdict | Record |

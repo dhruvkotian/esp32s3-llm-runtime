@@ -306,9 +306,13 @@ to have named operator authorisation.
 ### 7.1 H1 result on Board A, 2026-12-11
 
 Verdict: **PASS**, for the entropy health check and the HMAC peripheral
-known-answer test. The record is `logs/m4/h1/`, with the raw transcripts
-`entropy-probe.txt` and `hmac-probe.txt` and the machine-readable
-`results.json`. Board identifiers are redacted from the public record.
+known-answer test. The permanent classification of this evidence is
+**`H1_HMAC_QUALIFICATION_ROOT_PASS`**. It is **not**
+`H4_PRODUCTION_D_ROOT_PASS`. The distinction must remain in every future
+report and every qualification summary. The record is `logs/m4/h1/`, with the
+raw transcripts `entropy-probe.txt` and `hmac-probe.txt` and the
+machine-readable `results.json`. Board identifiers are redacted from the
+public record.
 
 Entropy. The first build failed with `runs_z` near -70 on every sample. The
 defect was in the probe, not the silicon: it used the conditional
@@ -339,6 +343,24 @@ recorded.
 H1 does not prove production-root confidentiality or resistance to an attacker
 who knows the public KAT root. It does not prove NVS durability or a state
 transition (H2), and it does not unblock Gate 3.
+
+#### 7.1.1 H4 capability on Board A
+
+The H1 evidence is not H4 evidence. The permanent capability split is:
+
+| H4 capability | Board A |
+|---|---|
+| Hardware HMAC operation | `PASS` |
+| `K_state` derivation | `PASS` |
+| Domain separation | `PASS` |
+| Production `D_ROOT` confidentiality | `NOT DEMONSTRATED` |
+| Production `K_wrap` derivation | `BLOCKED` |
+| Production identity acceptance | `BLOCKED` |
+
+H4 on Board A therefore remains `BLOCKED`. Production-root qualification needs
+a different hardware target whose intended root is provisioned through the
+approved process. The existing `KEY2` state is not replaced, read, or worked
+around.
 
 ## 8. Recovery instructions
 
