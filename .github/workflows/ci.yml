@@ -111,6 +111,10 @@ jobs:
         working-directory: host
         run: make check-m4-unwrap-port
 
+      - name: M4 provisioning-state port host gate
+        working-directory: host
+        run: make check-m4-state-port
+
       - name: M4 KEY5 decommission host gate
         working-directory: host
         run: make check-m4-decommission

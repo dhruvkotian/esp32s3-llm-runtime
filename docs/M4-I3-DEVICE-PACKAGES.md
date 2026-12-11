@@ -581,6 +581,17 @@ durable. The production firmware writes `production_pending` before the OTA
 selection and `production_active` after acceptance. The state record is
 separate from the M4-I2 generation record and must not override it.
 
+Host and device implementation: [`components/m4_provisioning/m4_provisioning_state.c`](../components/m4_provisioning/m4_provisioning_state.c)
+is the pure record core and owns every lifecycle rule. [`components/m4_state_port`](../components/m4_state_port)
+is the compile-checked ESP-IDF port: it stores the two 128-byte slots as NVS
+blobs, derives `K_state` with `esp_hmac_calculate` over eFuse `KEY2`, seals and
+verifies with mbedTLS HMAC-SHA256, and hashes with mbedTLS SHA-256. Identity
+presence, the identity digest and the power-loss injection point are caller
+callbacks, so the port never guesses whether `m4keys` or `m4ds` hold a
+committed identity. Its compile record is `logs/m4/state-port/build-check.json`;
+`host/check_m4_state_port.sh` is the gate. The port is not board-qualified and
+does not authorise an NVS write, `K_state` derivation or a state transition.
+
 ## 9. OTA package
 
 Purpose: deliver the provisioning and production firmware images and the
@@ -670,7 +681,7 @@ application code.
 | `D_UNWRAP` package | `m4_unwrap.c`, `m4_unwrap_port.c`, `tools/m4_manifest.py` | Implemented: stored-bytes hash and a compile-checked mbedTLS, TRNG and HMAC port; add the flash read/write adapter and qualify on hardware |
 | `D_SIGN` package | none | Implement the adopted sequence in design revision 2, section 13; stays `BLOCKED` until hardware qualification |
 | Release authorization | `tools/m4_release_auth.py` | Implemented: build and verify the `M4RC` chain, the `m4-release-record/v1` body and the section 7.4 generation sequence; `host/check_m4_release_auth.sh` is the gate |
-| Device state | `m4_provisioning_state.c` | Add the NVS adapter under the hardware gate |
+| Device state | `m4_provisioning_state.c`, `m4_state_port.c` | Implemented: pure two-slot record plus a compile-checked NVS, `K_state` and SHA-256 port; add the boot-time adoption wiring and qualify on hardware |
 | OTA package | `m4_ota_model.c` | Add the device OTA adapter under the hardware gate |
 
 ## 12. What this document does not do

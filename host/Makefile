@@ -47,7 +47,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-m4-generation check-m4-manifest check-m4-factory \
         check-m4-provisioning \
         check-m4-unwrap check-m4-dsign check-m4-dsign-device \
-        check-m4-unwrap-port \
+        check-m4-unwrap-port check-m4-state-port \
         check-m4-ds-params check-m4-ds-params-reference \
         check-m4-decommission \
         check-m4-identity check-m4-record check-m4-release-auth \
@@ -157,6 +157,12 @@ check-m4-unwrap:
 # the hardware TRNG and the HMAC peripheral. No board and no burn.
 check-m4-unwrap-port:
 	./check_m4_unwrap_port.sh
+
+# M4-I3 provisioning-state NVS port. Compile-only mapping onto NVS, the HMAC
+# peripheral and mbedTLS SHA-256. Identity and power-loss hooks stay with the
+# caller. No board and no burn.
+check-m4-state-port:
+	./check_m4_state_port.sh
 
 # M4-I3 qualification-only D_SIGN sequence. Pure core plus a host matrix for
 # the durable order, the section 13.6 rows and the precondition refusals. Host
