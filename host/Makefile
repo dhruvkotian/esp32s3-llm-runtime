@@ -50,7 +50,8 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-m4-ds-params check-m4-ds-params-reference \
         check-m4-decommission \
         check-m4-identity \
-        check-m4-ota check-m4-docs atomicity clean build-m4-dsign-device
+        check-m4-ota check-m4-docs check-m4-gate3-fixtures \
+        atomicity clean build-m4-dsign-device
 
 all: $(BUILD)/host_probe
 
@@ -204,6 +205,13 @@ check-m4-gate2:
 # NOT READY. Does not authorise or perform any burn.
 check-m4-gate3-readiness:
 	./check_m4_gate3_readiness.sh
+
+# M4-I3 Gate 3 readiness fixture selftest. The real readiness gate needs the
+# authoritative local milestone commits and the live board inventory. This
+# target runs the same checker against sanitised fixtures so public CI proves
+# the parsing, state validation, eFuse transitions and failure handling.
+check-m4-gate3-fixtures:
+	./test_m4_gate3_readiness_fixtures.sh
 
 # M4-I3 Gate 3 eFuse change matrix and interruption policy. Validated against
 # the ESP-IDF eFuse table and the frozen section 13.6 matrix. Host only.

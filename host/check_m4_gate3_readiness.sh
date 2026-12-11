@@ -12,11 +12,24 @@
 # Moving the decision to READY is a reviewed change to this script and the
 # readiness document, not a runtime toggle.
 #
+# The real run checks the authoritative local history and the live inventory.
+# Public CI runs the same checker against sanitised fixtures with
+# M4_GATE3_ROOT and M4_GATE3_HISTORY_MODE=fixture. The fixture mode replaces
+# only the git history and tag lookup; it does not relax any readiness rule.
+#
 # Run from host/: ./check_m4_gate3_readiness.sh
+# Fixture run: test_m4_gate3_readiness_fixtures.sh
 
 set -u
 
-DOCS=../docs
+ROOT=${M4_GATE3_ROOT:-..}
+DOCS=${M4_GATE3_DOCS:-$ROOT/docs}
+LOGS=${M4_GATE3_LOGS:-$ROOT/logs/m4/gate3-readiness}
+TOOLS=${M4_GATE3_TOOLS:-$ROOT/tools}
+REPO=${M4_GATE3_REPO:-$ROOT}
+HISTORY_MODE=${M4_GATE3_HISTORY_MODE:-real}
+HISTORY_FIXTURE=${M4_GATE3_HISTORY_FIXTURE:-$LOGS/history.json}
+
 READINESS="$DOCS/M4-I3-GATE3-READINESS.md"
 QUALIFICATION="$DOCS/M4-I3-HARDWARE-QUALIFICATION.md"
 FROZEN="$DOCS/M4-PROVISIONING.md"
@@ -136,13 +149,22 @@ fi
 
 # The eFuse change matrix and the failure policy must be complete and tied to
 # the ESP-IDF table and the frozen design.
-if python3 ../tools/m4_gate3_matrix.py; then
+MATRIX="$LOGS/efuse-change-matrix.json"
+POLICY="$LOGS/failure-policy.json"
+CUSTODY="$LOGS/test-keys/custody.json"
+
+matrix_check() {
+    python3 "$TOOLS/m4_gate3_matrix.py" \
+        --matrix "$MATRIX" --policy "$POLICY" --design "$FROZEN" "$@"
+}
+
+if matrix_check; then
     pass "the eFuse change matrix and failure policy are complete"
 else
     bad "the eFuse change matrix and failure policy are complete"
 fi
 
-if python3 ../tools/m4_gate3_matrix.py --selftest; then
+if matrix_check --selftest; then
     pass "the matrix checker rejects tampered inputs"
 else
     bad "the matrix checker rejects tampered inputs"
@@ -150,13 +172,14 @@ fi
 
 # The test key custody record must be test-only and must not hold the
 # device-generated DS HMAC key.
-if python3 ../tools/m4_gate3_testkeys.py verify --record-only; then
+if python3 "$TOOLS/m4_gate3_testkeys.py" verify --record-only \
+        --custody "$CUSTODY"; then
     pass "the test key custody record is test-only"
 else
     bad "the test key custody record is test-only"
 fi
 
-if python3 ../tools/m4_gate3_testkeys.py selftest; then
+if python3 "$TOOLS/m4_gate3_testkeys.py" selftest --custody "$CUSTODY"; then
     pass "the custody checker rejects tampered records"
 else
     bad "the custody checker rejects tampered records"
@@ -203,19 +226,19 @@ fi
 
 # The board count must come from the terminal-state matrix, and the captured
 # snapshots must support the inventory that names it.
-if [ -f ../logs/m4/gate3-readiness/boards/inventory.json ]; then
+if [ -f "$LOGS/boards/inventory.json" ]; then
     pass "the board inventory exists"
 else
     bad "the board inventory exists"
 fi
 
-if python3 - <<'PY'
+if python3 - "$LOGS/boards" <<'PY'
 import json
 import pathlib
 import re
 import sys
 
-base = pathlib.Path("../logs/m4/gate3-readiness/boards")
+base = pathlib.Path(sys.argv[1])
 record = json.loads((base / "inventory.json").read_text())
 errors = []
 
@@ -276,22 +299,76 @@ else
     bad "the board count and the current deficit are recorded"
 fi
 
-# The design tag must not move.
-if git -C .. rev-parse "$TAG^{}" 2>/dev/null | grep -q "^$TAG_SHA$"; then
-    pass "the frozen tag is unchanged"
-else
-    bad "the frozen tag is unchanged"
-fi
+if [ "$HISTORY_MODE" = "fixture" ]; then
+    # Public CI mode. The fixture records the same three facts that the real
+    # branch checks in git: the tag target and the two milestone commits.
+    if python3 - "$HISTORY_FIXTURE" "$TAG" "$TAG_SHA" \
+            "$CODE_COMMIT" "$EVIDENCE_COMMIT" <<'PY'
+import json
+import pathlib
+import sys
 
-# The Gate 2 code and evidence commits must remain in history.
-for commit in "$CODE_COMMIT" "$EVIDENCE_COMMIT"; do
-    if git -C .. cat-file -e "$commit^{commit}" 2>/dev/null && \
-       git -C .. merge-base --is-ancestor "$commit" HEAD 2>/dev/null; then
-        pass "Gate 2 milestone is preserved: $commit"
+path, tag, tag_sha, code, evidence = sys.argv[1:6]
+ok = True
+
+def good(message: str) -> None:
+    print(f"PASS  {message}")
+
+def bad(message: str) -> None:
+    global ok
+    ok = False
+    print(f"FAIL  {message}")
+
+try:
+    record = json.loads(pathlib.Path(path).read_text())
+except Exception as error:
+    bad(f"history fixture is readable JSON ({error})")
+    record = {}
+
+if record.get("schema") != "m4-gate3-history-fixture/v1":
+    bad("history fixture schema")
+else:
+    good("history fixture schema")
+
+tag_record = record.get("tag") or {}
+if tag_record.get("name") == tag and tag_record.get("sha") == tag_sha:
+    good("the frozen tag is unchanged")
+else:
+    bad("the frozen tag is unchanged")
+
+commits = record.get("commits") or {}
+for commit in (code, evidence):
+    entry = commits.get(commit) or {}
+    if entry.get("ancestor") is True:
+        good(f"Gate 2 milestone is preserved: {commit}")
+    else:
+        bad(f"Gate 2 milestone is preserved: {commit}")
+
+sys.exit(0 if ok else 1)
+PY
+    then
+        :
     else
-        bad "Gate 2 milestone is preserved: $commit"
+        fail=1
     fi
-done
+else
+    # The design tag must not move.
+    if git -C "$REPO" rev-parse "$TAG^{}" 2>/dev/null | grep -q "^$TAG_SHA$"; then
+        pass "the frozen tag is unchanged"
+    else
+        bad "the frozen tag is unchanged"
+    fi
+
+    # The Gate 2 code and evidence commits must remain in history.
+    for commit in "$CODE_COMMIT" "$EVIDENCE_COMMIT"; do
+        if git -C "$REPO" cat-file -e "$commit^{commit}" 2>/dev/null && \
+           git -C "$REPO" merge-base --is-ancestor "$commit" HEAD 2>/dev/null; then
+            pass "Gate 2 milestone is preserved: $commit"
+        else
+            bad "Gate 2 milestone is preserved: $commit"
+        fi
+    done
+fi
 
 if [ "$fail" -eq 0 ]; then
     printf '\nM4-I3 Gate 3 readiness gate PASS (Gate 3 remains BLOCKED)\n'
