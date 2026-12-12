@@ -56,6 +56,7 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-m4-h1-probes \
         check-m4-otadata-capture \
         check-m4-h3b-matrix \
+        check-m4-h3-evidence \
         check-m4-structural-secure \
         atomicity clean build-m4-dsign-device
 
@@ -277,6 +278,11 @@ check-m4-otadata-capture:
 # enrolment, burn or flash write, and no signature-enforcement claim.
 check-m4-h3b-matrix:
 	./check_m4_h3b_matrix.sh
+
+# M4-I3 H3 evidence-pack validation. Host only; validates the schema, claim
+# guards and sanitisation of a completed H3 pack and never touches a board.
+check-m4-h3-evidence:
+	./check_m4_h3_evidence.sh
 
 # M4-I3 secure-profile structural checker regression. Needs ESP-IDF for
 # gen_esp32part.py; without IDF_PATH the script reports SKIP and exits 0.

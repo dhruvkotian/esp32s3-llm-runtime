@@ -95,6 +95,11 @@ Acceptance: for each case, the pre-boot bytes, the decoded entry, the post-boot
 observer view and the host-model input are recorded together. Explaining the
 two current deviations is a `PASS` for H3-A; it does not change the OTA port.
 
+`tools/m4_h3_evidence_check.py` validates the finished pack against
+`m4-h3a-preboot-evidence/v1` before review: it refuses a missing case, an
+assumed offset, a restore-hash mismatch and any signature claim, and returns
+`INCOMPLETE` when a case is inconclusive or no witness is named.
+
 ## 4. H3-B Secure Boot v2 signature enforcement
 
 Board A cannot prove this: Secure Boot is disabled. A separate sacrificial
@@ -149,7 +154,11 @@ different digest. Both keys and all outputs were destroyed. No image was
 written to a board.
 
 The hardware enforcement result stays `BLOCKED` until that target exists and
-the enrolment is authorised.
+the enrolment is authorised. `tools/m4_h3_evidence_check.py` validates the
+finished pack against `m4-h3b-signature-evidence/v1`: it refuses a disabled
+Secure Boot target, an enrolled digest that differs from key A, an accepted
+negative variant, a variant that reached the application, and a missing
+destruction attestation.
 
 ## 5. H4 D_UNWRAP software work
 

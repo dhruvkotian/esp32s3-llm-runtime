@@ -609,6 +609,7 @@ public CI. Counts from the committed gates on 2026-12-12:
 | DS parameter | 51 checks | RSA-3072/4096 conversion, boundary, digest, zeroisation |
 | H3-A otadata capture | 15 checks | CRC, six pre-boot cases, partition discovery |
 | H3-B matrix preparation | 17 checks | four-image transformations, key-path refusal |
+| H3 evidence validation | 33 checks | schema, claim guards, sanitisation, legacy pack is INCOMPLETE |
 
 These are Class A functional results on public test material. They do not
 satisfy item 6 or item 7, do not change H4.8 or H5.8, and do not grant Gate 3.

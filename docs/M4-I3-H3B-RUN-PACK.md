@@ -152,6 +152,45 @@ verdict of `match`, `mismatch` or `inconclusive`. It also records the read-only
 eFuse summaries before and after enrolment, the enrolled digest, and the key
 destruction status.
 
+The schema is `m4-h3b-signature-evidence/v1`. Validate the finished pack
+before review or publication:
+
+```
+python3 tools/m4_h3_evidence_check.py check --pack logs/m4/h3/<date>-<board>
+```
+
+Required shape (abbreviated):
+
+```json
+{
+  "schema": "m4-h3b-signature-evidence/v1",
+  "status": "COMPLETE",
+  "board_tag": "<tag>",
+  "mac": "REDACTED",
+  "operator": "<name>",
+  "independent_witness": "<name>",
+  "authorisation": "<ticket>",
+  "secure_boot": {"enabled": true,
+                  "enrolled_digest_sha256": "<hex64>",
+                  "key_a_digest_sha256": "<hex64>"},
+  "efuse": {"before_sha256": "<hex64>", "after_sha256": "<hex64>"},
+  "variants": {
+    "control": {"verdict": "match", "rom_verdict": "accepted",
+                "application_reached": true, "reset_reason": "software"},
+    "modified": {"verdict": "match", "rom_verdict": "rejected",
+                 "application_reached": false, "reset_reason": "sig-check"}
+  },
+  "destruction": {"method": "<method>", "operator": "<name>",
+                  "witness": "<name>", "no_copy_remains": true,
+                  "digests": ["<hex64>", "<hex64>"]}
+}
+```
+
+The validator fails a pack with Secure Boot disabled, an enrolled digest that
+differs from key A, an accepted negative variant, a negative variant that
+reached the application, a missing destruction attestation, or any MAC, key
+marker or absolute host path. All four variants need an entry.
+
 H3 signature enforcement passes only when the control boots and all three
 negative variants are rejected by the ROM bootloader on the Secure Boot v2
 target, with the enrolled digest matching key A.

@@ -170,6 +170,10 @@ jobs:
         working-directory: host
         run: make check-m4-h3b-matrix
 
+      - name: M4 H3 evidence validation host gate
+        working-directory: host
+        run: make check-m4-h3-evidence
+
       - name: M4 D_SIGN qualification host gate
         working-directory: host
         run: make check-m4-dsign

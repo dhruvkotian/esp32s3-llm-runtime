@@ -354,7 +354,8 @@ fi
 # the same commit, so the number cannot drift away from the gate output.
 for row in "D_UNWRAP | 94 checks" "D_SIGN | 84 checks" \
            "DS parameter | 51 checks" "H3-A otadata capture | 15 checks" \
-           "H3-B matrix preparation | 17 checks"; do
+           "H3-B matrix preparation | 17 checks" \
+           "H3 evidence validation | 33 checks"; do
     if grep -Fq "$row" "$QUALIFICATION"; then
         pass "recorded host gate count: $row"
     else
@@ -430,6 +431,22 @@ if grep -Fq 'M4-I3-H3A-RUN-PACK.md' "$QUALIFICATION" && \
     pass "the qualification record points at both H3 preparation packs"
 else
     bad "the qualification record points at both H3 preparation packs"
+fi
+
+# The run packs must name the schemas and the validator that a completed pack
+# is checked with, or an operator cannot produce a pack that passes.
+if grep -Fq 'm4-h3a-preboot-evidence/v1' "$H3A_PACK" && \
+   grep -Fq 'm4_h3_evidence_check.py check' "$H3A_PACK"; then
+    pass "the H3-A run pack names its schema and validator"
+else
+    bad "the H3-A run pack names its schema and validator"
+fi
+
+if grep -Fq 'm4-h3b-signature-evidence/v1' "$H3B_PACK" && \
+   grep -Fq 'm4_h3_evidence_check.py check' "$H3B_PACK"; then
+    pass "the H3-B run pack names its schema and validator"
+else
+    bad "the H3-B run pack names its schema and validator"
 fi
 
 if [ "$fail" -ne 0 ]; then

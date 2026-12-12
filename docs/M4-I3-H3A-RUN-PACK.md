@@ -194,6 +194,44 @@ classifier verdict, the post-boot slot, whether the bootloader rewrote a
 sector, and a verdict of `match`, `rewritten` or `inconclusive`. It must not
 claim a signature result.
 
+The schema is `m4-h3a-preboot-evidence/v1`. Validate the finished pack before
+review or publication:
+
+```
+python3 tools/m4_h3_evidence_check.py check --pack logs/m4/h3/<date>-<board>
+```
+
+Required shape (abbreviated; every one of the six cases needs an entry):
+
+```json
+{
+  "schema": "m4-h3a-preboot-evidence/v1",
+  "status": "COMPLETE",
+  "board_tag": "<tag>",
+  "mac": "REDACTED",
+  "operator": "<name>",
+  "independent_witness": "<name>",
+  "authorisation": "<ticket>",
+  "backup": {"sha256": "<hex64>", "restore_sha256": "<hex64>",
+             "restore_verified": true},
+  "otadata": {"offset": "0x15000", "size": "0x2000",
+              "partition_name": "data/ota", "discovered": true,
+              "partition_table_sha256": "<hex64>"},
+  "verification_tiers": {"ota_metadata_crc": "PASS",
+                         "image_checksum_and_descriptor": "PASS",
+                         "secure_boot_signature": "BLOCKED"},
+  "cases": {
+    "erased": {"pre": {"verdict": "erased"},
+               "post": {"active_slot": "ota_0", "rewrite_observed": true},
+               "verdict": "rewritten"}
+  }
+}
+```
+
+The validator fails a pack that omits a case, assumes the offset, mismatches
+the restore hash, or sets `secure_boot_signature` to anything but `BLOCKED`.
+It returns `INCOMPLETE` when a case is inconclusive or no witness is named.
+
 ## 10. Abort and rollback
 
 Abort on an unexpected partition, a hash mismatch, a missing witness, an
