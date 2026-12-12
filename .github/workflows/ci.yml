@@ -155,6 +155,22 @@ jobs:
         working-directory: host
         run: make check-m4-ota-port-qual
 
+      - name: M4 H3-A pre-boot otadata capture host gate
+        working-directory: host
+        run: make check-m4-otadata-capture
+
+      - name: M4 H3-B Secure Boot matrix preparation host gate
+        working-directory: host
+        run: make check-m4-h3b-matrix
+
+      - name: M4 D_SIGN qualification host gate
+        working-directory: host
+        run: make check-m4-dsign
+
+      - name: M4 DS parameter host gate
+        working-directory: host
+        run: make check-m4-ds-params
+
       - name: M4 device-package documentation host gate
         working-directory: host
         run: make check-m4-docs
