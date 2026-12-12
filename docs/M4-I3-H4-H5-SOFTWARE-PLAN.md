@@ -215,7 +215,9 @@ expected 384-byte signature.
 1. Record the H2 disposition and freeze the port. Done in this increment.
 2. Keep H2 out of the active workstream.
 3. H4 and H5 host increments (Class A) proceed in parallel.
-4. Prepare H3-A and H3-B artifacts without executing a write or a burn.
+4. Prepare H3-A and H3-B artifacts without executing a write or a burn. The
+   two preparation packs are `docs/M4-I3-H3A-RUN-PACK.md` and
+   `docs/M4-I3-H3B-RUN-PACK.md`.
 5. Re-open hardware only for an authorised sacrificial target.
 
 Gate 3 stays `BLOCKED`. No item in this note grants Decision 3B, changes the

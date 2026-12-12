@@ -17,6 +17,8 @@ REPLICA="$DOCS/M4-I3-REPLICA-IMAGE.md"
 DSIGN="$DOCS/M4-I3-DSIGN-SEQUENCE.md"
 PLAN="$DOCS/M4-I3-PLAN.md"
 SWPLAN="$DOCS/M4-I3-H4-H5-SOFTWARE-PLAN.md"
+H3A_PACK="$DOCS/M4-I3-H3A-RUN-PACK.md"
+H3B_PACK="$DOCS/M4-I3-H3B-RUN-PACK.md"
 EVALUATION="$DOCS/M4-I3-EVALUATION.md"
 READINESS="$DOCS/M4-I3-GATE3-READINESS.md"
 MATRIX="$DOCS/M4-I3-EFUSE-CHANGE-MATRIX.md"
@@ -37,8 +39,8 @@ pass() { printf 'PASS  %s\n' "$1"; }
 bad()  { printf 'FAIL  %s\n' "$1"; fail=1; }
 
 for f in "$PACKAGES" "$QUALIFICATION" "$REPLICA" "$DSIGN" "$PLAN" \
-         "$SWPLAN" "$EVALUATION" "$READINESS" "$MATRIX" "$POLICY" \
-         "$FROZEN"; do
+         "$SWPLAN" "$H3A_PACK" "$H3B_PACK" "$EVALUATION" "$READINESS" \
+         "$MATRIX" "$POLICY" "$FROZEN"; do
     if [ -f "$f" ]; then
         pass "doc exists: $(basename "$f")"
     else
@@ -49,8 +51,8 @@ done
 # The new documents and the amended design must be ASCII with no em dashes.
 if LC_ALL=C grep -nP '[^\x00-\x7F]' \
         "$PACKAGES" "$QUALIFICATION" "$REPLICA" "$DSIGN" "$PLAN" \
-        "$SWPLAN" "$EVALUATION" "$READINESS" "$MATRIX" "$POLICY" \
-        "$FROZEN"; then
+        "$SWPLAN" "$H3A_PACK" "$H3B_PACK" "$EVALUATION" "$READINESS" \
+        "$MATRIX" "$POLICY" "$FROZEN"; then
     bad "ASCII only, no em dashes"
 else
     pass "ASCII only, no em dashes"
@@ -364,6 +366,70 @@ if grep -Fq 'H4.3 | AES-256-GCM encrypt/decrypt KAT | A | `PASS`' "$SWPLAN"; the
     pass "the H4.3 full-record KAT is recorded as PASS"
 else
     bad "the H4.3 full-record KAT is recorded as PASS"
+fi
+
+# The two outstanding H3 runs must each have a preparation pack that states it
+# authorises nothing and covers the full case set. A future edit that drops the
+# authorisation warning or a case fails here.
+if grep -Fq 'PREPARATION ONLY. NOT AUTHORISED TO EXECUTE.' "$H3A_PACK" && \
+   grep -Fq 'does not authorise a flash write' "$H3A_PACK"; then
+    pass "the H3-A run pack is preparation only and authorises nothing"
+else
+    bad "the H3-A run pack is preparation only and authorises nothing"
+fi
+
+for case in 'erased' 'valid sequence' 'PENDING_VERIFY' 'invalid CRC' \
+            'both slots populated' 'conflicting metadata'; do
+    if grep -Fqi "$case" "$H3A_PACK"; then
+        pass "H3-A run pack covers: $case"
+    else
+        bad "H3-A run pack covers: $case"
+    fi
+done
+
+if grep -Fq 'no-otadata-partition' "$H3A_PACK" && \
+   grep -Fq 'Do not run on Board A' "$H3A_PACK"; then
+    pass "the H3-A run pack records the Board A layout blocker"
+else
+    bad "the H3-A run pack records the Board A layout blocker"
+fi
+
+if grep -Fq 'PREPARATION ONLY. NOT AUTHORISED TO EXECUTE. NO BURN.' "$H3B_PACK" && \
+   grep -Fq 'does not authorise a key ceremony' "$H3B_PACK"; then
+    pass "the H3-B run pack is preparation only and authorises no burn"
+else
+    bad "the H3-B run pack is preparation only and authorises no burn"
+fi
+
+for variant in 'control.bin' 'modified.bin' 'wrong-key.bin' \
+               'invalid-block.bin'; do
+    if grep -Fq "$variant" "$H3B_PACK"; then
+        pass "H3-B run pack covers: $variant"
+    else
+        bad "H3-B run pack covers: $variant"
+    fi
+done
+
+if grep -Fq 'espefuse.py --port /dev/ttyACM0 summary' "$H3B_PACK" && \
+   grep -Fq 'Destruction attestation' "$H3B_PACK"; then
+    pass "the H3-B run pack records read-only eFuse checks and key destruction"
+else
+    bad "the H3-B run pack records read-only eFuse checks and key destruction"
+fi
+
+# A preparation pack must never embed key material or a board MAC. This is a
+# cheap structural guard, not a substitute for review.
+if grep -nEi 'BEGIN [A-Z ]*PRIVATE KEY|[0-9a-f]{2}(:[0-9a-f]{2}){5}' "$H3A_PACK" "$H3B_PACK"; then
+    bad "a run pack embeds key material or a board MAC"
+else
+    pass "the run packs embed no key material and no board MAC"
+fi
+
+if grep -Fq 'M4-I3-H3A-RUN-PACK.md' "$QUALIFICATION" && \
+   grep -Fq 'M4-I3-H3B-RUN-PACK.md' "$QUALIFICATION"; then
+    pass "the qualification record points at both H3 preparation packs"
+else
+    bad "the qualification record points at both H3 preparation packs"
 fi
 
 if [ "$fail" -ne 0 ]; then

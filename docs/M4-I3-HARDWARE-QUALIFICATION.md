@@ -613,6 +613,15 @@ public CI. Counts from the committed gates on 2026-12-12:
 These are Class A functional results on public test material. They do not
 satisfy item 6 or item 7, do not change H4.8 or H5.8, and do not grant Gate 3.
 
+The two outstanding H3 runs are prepared but not executed. H3-A has
+`docs/M4-I3-H3A-RUN-PACK.md`: authorisation checklist, verified full-flash
+backup and restore, six-case staging at the discovered otadata offset, a
+pre-boot capture and a post-boot comparison template. H3-B has
+`docs/M4-I3-H3B-RUN-PACK.md`: ephemeral key lifecycle, read-only eFuse checks,
+the four-variant matrix, a ROM boot transcript template and a key-destruction
+attestation. Both packs are preparation only; neither authorises a write, a
+burn or a first boot.
+
 The H2 public-root caveat in section 7.2 and the separate reset/power-cut
 reporting rule apply to every item. Item 6 needs a different sacrificial board
 with Secure Boot v2 enabled and a test key enrolled; Board A cannot satisfy it

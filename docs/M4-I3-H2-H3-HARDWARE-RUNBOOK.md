@@ -29,6 +29,11 @@ This document is the execution plan. It is not evidence and it authorises
 nothing. Every hardware step needs a written operator authorisation, a
 sacrificial board, a verified full-flash backup and an independent witness.
 
+The two outstanding H3 runs have their own preparation packs:
+`docs/M4-I3-H3A-RUN-PACK.md` for the six pre-boot metadata cases and
+`docs/M4-I3-H3B-RUN-PACK.md` for Secure Boot v2 signature enforcement. Both
+are preparation only. Neither authorises a write, a burn or a first boot.
+
 ## 1. Evidence rules
 
 - Keep compile/host evidence and hardware acceptance in separate records. A
@@ -169,6 +174,11 @@ the restricted record does not support.
 - H2 step 10 is operator-observed only; no independent witness attended, and
   the SoC reset reason cannot distinguish a rail cut from an EN reset.
 - Board A has Secure Boot disabled, so H3 signature enforcement is `BLOCKED`.
+  `docs/M4-I3-H3B-RUN-PACK.md` defines the separate sacrificial Secure Boot v2
+  target and the ephemeral key lifecycle, but no burn is authorised.
+- Board A has no `data/ota` partition, so the six pre-boot cases cannot run
+  there. `docs/M4-I3-H3A-RUN-PACK.md` defines the sacrificial OTA-capable
+  target, the verified backup and the per-case authorisation.
 - Board A's `KEY2` root prevents H4 production-root qualification.
 - Gate 3 remains `BLOCKED`. Do not tag M4 as complete. H2/H3 hardware
   acceptance and 3B to 3E remain outstanding.
