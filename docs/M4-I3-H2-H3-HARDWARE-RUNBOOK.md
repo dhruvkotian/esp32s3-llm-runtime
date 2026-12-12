@@ -1,6 +1,6 @@
 # M4-I3 H2/H3 hardware qualification runbook
 
-Status: **IMPLEMENTATION FROZEN; H2 PARTIAL; H3 PARTIAL, SIGNATURE BLOCKED**.
+Status: **IMPLEMENTATION FROZEN; H2 CLOSED; H3 PARTIAL, SIGNATURE BLOCKED**.
 
 The first H2 board run on 2026-12-12 is recorded under
 `logs/m4/h2/2026-12-12-board-a/`. Steps 1-9 passed on `board-a`. Step 10, the
@@ -8,6 +8,10 @@ physical power interruption, was run separately with a bench power-supply
 output switch and is recorded in `power-cut.txt`: 21 cuts, 8 inside a slot
 write covering all four transitions, no torn record adopted. It is
 operator-observed; no independent witness was present.
+
+H2 is closed with disposition
+`H2_HARDWARE_PASS_WITH_POWER_CUT_ATTRIBUTION_LIMITATION`. The implementation is
+frozen and H2 is not repeated without a specific new failure or requirement.
 
 The first H3 board run on the same date is recorded under
 `logs/m4/h3/2026-12-12-board-a/`. Read-only observation and the metadata,

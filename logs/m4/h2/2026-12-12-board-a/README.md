@@ -1,6 +1,14 @@
 # H2 real NVS hardware run - 2026-12-12 - board-a
 
-Status: **PASS on steps 1-9; step 10 CONDUCTED and operator-observed; no independent witness.**
+Status: **H2 CLOSED. PASS on steps 1-9; step 10 CONDUCTED and operator-observed.**
+
+Disposition: **`H2_HARDWARE_PASS_WITH_POWER_CUT_ATTRIBUTION_LIMITATION`**.
+
+H2 is closed and the `m4_state_port` implementation is frozen. Do not repeat H2
+qualification without a specific new failure or requirement. The disposition
+records a hardware PASS with one named limitation: the physical power-cut
+attribution is operator-observed, not instrumented, and there was no
+independent witness.
 
 This is the first H2 hardware result. It is a single-operator observation. It is
 not an independent attestation, and the independent witness is still

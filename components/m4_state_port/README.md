@@ -20,16 +20,25 @@ guesses whether `m4keys` or `m4ds` hold a committed identity.
 
 ## Status
 
-Compile-checked only. The compile record is
-`logs/m4/state-port/build-check.json`, produced by
-`tools/m4_state_port_build.py --write` against ESP-IDF v5.4.4. The structural
-gate `host/check_m4_state_port.sh` runs without a board.
+**FROZEN. H2 closed** with disposition
+`H2_HARDWARE_PASS_WITH_POWER_CUT_ATTRIBUTION_LIMITATION`.
 
-Execution is `BLOCKED` until the procedure in
-[`docs/M4-I3-HARDWARE-QUALIFICATION.md`](../../docs/M4-I3-HARDWARE-QUALIFICATION.md)
-passes on a sacrificial board. In particular, this component proves nothing
-about NVS durability, a burned `D_ROOT`, the HMAC peripheral or a real
-power cut.
+The compile record is `logs/m4/state-port/build-check.json`, produced by
+`tools/m4_state_port_build.py --write` against ESP-IDF v5.4.4. The structural
+gate `host/check_m4_state_port.sh` runs without a board. The qualified port
+source is pinned at SHA-256
+`9d758788e93c96c41312e5cb881968cc580f0e3c55f83835b311bd111b4aff28`
+(`m4_state_port.c`).
+
+H2 hardware evidence is
+`logs/m4/h2/2026-12-12-board-a/`: steps 1-9 passed, and step 10 was a separate
+21-cut physical power-interruption run. The `esp_restart()` and physical-cut
+results are reported separately. Do not change this component or repeat H2
+qualification without a specific new failure or requirement.
+
+The run used the public H1 qualification root, so it proves NVS durability,
+two-slot recovery and HMAC integration against a known test root. It does not
+prove production `D_ROOT` confidentiality or authentication.
 
 ## Contract
 

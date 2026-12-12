@@ -364,7 +364,13 @@ around.
 
 ### 7.2 H2 NVS state persistence
 
-Status: **IMPLEMENTED, HOST-GATED; HARDWARE EXECUTION NOT YET AUTHORISED**.
+Status: **CLOSED. Hardware PASS on steps 1-9; step 10 conducted and
+operator-observed. Implementation frozen.**
+
+Disposition: **`H2_HARDWARE_PASS_WITH_POWER_CUT_ATTRIBUTION_LIMITATION`**.
+H2 is closed and `m4_state_port` is frozen. Do not repeat H2 qualification
+without a specific new failure or requirement; H2 is no longer a primary
+development workstream.
 
 The compile-only `test_apps/m4_state_port` proves the mapping builds. It does
 not prove that NVS stores and returns the two authenticated slots. The H2
@@ -392,10 +398,12 @@ Two durability results are always reported separately. The `esp_restart()`
 boundary proves that the committed record and its HMAC survive a software
 reset. A physical power interruption proves the flash and NVS behaviour at an
 arbitrary cut point. The in-application hook only proves the ordering rule.
-Neither a board reset result nor a board power-cut result existed when this
-section was written; a host model result does not substitute for either. The
-first board run on 2026-12-12 recorded a PASS `esp_restart()` result on
-`board-a`; the physical power-cut result is still outstanding. The run was a
+Both results now exist and stay separate. The first board run on 2026-12-12
+recorded a PASS `esp_restart()` result on `board-a`. A separate bench image
+(`test_apps/m4_power_bench`) then conducted the physical interruption with 21
+supply cuts; 8 landed inside a slot write and covered all four record-write
+transitions, and in every in-write case no torn record was adopted, the previous
+committed state was presented at boot, and the retry committed. The run was a
 single-operator observation with no independent witness.
 
 | Test | Expected | Boot |
@@ -431,12 +439,21 @@ unreferenced; restore the full-flash backup afterwards. The procedure is not aut
 by CI.
 
 A real power cut is not simulated by the in-application hook. The hook proves
-the ordering rule and the recovery path; the actual cut fixture is an H2
-hardware instrument and remains outstanding.
+the ordering rule and the recovery path. The physical interruption was
+conducted separately on 2026-12-12 with the bench image, and its 21-cut result
+is recorded in `logs/m4/h2/2026-12-12-board-a/power-cut.txt`. The hook result is
+never reported as the physical cut.
 
 ### 7.3 H3 OTA observation
 
-Status: **IMPLEMENTED, HOST-GATED; HARDWARE EXECUTION NOT YET AUTHORISED**.
+Status: **PARTIAL HARDWARE PASS; PRE-BOOT CASES AND SIGNATURE ENFORCEMENT
+OUTSTANDING**.
+
+Read-only observation passed on `board-a` on 2026-12-12: both otadata sectors,
+both image descriptors and the running slot were read, and the metadata-CRC,
+descriptor and image-checksum cases passed. The empty and lone `PENDING_VERIFY`
+pre-boot states were normalised by the bootloader before the application ran,
+so they are recorded as deviations, not as observed pre-boot states.
 **Signature enforcement on Board A is `BLOCKED`**.
 
 The compile-only `test_apps/m4_ota_port` proves the read-only mapping builds.
@@ -528,7 +545,12 @@ board.
 
 ### 7.4 H2/H3 hardware qualification milestone
 
-Status: **H2 PARTIAL; H3 PARTIAL, SIGNATURE BLOCKED; IMPLEMENTATION FROZEN**.
+Status: **H2 CLOSED; H3 PARTIAL, SIGNATURE BLOCKED; IMPLEMENTATION FROZEN**.
+
+H2 is closed with disposition
+`H2_HARDWARE_PASS_WITH_POWER_CUT_ATTRIBUTION_LIMITATION`; its implementation
+stays frozen and is no longer a primary development workstream. H3 remains open
+for the pre-boot cases and Secure Boot signature enforcement.
 
 The H2 and H3 adapters are frozen. Do not expand them without a specific
 failing requirement found during qualification; such a change gets its own
