@@ -158,6 +158,48 @@ else
     fi
 fi
 
+# H4 software KAT: the K_wrap derivation rule and its domain. The public H1
+# qualification root is used as test material, so this is Class A functional
+# verification, not a production-root or hardware result. The device derives
+# K_wrap through esp_hmac_calculate and never prints the value; this check
+# pins the host-side rule that the device adapter must implement.
+PORT_HDR="$PROVDIR/../m4_unwrap_port/include/m4_unwrap_port.h"
+if [ -f "$PORT_HDR" ] && python3 - "$PORT_HDR" <<'EOF'
+import hashlib
+import hmac
+import re
+import sys
+
+header = open(sys.argv[1], encoding="utf-8").read()
+match = re.search(r'#define\s+M4_UNWRAP_PORT_KWRAP_DOMAIN\s+"([^"]+)"', header)
+if not match:
+    print("FAIL  K_wrap domain literal is missing")
+    sys.exit(1)
+domain = match.group(1).encode("ascii")
+if domain != b"m4/unwrap-key/v1":
+    print("FAIL  K_wrap domain is not m4/unwrap-key/v1")
+    sys.exit(1)
+
+root = bytes(range(32))
+kwrap = hmac.new(root, domain, hashlib.sha256).hexdigest()
+expected = ("f070582075b00e5cf33bb6c1a84d7088"
+            "2931192918937c002271b8342e3fa796")
+if kwrap != expected:
+    print(f"FAIL  K_wrap KAT mismatch: {kwrap}")
+    sys.exit(1)
+
+kstate = hmac.new(root, b"m4/provisioning-state/v1", hashlib.sha256).hexdigest()
+if kwrap == kstate:
+    print("FAIL  K_wrap and K_state are not domain-separated")
+    sys.exit(1)
+print("PASS  K_wrap derivation matches the pinned KAT and is domain-separated")
+EOF
+then
+    pass "H4 software K_wrap derivation KAT (public test root)"
+else
+    bad "H4 software K_wrap derivation KAT"
+fi
+
 if [ "$fail" -ne 0 ]; then
     printf '\nM4-I3 D_UNWRAP gate FAIL\n'
     exit 1

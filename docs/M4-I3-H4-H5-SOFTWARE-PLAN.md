@@ -1,0 +1,180 @@
+# M4-I3 H3, H4 and H5 software plan
+
+Status: **H2 CLOSED; H3 PARTIAL; H4 SOFTWARE IN PROGRESS; H5 SOFTWARE IN
+PROGRESS; GATE 3 BLOCKED**.
+
+This note records the disposition agreed after the H2/H3 hardware runs on
+2026-12-12 and the work plan for the next software increments. It does not
+authorise a burn, an OTA transition, a Secure Boot enrolment or a production
+root operation.
+
+## 1. Disposition register
+
+| Workstream | Result | Disposition |
+|---|---|---|
+| H2 NVS persistence | Hardware PASS, steps 1-9, plus a separate 21-cut physical interruption | `H2_HARDWARE_PASS_WITH_POWER_CUT_ATTRIBUTION_LIMITATION` |
+| H3 OTA observation | Real metadata, both descriptors, CRC and image integrity PASS; pre-boot cases and signature enforcement outstanding | `PARTIAL`, signature `BLOCKED` |
+| H4 D_UNWRAP | Public test root only | Production qualification `BLOCKED` |
+| H5 D_SIGN | Software only; `KEY3` unprovisioned | Hardware `PENDING` |
+
+H2 is closed and `m4_state_port` is frozen at source SHA-256
+`9d758788e93c96c41312e5cb881968cc580f0e3c55f83835b311bd111b4aff28`.
+H2 is not repeated without a specific new failure or requirement.
+
+The power-cut limitation is named, not hidden: the rail-cut attribution is
+operator-described because ESP32-S3 reports `rst:0x1 (POWERON)` for both a rail
+cut and an EN reset, and no independent witness was present. H2 is not
+reported as untested, and the cut experiment is not reported as independently
+instrumented.
+
+## 2. Two result classes
+
+Every H4 and H5 statement carries exactly one class:
+
+| Class | Meaning | Allowed on the current setup |
+|---|---|---|
+| A. Qualification-root functional verification | Derivation, encoding, storage and failure-path behaviour against the public qualification root and test material | Yes, host and adapter level |
+| B. Production-root security qualification | Confidentiality and authentication of the production `D_ROOT` and `D_SIGN` identity | No; needs a production-root target and the approved ceremony |
+
+Class A results never promote a Class B claim. The public KAT root and
+`d_root.bin` are different keys and keep different names. Do not rename either
+to imply that they are the same key.
+
+## 3. H3-A pre-boot OTA metadata observation
+
+H3-A is separate from signature enforcement. The bootloader changes OTA
+metadata before the application starts, so the application observer cannot see
+the exact pre-boot bytes. The empty and lone `PENDING_VERIFY` results recorded
+on `board-a` are bootloader normalisations, not observed pre-boot states.
+
+Proposed instrument: `tools/m4_otadata_capture.py`, with a read-only default.
+
+- Read both otadata sectors with `esptool.py read_flash` and record the SHA-256
+  of each sector before any reset.
+- Decode each 32-byte `esp_ota_select_entry_t` independently: `ota_seq`,
+  `crc`, and the state implied by the sequence and `seq_label`, with the
+  standard CRC-32 over the first 4 bytes.
+- Stage one of the six case images only when the operator passes an explicit
+  write acknowledgement and a verified full-flash backup path is supplied.
+  The tool then reads the sectors back and records the pre-boot bytes.
+- Reset the board, capture the application observer, and compare the captured
+  pre-boot record with the post-boot view.
+- Feed the captured bytes into the existing host OTA model instead of
+  synthesising them.
+
+Case matrix:
+
+| Case | Staged pre-boot state | Question |
+|---|---|---|
+| 1 | Both otadata sectors erased | Which slot does the bootloader select, and what does it write? |
+| 2 | Two valid entries with a clear sequence order | Is the newest entry selected unchanged? |
+| 3 | A lone `PENDING_VERIFY` entry | Is it normalised, and to what? |
+| 4 | An entry with a bad CRC | Is it ignored, and is the older entry used? |
+| 5 | Both slots populated with images | Is the newer valid entry used? |
+| 6 | Conflicting sequence numbers and CRC states | Which rule wins, and is the loser repaired? |
+
+Guardrails: the instrument is read-only by default. Staging changes boot
+selection, so it needs explicit per-run authorisation, a verified full-flash
+backup and a sacrificial board. It is not run on Board A by this plan. The H3
+port stays read-only; the instrument never marks an image valid and never
+changes a partition state through the port.
+
+Acceptance: for each case, the pre-boot bytes, the decoded entry, the post-boot
+observer view and the host-model input are recorded together. Explaining the
+two current deviations is a `PASS` for H3-A; it does not change the OTA port.
+
+## 4. H3-B Secure Boot v2 signature enforcement
+
+Board A cannot prove this: Secure Boot is disabled. A separate sacrificial
+target with Secure Boot v2 enabled and an ephemeral test signing identity is
+required. Host verification is not a substitute.
+
+Acceptance matrix:
+
+| Image | Expected |
+|---|---|
+| Correctly signed image | Accepted and booted |
+| Modified signed image | Rejected |
+| Wrong signing key | Rejected |
+| Invalid signature block | Rejected |
+
+Preparation only:
+
+- Build the four images from the same source with an ephemeral test key.
+- Record the public key digest and the eFuse readback before and after
+  enrolment. No production digest is used.
+- Keep the test key outside the repository and destroy it after the run.
+- Record each rejection reason from the ROM bootloader, not from the
+  application.
+
+The hardware enforcement result stays `BLOCKED` until that target exists and
+the enrolment is authorised.
+
+## 5. H4 D_UNWRAP software work
+
+Existing host coverage, which must not be duplicated:
+
+| Area | Existing evidence |
+|---|---|
+| Record header, layout and validation | `host/check_m4_unwrap.sh`, `host/m4_unwrap_probe.c` |
+| AAD construction and AES-256-GCM known answer | `check_m4_unwrap.sh` Python cross-check |
+| Seal/open, tamper and tag rejection | `m4_unwrap_probe.c` tamper and nonce groups |
+| `m4ds` mirror and erased tail | `m4_unwrap_probe.c` DS group |
+| `K_state` KAT and domain separation | `host/check_m4_h1_probes.sh`, H1 evidence |
+| Package tamper, truncation and signature | `python3 tools/model_package.py self-test` |
+
+Work items:
+
+| # | Item | Class | Status | Next test |
+|---|---|---|---|---|
+| H4.1 | `D_ROOT` derivation KAT and domain separation | A | `PASS` for `K_state` | Keep the H1 KAT; add the `K_wrap` KAT |
+| H4.2 | `K_wrap` derivation KAT | A | Implemented in this increment | Pin HMAC-SHA256(public root, `m4/unwrap-key/v1`) and prove it differs from `K_state` |
+| H4.3 | AES-256-GCM encrypt/decrypt KAT | A | `PASS` for the record AAD | Add a full-record KAT once the device adapter test vector is available |
+| H4.4 | Modified ciphertext and tag rejection | A | `PASS` | Keep the tamper group |
+| H4.5 | Invalid lengths and failed unwrap | A | `PASS` for header and layout | Add a wrong-key and short-buffer case to the probe |
+| H4.6 | Package truncation, substitution and bounds | A | Truncation and tamper `PASS`; substitution not explicit | Add an expert/tile substitution case to the package self-test |
+| H4.7 | Zeroisation and failure-path secrets | A | Partial: open zeroes output on failure | Add canary checks for plaintext and `K_wrap` on every failure return |
+| H4.8 | Production-root functional and security qualification | B | `BLOCKED` | Different target, approved root provisioning |
+
+The next H4 increment is H4.2, H4.5 and H4.7 in the host suite. H4.8 is not
+attempted on Board A.
+
+## 6. H5 D_SIGN software work
+
+Existing host coverage:
+
+| Area | Existing evidence |
+|---|---|
+| RSA-3072 parameter conversion, Y/M/Rb/M_prime KAT | `host/check_m4_ds_params.sh`, `m4_ds_params_probe.c` |
+| DS parameter storage and `m4ds` mirror | `host/check_m4_unwrap.sh`, `m4_dsign_probe.c` |
+| Pending record and durable order | `host/check_m4_dsign.sh` |
+| Power-loss resume, quarantine and scrap | `m4_dsign_probe.c` groups |
+| Key destruction and no hardware symbol | `check_m4_dsign.sh` |
+
+Work items:
+
+| # | Item | Class | Status | Next test |
+|---|---|---|---|---|
+| H5.1 | RSA-3072 parameter conversion | A | `PASS` | Keep the vector |
+| H5.2 | Montgomery parameter KAT | A | `PASS` | Keep the vector |
+| H5.3 | DS parameter encryption and storage format | A | Storage `PASS`; encryption is the IDF/ROM call | Add a host cross-check of the `esp_ds_data_t` layout and IV handling |
+| H5.4 | DS input encoding and endianness | A | `PASS` | Keep the EMSA little-endian checks |
+| H5.5 | Signature verification against the expected public key | A | Partial: the probe uses a deterministic stand-in | Add a real RSA-3072 verification vector |
+| H5.6 | Failure handling and zeroisation | A | `PASS` for the tested paths | Extend canary checks to the DS parameter buffers |
+| H5.7 | No software private-key fallback | A | Structural `PASS` | Add an explicit missing-peripheral case that must fail, not fall back |
+| H5.8 | `KEY3`-backed hardware execution | B | `PENDING` | Sacrificial board and authorised burn |
+
+The next H5 increment is H5.5, H5.6 and H5.7 in the host suite. H5 is not a
+hardware `PASS` until `esp_ds_sign()` uses the provisioned DS identity and
+produces the expected 384-byte signature.
+
+## 7. Sequencing
+
+1. Record the H2 disposition and freeze the port. Done in this increment.
+2. Keep H2 out of the active workstream.
+3. H4 and H5 host increments (Class A) proceed in parallel.
+4. Prepare H3-A and H3-B artifacts without executing a write or a burn.
+5. Re-open hardware only for an authorised sacrificial target.
+
+Gate 3 stays `BLOCKED`. No item in this note grants Decision 3B, changes the
+`m4-design-baseline-v1` tag or creates an M4 completion tag.
