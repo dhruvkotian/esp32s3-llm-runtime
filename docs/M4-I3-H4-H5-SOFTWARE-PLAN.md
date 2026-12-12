@@ -119,6 +119,35 @@ Preparation only:
 - Record each rejection reason from the ROM bootloader, not from the
   application.
 
+Instrument: `tools/m4_h3b_matrix.py`, implemented as preparation only. It has
+`plan` (write the four-variant matrix and guardrails), `build` (sign one
+unsigned image with key A, sign it again with key B, flip one payload byte in
+the control copy, and corrupt the signature-block magic in a third copy) and
+`selftest`. `host/check_m4_h3b_matrix.sh` runs the transformation self-test and
+proves the tool has no key-generation, enrolment, burn or flash path.
+
+`build` shells out to `espsecure.py sign_data --version 2` and
+`digest_rsa_public_key`. It refuses any key path inside the repository. The
+operator supplies two ephemeral RSA-3072 keys from outside the repository and
+destroys them after the run:
+
+    espsecure.py generate_signing_key --version 2 --scheme rsa3072 /tmp/h3b/a.pem
+    espsecure.py generate_signing_key --version 2 --scheme rsa3072 /tmp/h3b/b.pem
+    tools/m4_h3b_matrix.py build --unsigned build/app.bin \
+        --key-a /tmp/h3b/a.pem --key-b /tmp/h3b/b.pem --out /tmp/h3b/out
+
+The modified byte is inside the image payload, not the header and not the
+signature sector, so a rejection can only come from the signature check. The
+tool writes `manifest.json` with each image SHA-256, the signature-block offset
+and validity, and the host public-key digest. These are preparation artifacts;
+none is a signature-enforcement result.
+
+A host dry run signed an existing qualification app image with two throwaway
+keys. The control and modified images differed at exactly one payload byte, the
+invalid-block copy differed only at the signature magic, and key B produced a
+different digest. Both keys and all outputs were destroyed. No image was
+written to a board.
+
 The hardware enforcement result stays `BLOCKED` until that target exists and
 the enrolment is authorised.
 
@@ -176,8 +205,8 @@ Work items:
 | H5.7 | No software private-key fallback | A | `PASS`: structural ban extended to RSA private-key and PSA signing symbols | Keep the ban |
 | H5.8 | `KEY3`-backed hardware execution | B | `PENDING` | Sacrificial board and authorised burn |
 
-The H5 host increments H5.5 and H5.7 are complete. H5 is not a hardware `PASS`
-until `esp_ds_sign()` uses the provisioned DS identity and produces the
+The H5 host increments H5.5, H5.6 and H5.7 are complete. H5 is not a hardware
+`PASS` until `esp_ds_sign()` uses the provisioned DS identity and produces the
 expected 384-byte signature.
 
 ## 7. Sequencing
