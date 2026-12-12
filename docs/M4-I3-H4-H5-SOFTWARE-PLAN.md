@@ -48,11 +48,18 @@ the exact pre-boot bytes. The empty and lone `PENDING_VERIFY` results recorded
 on `board-a` are bootloader normalisations, not observed pre-boot states.
 
 Instrument: `tools/m4_otadata_capture.py`, implemented read-only. It has
-`plan` (write the six review images), `read` (read both sectors and leave the
-chip in ROM download mode), `decode` and `selftest`. `host/check_m4_otadata_capture.sh`
-runs the six-case decoder self-test and proves there is no write path. Staging
-a case image is not implemented in the tool; it stays a separate authorised
-esptool operation on a sacrificial board.
+`plan` (write the six review images), `read` (locate the `data/ota` partition
+in the live table, read it, and leave the chip in ROM download mode), `decode`,
+`table` and `selftest`. `host/check_m4_otadata_capture.sh` runs the six-case
+decoder self-test and proves there is no write path and no assumed offset.
+Staging a case image is not implemented in the tool; it stays a separate
+authorised esptool operation on a sacrificial board.
+
+The offset is discovered, not assumed. The H3 qualification layout puts
+otadata at `0x15000`, the IDF default is `0xE000`, and a factory-only image has
+no `data/ota` partition at all. Reading `0xE000` on such an image would capture
+the `m4keys` partition, not metadata. The tool reports the discovered partition
+and its SHA-256 in `capture.json`.
 
 - Read both otadata sectors with `esptool.py read_flash` and record the SHA-256
   of each sector before any reset.
@@ -162,10 +169,10 @@ Work items:
 |---|---|---|---|---|
 | H5.1 | RSA-3072 parameter conversion | A | `PASS` | Keep the vector |
 | H5.2 | Montgomery parameter KAT | A | `PASS` | Keep the vector |
-| H5.3 | DS parameter encryption and storage format | A | Storage `PASS`; encryption is the IDF/ROM call | Add a host cross-check of the `esp_ds_data_t` layout and IV handling |
+| H5.3 | DS parameter encryption and storage format | A | Storage `PASS`; the device adapter compile time asserts `esp_ds_p_data_t` and `esp_ds_data_t` layout and the IV length | Keep the asserts and the storage checks |
 | H5.4 | DS input encoding and endianness | A | `PASS` | Keep the EMSA little-endian checks |
 | H5.5 | Signature verification against the expected public key | A | `PASS`: real RSA-3072 PKCS#1 v1.5 cross-check | Keep the vector |
-| H5.6 | Failure handling and zeroisation | A | `PASS` for the tested paths | Extend canary checks to the DS parameter buffers |
+| H5.6 | Failure handling and zeroisation | A | `PASS`: every refusal zeroes the output, and a poisoned success is proven fully overwritten | Keep the canaries |
 | H5.7 | No software private-key fallback | A | `PASS`: structural ban extended to RSA private-key and PSA signing symbols | Keep the ban |
 | H5.8 | `KEY3`-backed hardware execution | B | `PENDING` | Sacrificial board and authorised burn |
 

@@ -41,6 +41,22 @@ else
     bad "a read uses read_flash and leaves the chip in download mode"
 fi
 
+# The offset must be discovered from the live table, not assumed. The IDF
+# default (0xE000) is wrong for the H3 test layout (0x15000), and a factory
+# image has no otadata partition at all.
+if grep -Fq 'find_otadata' "$TOOL" && \
+   grep -Fq 'args.offset is None' "$TOOL"; then
+    pass "a read discovers the data/ota partition instead of assuming an offset"
+else
+    bad "a read discovers the data/ota partition instead of assuming an offset"
+fi
+
+if grep -Fq 'DEFAULT_OFFSET' "$TOOL"; then
+    bad "the tool carries no hardcoded default otadata offset"
+else
+    pass "the tool carries no hardcoded default otadata offset"
+fi
+
 if LC_ALL=C grep -nP '[^\x00-\x7F]' "$TOOL" check_m4_otadata_capture.sh; then
     bad "ASCII only, no em dashes"
 else

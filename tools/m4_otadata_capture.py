@@ -6,8 +6,9 @@ application observer cannot see the exact pre-boot bytes. This tool preserves
 them in two ways that never change the boot selection:
 
   plan     build the six review images for the pre-boot case matrix
-  read     read both otadata sectors from a board in ROM download mode
+  read     locate and read the otadata sectors from a board in download mode
   decode   decode a saved sector image
+  table    decode a saved partition-table image
   selftest run the decoder against the six case images
 
 `read` uses esptool.py only for `read_flash`. It leaves the chip in download
@@ -15,6 +16,12 @@ mode (`--after no_reset`) so no application boot can normalise the sectors
 before the operator decides what to do. The tool has no write path: staging a
 case image is a deliberate boot-selection change and needs separate
 authorisation, a verified full-flash backup and a sacrificial board.
+
+By default `read` first reads the partition table, finds the `data/ota`
+partition and reads that range. The offset is not assumed: the H3 qualification
+layout puts otadata at 0x15000, while the IDF default is 0xE000, and a
+factory-only image has no otadata partition at all. Pass `--offset` only to
+read a known range from a layout that has no table.
 
 The entry is the 32-byte `esp_ota_select_entry_t`:
 
@@ -44,11 +51,34 @@ import sys
 import zlib
 
 SECTOR_BYTES = 4096
-PARTITION_BYTES = 8192
-DEFAULT_OFFSET = 0xE000
+OTADATA_BYTES = 8192
+TABLE_OFFSET = 0x8000
+TABLE_BYTES = 0x1000
 
 ENTRY = struct.Struct("<I20sII")
 ENTRY_BYTES = ENTRY.size
+
+# esp_partition_info_t: magic, type, subtype, offset, size, label[16], flags.
+PARTITION = struct.Struct("<HBBII16sI")
+PARTITION_BYTES = PARTITION.size
+PARTITION_MAGIC = 0x50AA
+PARTITION_TYPE_DATA = 0x01
+PARTITION_SUBTYPE_OTA = 0x00
+
+TYPE_NAMES = {0x00: "app", 0x01: "data"}
+SUBTYPE_NAMES = {
+    (0x00, 0x00): "factory",
+    (0x01, 0x00): "ota",
+    (0x01, 0x01): "phy",
+    (0x01, 0x02): "nvs",
+    (0x01, 0x03): "coredump",
+    (0x01, 0x04): "nvs_keys",
+    (0x01, 0x05): "efuse",
+    (0x01, 0x06): "undefined",
+    (0x01, 0x81): "fat",
+    (0x01, 0x82): "spiffs",
+    (0x01, 0x83): "littlefs",
+}
 
 OTA_NEW = 0x0
 OTA_PENDING_VERIFY = 0x1
@@ -145,6 +175,40 @@ def decode_partition(raw):
     }
 
 
+def parse_partition_table(raw):
+    """Decode an esp_partition_info_t table until the terminator."""
+    entries = []
+    for index in range(len(raw) // PARTITION_BYTES):
+        chunk = raw[index * PARTITION_BYTES:(index + 1) * PARTITION_BYTES]
+        if chunk == b"\xff" * PARTITION_BYTES:
+            break
+        magic, ptype, subtype, offset, size, label, flags = PARTITION.unpack(chunk)
+        if magic != PARTITION_MAGIC:
+            break
+        entries.append({
+            "index": index,
+            "label": label.split(b"\x00", 1)[0].decode("ascii", "replace"),
+            "type": ptype,
+            "type_name": TYPE_NAMES.get(ptype, f"0x{ptype:02x}"),
+            "subtype": subtype,
+            "subtype_name": SUBTYPE_NAMES.get((ptype, subtype),
+                                              f"0x{subtype:02x}"),
+            "offset": offset,
+            "size": size,
+            "flags": flags,
+        })
+    return entries
+
+
+def find_otadata(entries):
+    """The data/ota partition, or None for a factory-only layout."""
+    for entry in entries:
+        if (entry["type"] == PARTITION_TYPE_DATA and
+                entry["subtype"] == PARTITION_SUBTYPE_OTA):
+            return entry
+    return None
+
+
 def build_cases():
     """The six H3-A pre-boot cases, as two sectors each."""
     return {
@@ -215,29 +279,92 @@ def cmd_decode(args):
     return 0
 
 
-def cmd_read(args):
-    out = pathlib.Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    image = out / "otadata.bin"
+def esptool_read(port, offset, size, image, before):
+    """One read_flash that always leaves the chip in download mode."""
     command = [
-        "esptool.py", "--chip", "esp32s3", "-p", args.port,
-        "--before", "default_reset", "--after", "no_reset",
-        "read_flash", f"0x{args.offset:x}", f"0x{args.size:x}", str(image),
+        "esptool.py", "--chip", "esp32s3", "-p", port,
+        "--before", before, "--after", "no_reset",
+        "read_flash", f"0x{offset:x}", f"0x{size:x}", str(image),
     ]
     print("running:", " ".join(command))
     subprocess.run(command, check=True)
+
+
+def cmd_read(args):
+    out = pathlib.Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    located = None
+    entries = None
+    table_sha = None
+
+    if args.offset is None:
+        table_image = out / "partition-table.bin"
+        esptool_read(args.port, args.table_offset, TABLE_BYTES, table_image,
+                     "default_reset")
+        table_raw = table_image.read_bytes()
+        table_sha = hashlib.sha256(table_raw).hexdigest()
+        entries = parse_partition_table(table_raw)
+        located = find_otadata(entries)
+        if located is None:
+            document = {
+                "schema": "m4-h3a-preboot-capture/v1",
+                "board_tag": args.board,
+                "result": "no-otadata-partition",
+                "table_offset": f"0x{args.table_offset:x}",
+                "table_sha256": table_sha,
+                "partitions": entries,
+                "capture_note": (
+                    "The live partition table has no data/ota partition, so "
+                    "this image cannot carry otadata. Nothing was staged or "
+                    "written."),
+            }
+            write_json(out / "capture.json", document)
+            json.dump(document, sys.stdout, indent=2, sort_keys=True)
+            print()
+            print("no data/ota partition in the live table", file=sys.stderr)
+            return 3
+        offset = located["offset"]
+        size = located["size"]
+        # The table read left the chip in download mode; do not reset it again.
+        before = "no_reset"
+    else:
+        offset = args.offset
+        size = args.size if args.size is not None else OTADATA_BYTES
+        before = "default_reset"
+
+    image = out / "otadata.bin"
+    esptool_read(args.port, offset, size, image, before)
     raw = image.read_bytes()
     decoded = decode_partition(raw)
     decoded["schema"] = "m4-h3a-preboot-capture/v1"
     decoded["board_tag"] = args.board
-    decoded["flash_offset"] = f"0x{args.offset:x}"
-    decoded["flash_size"] = f"0x{args.size:x}"
+    decoded["flash_offset"] = f"0x{offset:x}"
+    decoded["flash_size"] = f"0x{size:x}"
+    decoded["partition"] = located
+    decoded["partition_table_sha256"] = table_sha
     decoded["image_sha256"] = hashlib.sha256(raw).hexdigest()
     decoded["capture_note"] = (
         "Read with the chip in ROM download mode and left there. The "
         "application bootloader has not run, so these are the pre-boot bytes.")
     write_json(out / "capture.json", decoded)
     json.dump(decoded, sys.stdout, indent=2, sort_keys=True)
+    print()
+    return 0
+
+
+def cmd_table(args):
+    raw = pathlib.Path(args.image).read_bytes()
+    entries = parse_partition_table(raw)
+    document = {
+        "schema": "m4-h3a-partition-table/v1",
+        "bytes": len(raw),
+        "image_sha256": hashlib.sha256(raw).hexdigest(),
+        "partitions": entries,
+        "otadata": find_otadata(entries),
+    }
+    if args.json:
+        write_json(pathlib.Path(args.json), document)
+    json.dump(document, sys.stdout, indent=2, sort_keys=True)
     print()
     return 0
 
@@ -274,6 +401,43 @@ def selftest():
     check("an erased sector decodes as undefined",
           decoded["erased"]["entries"][0]["ota_state_name"] == "undefined")
 
+    # Partition-table discovery. A layout without otadata must not be read at
+    # an assumed offset, and the H3 test layout is not at the IDF default.
+    def synthetic_table(rows):
+        body = b""
+        for label, ptype, subtype, offset, size in rows:
+            body += PARTITION.pack(PARTITION_MAGIC, ptype, subtype, offset,
+                                   size, label.encode().ljust(16, b"\x00"), 0)
+        return body + b"\xff" * (TABLE_BYTES - len(body))
+
+    table = synthetic_table([
+        ("nvs", 0x01, 0x02, 0x9000, 0x4000),
+        ("otadata", 0x01, 0x00, 0x15000, 0x2000),
+        ("ota_0", 0x00, 0x10, 0x20000, 0x300000),
+    ])
+    parsed = parse_partition_table(table)
+    located = find_otadata(parsed)
+    check("the partition table is parsed with the live magic",
+          len(parsed) == 3)
+    check("otadata is discovered at its live offset, not the IDF default",
+          located is not None and located["offset"] == 0x15000 and
+          located["size"] == 0x2000)
+    check("an otadata label is not required when type and subtype match",
+          located is not None and located["label"] == "otadata")
+    check("the table stops at an erased entry",
+          parse_partition_table(table[:2 * PARTITION_BYTES] +
+                                b"\xff" * PARTITION_BYTES) == parsed[:2])
+    factory_only = synthetic_table([
+        ("factory", 0x00, 0x00, 0x10000, 0x100000),
+        ("m4keys", 0x01, 0x06, 0xE000, 0x1000),
+    ])
+    check("a factory-only table reports no otadata",
+          find_otadata(parse_partition_table(factory_only)) is None)
+    broken = bytearray(table)
+    broken[0] = 0
+    check("a table with a bad magic yields no entries",
+          parse_partition_table(bytes(broken)) == [])
+
     failures = 0
     for name, condition, detail in checks:
         if condition:
@@ -293,13 +457,14 @@ def main():
     plan.add_argument("--out", required=True)
     plan.set_defaults(func=cmd_plan)
 
-    read = sub.add_parser("read", help="read both otadata sectors (read-only)")
+    read = sub.add_parser("read", help="locate and read otadata (read-only)")
     read.add_argument("--port", default="/dev/ttyACM0")
     read.add_argument("--board", required=True)
-    read.add_argument("--offset", type=lambda v: int(v, 0),
-                      default=DEFAULT_OFFSET)
-    read.add_argument("--size", type=lambda v: int(v, 0),
-                      default=PARTITION_BYTES)
+    read.add_argument("--table-offset", type=lambda v: int(v, 0),
+                      default=TABLE_OFFSET)
+    read.add_argument("--offset", type=lambda v: int(v, 0), default=None,
+                      help="read this offset instead of discovering otadata")
+    read.add_argument("--size", type=lambda v: int(v, 0), default=None)
     read.add_argument("--out", required=True)
     read.set_defaults(func=cmd_read)
 
@@ -307,6 +472,11 @@ def main():
     decode.add_argument("image")
     decode.add_argument("--json")
     decode.set_defaults(func=cmd_decode)
+
+    table = sub.add_parser("table", help="decode a saved partition-table image")
+    table.add_argument("image")
+    table.add_argument("--json")
+    table.set_defaults(func=cmd_table)
 
     test = sub.add_parser("selftest", help="run the decoder self-test")
     test.set_defaults(func=lambda args: selftest())

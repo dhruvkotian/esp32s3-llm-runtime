@@ -161,6 +161,24 @@ static void check_known_answer(const char *name,
     check(m4_ds_params_valid(&params, key_bits, max_bits),
           "the produced struct passes its own validity guard", name);
 
+    // H5.6 canary: a success must overwrite every byte. Fill the output with a
+    // poison pattern and require the result to be byte-identical to a call
+    // into a zero-filled struct. A converter that skips a field or a padding
+    // word leaves the poison behind and fails here.
+    {
+        m4_ds_params_t poisoned;
+        m4_ds_params_t clean;
+        memset(&poisoned, 0xA5, sizeof(poisoned));
+        memset(&clean, 0, sizeof(clean));
+        m4_ds_params_status_t first = m4_ds_params_from_rsa(
+            n_be, n_len, d_be, d_len, key_bits, max_bits, &poisoned);
+        m4_ds_params_status_t second = m4_ds_params_from_rsa(
+            n_be, n_len, d_be, d_len, key_bits, max_bits, &clean);
+        check(first == M4_DS_PARAMS_OK && second == M4_DS_PARAMS_OK &&
+                  memcmp(&poisoned, &clean, sizeof(poisoned)) == 0,
+              "a poisoned output is fully overwritten on success", name);
+    }
+
     uint8_t digest_input[3u * M4_DS_PARAMS_MAX_BYTES + 8u];
     emit_digest_input(&params, digest_input);
     uint8_t digest[32];
@@ -307,12 +325,20 @@ static void test_refusals(void)
     check(m4_ds_params_from_rsa(n, n_len, d, d_len, 3072, 4096, NULL) ==
               M4_DS_PARAMS_ERR_NULL,
           "a null output is refused", NULL);
+
+    // Every refusal that has an output struct must zero it, including the
+    // NULL-input checks that return before any arithmetic starts.
+    memset(&params, 0xA5, sizeof(params));
     check(m4_ds_params_from_rsa(NULL, n_len, d, d_len, 3072, 4096, &params) ==
-              M4_DS_PARAMS_ERR_NULL,
-          "a null modulus is refused", NULL);
+              M4_DS_PARAMS_ERR_NULL &&
+              all_zero((const uint8_t *)&params, sizeof(params)),
+          "a null modulus is refused and the output is zeroed", NULL);
+
+    memset(&params, 0xA5, sizeof(params));
     check(m4_ds_params_from_rsa(n, n_len, NULL, d_len, 3072, 4096, &params) ==
-              M4_DS_PARAMS_ERR_NULL,
-          "a null exponent is refused", NULL);
+              M4_DS_PARAMS_ERR_NULL &&
+              all_zero((const uint8_t *)&params, sizeof(params)),
+          "a null exponent is refused and the output is zeroed", NULL);
 
     expect_refusal("3071 bits is not an allowed key size",
                    n, n_len, d, d_len, 3071, 4096,
