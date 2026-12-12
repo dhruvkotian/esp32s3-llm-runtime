@@ -14,7 +14,8 @@
 //     the ESP-IDF write path are HQ-3.9 and HQ-3.10.
 //
 // Usage:
-//   m4_dsign_probe
+//   m4_dsign_probe            run the host matrix
+//   m4_dsign_probe --vector   emit the self-test message, digest and EMSA block
 
 #include "m4_dsign.h"
 
@@ -1279,8 +1280,59 @@ static void group_resume(void)
 
 // ----------------------------------------------------------------- main ----
 
-int main(void)
+static void print_hex_line(const char *label, const uint8_t *data, size_t len)
 {
+    static const char digits[] = "0123456789abcdef";
+
+    printf("%s", label);
+    for (size_t i = 0; i < len; i++) {
+        printf("%c%c", digits[data[i] >> 4], digits[data[i] & 0x0Fu]);
+    }
+    printf("\n");
+}
+
+// Emit the exact self-test input and the little-endian EMSA block that
+// esp_ds_sign() would sign. The host gate verifies the block as a real
+// RSA-3072 PKCS#1 v1.5 signature so the encoding is checked against a
+// standard implementation, not only against itself.
+static int emit_vector(void)
+{
+    uint8_t attempt[M4_DSIGN_ATTEMPT_BYTES];
+    uint8_t message[M4_DSIGN_SELFTEST_LABEL_BYTES + M4_DSIGN_MAC_BYTES +
+                    M4_DSIGN_ATTEMPT_BYTES];
+    uint8_t digest[M4_DSIGN_HASH_BYTES];
+    uint8_t emsa[M4_DSIGN_RSA_BYTES];
+    size_t at = 0;
+
+    memset(attempt, 0x11, sizeof(attempt));
+    memcpy(message + at, M4_DSIGN_SELFTEST_LABEL,
+           M4_DSIGN_SELFTEST_LABEL_BYTES);
+    at += M4_DSIGN_SELFTEST_LABEL_BYTES;
+    memcpy(message + at, DEVICE_MAC, M4_DSIGN_MAC_BYTES);
+    at += M4_DSIGN_MAC_BYTES;
+    memcpy(message + at, attempt, sizeof(attempt));
+    at += sizeof(attempt);
+
+    rt_sec_sha256(message, at, digest);
+    if (!m4_dsign_emsa_pkcs1_sha256(digest, emsa)) {
+        return 1;
+    }
+    print_hex_line("message ", message, at);
+    print_hex_line("digest ", digest, sizeof(digest));
+    print_hex_line("emsa ", emsa, sizeof(emsa));
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2 && strcmp(argv[1], "--vector") == 0) {
+        return emit_vector();
+    }
+    if (argc != 1) {
+        fprintf(stderr, "usage: %s [--vector]\n", argv[0]);
+        return 2;
+    }
+
     group_encoding();
     group_success();
     group_precondition();

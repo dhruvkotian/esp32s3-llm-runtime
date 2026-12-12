@@ -242,6 +242,18 @@ static void fill_plain(uint8_t *plain, size_t len)
     }
 }
 
+static bool all_zero(const uint8_t *data, size_t len)
+{
+    size_t i;
+
+    for (i = 0; i < len; i++) {
+        if (data[i] != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Build a full 4096-byte partition image: the stored record then 0xFF.
 static void build_partition(const uint8_t *stored, size_t stored_len,
                             uint8_t *partition)
@@ -557,8 +569,30 @@ static void group_tamper(void)
         memset(out, 0xA5, sizeof(out));
         check(!open_fixture(&aead, &bad, out, sizeof(out), &out_len),
               "a wrong K_wrap fails", NULL);
-        check(out[0] == 0 && out[127] == 0,
-              "a failed open zeroes the output", NULL);
+        check(all_zero(out, sizeof(out)),
+              "a wrong K_wrap zeroes the whole output capacity", NULL);
+    }
+
+    // A header failure before decryption must also zero the whole capacity.
+    {
+        fixture_t bad = fx;
+        bad.partition[0] ^= 0x01u;
+        memset(out, 0xA5, sizeof(out));
+        check(!open_fixture(&aead, &bad, out, sizeof(out), &out_len),
+              "a header failure fails before decryption", NULL);
+        check(all_zero(out, sizeof(out)),
+              "a header failure zeroes the whole output capacity", NULL);
+    }
+
+    // A tag failure must leave no plaintext anywhere in the capacity.
+    {
+        fixture_t bad = fx;
+        bad.partition[M4_UNWRAP_HEADER_BYTES + 128 + 5] ^= 0x01u;
+        memset(out, 0xA5, sizeof(out));
+        check(!open_fixture(&aead, &bad, out, sizeof(out), &out_len),
+              "a tag failure fails", NULL);
+        check(all_zero(out, sizeof(out)),
+              "a tag failure zeroes the whole output capacity", NULL);
     }
 
     // Header tamper.
@@ -636,12 +670,16 @@ static void group_tamper(void)
     }
     {
         fixture_t bad = fx;
+        uint8_t small[64];
+        memset(small, 0xA5, sizeof(small));
         check(!m4_unwrap_open(&aead, bad.key, bad.partition, bad.stored_len,
                               M4_UNWRAP_PARTITION_BYTES,
                               bad.partition + bad.stored_len,
-                              M4_UNWRAP_PARTITION_BYTES - bad.stored_len, out,
-                              64, &out_len, &bad.header),
+                              M4_UNWRAP_PARTITION_BYTES - bad.stored_len,
+                              small, sizeof(small), &out_len, &bad.header),
               "an undersized output buffer fails", NULL);
+        check(all_zero(small, sizeof(small)),
+              "an undersized buffer is zeroed without overrun", NULL);
     }
 
     // A seal whose output buffer is too small must not write a record.

@@ -988,6 +988,33 @@ def self_test() -> None:
             raise AssertionError("truncated payload was accepted")
         print("PASS  truncated payload rejected")
 
+        # A substituted payload range must fail, even when the replacement is
+        # a complete, authenticated range copied from another entry.
+        manifest = parse_manifest((pkg / "manifest.bin").read_bytes())
+        expert0 = next(entry for entry in manifest.entries
+                       if entry.kind == KIND_EXPERT and entry.expert_id == 0)
+        expert1 = next(entry for entry in manifest.entries
+                       if entry.kind == KIND_EXPERT and entry.expert_id == 1)
+        if expert0.length != expert1.length:
+            raise AssertionError("substitution fixture needs equal entries")
+        payload = bytearray((pkg / "payload.bin").read_bytes())
+        first = bytes(payload[expert0.offset:expert0.offset + expert0.length])
+        second = bytes(payload[expert1.offset:expert1.offset + expert1.length])
+        payload[expert0.offset:expert0.offset + expert0.length] = second
+        payload[expert1.offset:expert1.offset + expert1.length] = first
+        bad_sub = tmp_path / "bad-substituted"
+        bad_sub.mkdir()
+        (bad_sub / "manifest.bin").write_bytes(
+            (pkg / "manifest.bin").read_bytes())
+        (bad_sub / "payload.bin").write_bytes(bytes(payload))
+        try:
+            verify_package(bad_sub, publisher_pub, device)
+        except PackageError:
+            pass
+        else:
+            raise AssertionError("substituted payload was accepted")
+        print("PASS  substituted payload rejected")
+
         # Re-wrap must reuse the DEK and payload, and only the new key works.
         rewrapped = tmp_path / "rewrapped"
         rewrap_package(pkg, rewrapped, device, other.public_key(), publisher)

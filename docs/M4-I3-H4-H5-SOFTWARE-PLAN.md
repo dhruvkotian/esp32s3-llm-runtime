@@ -131,13 +131,13 @@ Work items:
 | H4.2 | `K_wrap` derivation KAT | A | Implemented in this increment | Pin HMAC-SHA256(public root, `m4/unwrap-key/v1`) and prove it differs from `K_state` |
 | H4.3 | AES-256-GCM encrypt/decrypt KAT | A | `PASS` for the record AAD | Add a full-record KAT once the device adapter test vector is available |
 | H4.4 | Modified ciphertext and tag rejection | A | `PASS` | Keep the tamper group |
-| H4.5 | Invalid lengths and failed unwrap | A | `PASS` for header and layout | Add a wrong-key and short-buffer case to the probe |
-| H4.6 | Package truncation, substitution and bounds | A | Truncation and tamper `PASS`; substitution not explicit | Add an expert/tile substitution case to the package self-test |
-| H4.7 | Zeroisation and failure-path secrets | A | Partial: open zeroes output on failure | Add canary checks for plaintext and `K_wrap` on every failure return |
+| H4.5 | Invalid lengths and failed unwrap | A | `PASS`: wrong key, undersized buffer and refused unwrap cases | Keep the cases |
+| H4.6 | Package truncation, substitution and bounds | A | `PASS`: truncation, tamper and substitution | Keep the cases |
+| H4.7 | Zeroisation and failure-path secrets | A | `PASS` for the record path: header, tag and wrong-key failures zero the whole output capacity | Keep the canary checks |
 | H4.8 | Production-root functional and security qualification | B | `BLOCKED` | Different target, approved root provisioning |
 
-The next H4 increment is H4.2, H4.5 and H4.7 in the host suite. H4.8 is not
-attempted on Board A.
+The H4 host increments H4.2, H4.5, H4.6 and H4.7 are complete. H4.3 needs a
+device-adapter vector and H4.8 is not attempted on Board A.
 
 ## 6. H5 D_SIGN software work
 
@@ -159,14 +159,14 @@ Work items:
 | H5.2 | Montgomery parameter KAT | A | `PASS` | Keep the vector |
 | H5.3 | DS parameter encryption and storage format | A | Storage `PASS`; encryption is the IDF/ROM call | Add a host cross-check of the `esp_ds_data_t` layout and IV handling |
 | H5.4 | DS input encoding and endianness | A | `PASS` | Keep the EMSA little-endian checks |
-| H5.5 | Signature verification against the expected public key | A | Partial: the probe uses a deterministic stand-in | Add a real RSA-3072 verification vector |
+| H5.5 | Signature verification against the expected public key | A | `PASS`: real RSA-3072 PKCS#1 v1.5 cross-check | Keep the vector |
 | H5.6 | Failure handling and zeroisation | A | `PASS` for the tested paths | Extend canary checks to the DS parameter buffers |
-| H5.7 | No software private-key fallback | A | Structural `PASS` | Add an explicit missing-peripheral case that must fail, not fall back |
+| H5.7 | No software private-key fallback | A | `PASS`: structural ban extended to RSA private-key and PSA signing symbols | Keep the ban |
 | H5.8 | `KEY3`-backed hardware execution | B | `PENDING` | Sacrificial board and authorised burn |
 
-The next H5 increment is H5.5, H5.6 and H5.7 in the host suite. H5 is not a
-hardware `PASS` until `esp_ds_sign()` uses the provisioned DS identity and
-produces the expected 384-byte signature.
+The H5 host increments H5.5 and H5.7 are complete. H5 is not a hardware `PASS`
+until `esp_ds_sign()` uses the provisioned DS identity and produces the
+expected 384-byte signature.
 
 ## 7. Sequencing
 

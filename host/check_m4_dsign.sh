@@ -50,7 +50,7 @@ bad()  { printf 'FAIL  %s\n' "$1"; fail=1; }
 # The core must not call a hardware, storage or crypto API. Those belong in the
 # device adapter, which is not part of this gate. Comments are stripped first:
 # the header documents which IDF API the adapter will call.
-BANNED='esp_efuse_|esp_partition_|esp_ota_|esp_flash_|nvs_|esp_ds_|mbedtls_|esp_secure_boot|hmac_calculate|esp_hmac'
+BANNED='esp_efuse_|esp_partition_|esp_ota_|esp_flash_|nvs_|esp_ds_|mbedtls_|esp_secure_boot|hmac_calculate|esp_hmac|mbedtls_rsa_|mbedtls_pk_|psa_sign_hash'
 CODE=build/m4_dsign_code.txt
 CORE=build/m4_dsign_core.txt
 python3 - "$SRC" "$RESUME" "$HDR" > "$CODE" <<'PY'
@@ -175,6 +175,90 @@ if LC_ALL=C grep -nP '[^\x00-\x7F]' "$SRC" "$RESUME" "$HDR" \
     bad "ASCII only, no em dashes"
 else
     pass "ASCII only, no em dashes"
+fi
+
+# H5.5: verify the EMSA block as a real RSA-3072 PKCS#1 v1.5 signature. The
+# probe emits the self-test message, its digest and the little-endian block
+# that esp_ds_sign() would sign. A standard signer must produce a signature
+# whose public-key operation returns exactly that block, and a different key
+# must reject it. This is Class A functional verification, not KEY3 hardware.
+VECTOR=$(ASAN_OPTIONS=detect_leaks=0 ./build/m4_dsign_probe --vector) || {
+    bad "emit the D_SIGN self-test vector"
+    VECTOR=""
+}
+
+if [ -n "$VECTOR" ]; then
+    VECTOR_FILE=build/m4_dsign_vector.txt
+    printf '%s\n' "$VECTOR" > "$VECTOR_FILE"
+    if python3 - "$VECTOR_FILE" <<'PY'
+import hashlib
+import sys
+
+try:
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+except ImportError:
+    print("BLOCKED  python cryptography is unavailable")
+    sys.exit(2)
+
+values = {}
+with open(sys.argv[1], encoding="utf-8") as handle:
+    lines = handle.read().splitlines()
+for line in lines:
+    key, _, value = line.partition(" ")
+    if key and value:
+        values[key] = value
+
+try:
+    message = bytes.fromhex(values["message"])
+    digest = bytes.fromhex(values["digest"])
+    emsa = bytes.fromhex(values["emsa"])
+except (KeyError, ValueError):
+    print("FAIL  the vector is incomplete")
+    sys.exit(1)
+
+if len(emsa) != 384:
+    print("FAIL  the EMSA block is not 384 bytes")
+    sys.exit(1)
+if hashlib.sha256(message).digest() != digest:
+    print("FAIL  the digest does not match the self-test message")
+    sys.exit(1)
+
+key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+signature = key.sign(message, padding.PKCS1v15(), hashes.SHA256())
+modulus = key.public_key().public_numbers().n
+block = pow(int.from_bytes(signature, "big"), 65537, modulus).to_bytes(
+    384, "big")
+if block != emsa[::-1]:
+    print("FAIL  the EMSA block is not a valid PKCS#1 v1.5 encoding")
+    sys.exit(1)
+
+key.public_key().verify(signature, message, padding.PKCS1v15(),
+                        hashes.SHA256())
+
+other = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+try:
+    other.public_key().verify(signature, message, padding.PKCS1v15(),
+                              hashes.SHA256())
+except InvalidSignature:
+    pass
+else:
+    print("FAIL  a wrong public key accepted the signature")
+    sys.exit(1)
+
+print("PASS  the EMSA block verifies as a real RSA-3072 signature")
+PY
+then
+    pass "H5 software real RSA-3072 signature verification (public key)"
+else
+    rc=$?
+    if [ "$rc" -eq 2 ]; then
+        bad "H5 software real RSA-3072 signature verification: python cryptography is unavailable"
+    else
+        bad "H5 software real RSA-3072 signature verification"
+    fi
+fi
 fi
 
 if [ "$fail" -ne 0 ]; then
