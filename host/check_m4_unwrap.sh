@@ -9,8 +9,13 @@
 # It also cross-checks the header and AAD bytes against a real AES-256-GCM
 # known-answer vector. The C probe prints the 28-byte header and 47-byte AAD;
 # Python seals a fixed plaintext with that AAD and compares the ciphertext and
-# tag with a committed vector. This ties the record's AAD construction to a real
-# GCM implementation even though the host fixture uses a test AEAD.
+# tag with a committed vector.
+#
+# H4.3 compiles the same core against OpenSSL AES-256-GCM and runs the whole
+# seal/open path, including the zeroed storage padding. Python reproduces that
+# seal independently and compares the complete record byte for byte. This is
+# host reference crypto, not the mbedTLS device adapter and not a hardware
+# result.
 #
 # Run from host/: ./check_m4_unwrap.sh
 
@@ -81,7 +86,8 @@ fi
 
 # The new sources and the plan must be ASCII with no em dashes.
 if LC_ALL=C grep -nP '[^\x00-\x7F]' "$SRC" "$PROVDIR/include/m4_unwrap.h" \
-        m4_unwrap_probe.c check_m4_unwrap.sh ../docs/M4-I3-PLAN.md; then
+        m4_unwrap_probe.c m4_unwrap_gcm_probe.c check_m4_unwrap.sh \
+        ../docs/M4-I3-PLAN.md; then
     bad "ASCII only, no em dashes"
 else
     pass "ASCII only, no em dashes"
@@ -156,6 +162,91 @@ else
     else
         bad "AES-256-GCM known-answer cross-check"
     fi
+fi
+
+# H4.3 full-record KAT. Compile the same core against a real AES-256-GCM
+# implementation (OpenSSL) and run the whole seal/open path: header, AAD,
+# ciphertext, tag and zeroed storage padding. Python then reproduces the seal
+# independently and compares the complete record byte for byte. This is host
+# reference crypto, not the mbedTLS device adapter and not a hardware result.
+if printf '#include <openssl/evp.h>\nint main(void){return 0;}\n' | \
+        "$CC" -x c - -lcrypto -o /dev/null >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    if "$CC" $SAN -O1 -std=gnu11 -Wall -Wextra -Werror \
+            -I../src -I"$PROVDIR/include" \
+            -o build/m4_unwrap_gcm_probe m4_unwrap_gcm_probe.c \
+            $SRC ../src/secure/rt_sec_format.c -lcrypto; then
+        GCM=$(ASAN_OPTIONS=detect_leaks=0 ./build/m4_unwrap_gcm_probe) || {
+            bad "full-record AES-256-GCM seal/open round trip"
+            GCM=""
+        }
+        if [ -n "$GCM" ]; then
+            printf '%s\n' "$GCM" > build/m4_unwrap_gcm_vector.txt
+            if python3 - build/m4_unwrap_gcm_vector.txt <<'EOF'
+import sys
+
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+except ImportError:
+    print("BLOCKED  python cryptography is unavailable")
+    sys.exit(2)
+
+values = {}
+with open(sys.argv[1], encoding="utf-8") as handle:
+    lines = handle.read().splitlines()
+for line in lines:
+    key, _, value = line.partition(" ")
+    if key and value:
+        values[key] = value
+
+try:
+    header = bytes.fromhex(values["header"])
+    aad = bytes.fromhex(values["aad"])
+    record = bytes.fromhex(values["record"])
+    plain = bytes.fromhex(values["plain"])
+except (KeyError, ValueError):
+    print("FAIL  the full-record vector is incomplete")
+    sys.exit(1)
+
+domain = b"m4/d-unwrap-blob/v1"
+if len(header) != 28 or len(aad) != 47:
+    print("FAIL  the header or AAD length is wrong")
+    sys.exit(1)
+if aad != domain + header:
+    print("FAIL  the AAD is not the domain followed by the header")
+    sys.exit(1)
+
+expected_plain = bytes(((i * 13 + 7) & 0xFF) for i in range(64))
+if plain != expected_plain:
+    print("FAIL  the plaintext does not match the fixed pattern")
+    sys.exit(1)
+
+sealed = AESGCM(bytes(range(32))).encrypt(bytes(range(12)), plain, aad)
+l_blob = 28 + len(plain) + 16
+l_stored = (l_blob + 15) & ~15
+expected = header + sealed + b"\x00" * (l_stored - l_blob)
+if record != expected:
+    print("FAIL  the C record differs from the independent AES-256-GCM seal")
+    sys.exit(1)
+
+print("PASS  the full record matches an independent AES-256-GCM seal")
+EOF
+            then
+                pass "H4 software full-record AES-256-GCM KAT (OpenSSL reference)"
+            else
+                rc=$?
+                if [ "$rc" -eq 2 ]; then
+                    blocked "H4 full-record AES-256-GCM: python cryptography is unavailable"
+                else
+                    bad "H4 software full-record AES-256-GCM KAT"
+                fi
+            fi
+        fi
+    else
+        bad "build the OpenSSL AES-256-GCM probe"
+    fi
+else
+    blocked "H4 full-record AES-256-GCM: OpenSSL headers are unavailable"
 fi
 
 # H4 software KAT: the K_wrap derivation rule and its domain. The public H1

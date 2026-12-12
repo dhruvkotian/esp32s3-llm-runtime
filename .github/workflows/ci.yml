@@ -103,6 +103,13 @@ jobs:
         working-directory: host
         run: make check-m4-provisioning
 
+      - name: OpenSSL development headers
+        run: |
+          if ! dpkg -s libssl-dev >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y libssl-dev
+          fi
+
       - name: M4 D_UNWRAP storage host gate
         working-directory: host
         run: make check-m4-unwrap

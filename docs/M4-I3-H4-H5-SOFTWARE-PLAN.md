@@ -170,15 +170,16 @@ Work items:
 |---|---|---|---|---|
 | H4.1 | `D_ROOT` derivation KAT and domain separation | A | `PASS` for `K_state` | Keep the H1 KAT; add the `K_wrap` KAT |
 | H4.2 | `K_wrap` derivation KAT | A | Implemented in this increment | Pin HMAC-SHA256(public root, `m4/unwrap-key/v1`) and prove it differs from `K_state` |
-| H4.3 | AES-256-GCM encrypt/decrypt KAT | A | `PASS` for the record AAD | Add a full-record KAT once the device adapter test vector is available |
+| H4.3 | AES-256-GCM encrypt/decrypt KAT | A | `PASS`: full-record KAT against OpenSSL AES-256-GCM | Keep the record vector |
 | H4.4 | Modified ciphertext and tag rejection | A | `PASS` | Keep the tamper group |
 | H4.5 | Invalid lengths and failed unwrap | A | `PASS`: wrong key, undersized buffer and refused unwrap cases | Keep the cases |
 | H4.6 | Package truncation, substitution and bounds | A | `PASS`: truncation, tamper and substitution | Keep the cases |
 | H4.7 | Zeroisation and failure-path secrets | A | `PASS` for the record path: header, tag and wrong-key failures zero the whole output capacity | Keep the canary checks |
 | H4.8 | Production-root functional and security qualification | B | `BLOCKED` | Different target, approved root provisioning |
 
-The H4 host increments H4.2, H4.5, H4.6 and H4.7 are complete. H4.3 needs a
-device-adapter vector and H4.8 is not attempted on Board A.
+The H4 host increments H4.2 to H4.7 are complete. H4.3 now exercises the whole
+record through the core with OpenSSL AES-256-GCM, not only the header and AAD.
+H4.8 is not attempted on Board A.
 
 ## 6. H5 D_SIGN software work
 

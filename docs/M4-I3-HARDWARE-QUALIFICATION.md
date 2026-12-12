@@ -490,6 +490,13 @@ checks, and `host/check_m4_ota_port.sh` requires the 4 KiB sector constant and
 the `esp_rom_crc32_le(UINT32_MAX, ...)` call. A revert to contiguous entries or
 to zlib fails the host gates.
 
+The H3-A capture tool discovers the `data/ota` partition from the live table
+instead of assuming the IDF default. That matters here: the verified Board A
+backup has no otadata partition. Its table places `m4keys` at `0xE000` and
+`m4ds` at `0xF000`, while the H3 qualification layout places otadata at
+`0x15000`. A read at `0xE000` on Board A would capture the key partition, not
+metadata, so staging stays on a sacrificial OTA-capable target.
+
 | Case | Expected observation | Model | Board |
 |---|---|---|---|
 | Empty otadata | `EMPTY`, counter 0 | initial scan, boot `ota_0` | host-probed |
@@ -591,6 +598,20 @@ and passed the metadata-CRC, descriptor and image-checksum cases. Item 6 is
 `BLOCKED`, not passed. The empty and `PENDING_VERIFY` pre-boot states were
 normalised by the bootloader before the application ran; that is recorded as a
 deviation, not as an observed pre-boot state.
+
+Host-side verification of the H4/H5 software increments is green and runs in
+public CI. Counts from the committed gates on 2026-12-12:
+
+| Gate | Checks | Scope |
+|---|---|---|
+| D_UNWRAP | 94 checks, 7 groups | layout, tamper, zeroisation, full-record AES-256-GCM KAT, K_wrap KAT |
+| D_SIGN | 84 checks, 6 groups | EMSA encoding, real RSA-3072 verification, durable order, refusals, resume |
+| DS parameter | 51 checks | RSA-3072/4096 conversion, boundary, digest, zeroisation |
+| H3-A otadata capture | 15 checks | CRC, six pre-boot cases, partition discovery |
+| H3-B matrix preparation | 17 checks | four-image transformations, key-path refusal |
+
+These are Class A functional results on public test material. They do not
+satisfy item 6 or item 7, do not change H4.8 or H5.8, and do not grant Gate 3.
 
 The H2 public-root caveat in section 7.2 and the separate reset/power-cut
 reporting rule apply to every item. Item 6 needs a different sacrificial board

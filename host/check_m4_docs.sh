@@ -16,6 +16,7 @@ QUALIFICATION="$DOCS/M4-I3-HARDWARE-QUALIFICATION.md"
 REPLICA="$DOCS/M4-I3-REPLICA-IMAGE.md"
 DSIGN="$DOCS/M4-I3-DSIGN-SEQUENCE.md"
 PLAN="$DOCS/M4-I3-PLAN.md"
+SWPLAN="$DOCS/M4-I3-H4-H5-SOFTWARE-PLAN.md"
 EVALUATION="$DOCS/M4-I3-EVALUATION.md"
 READINESS="$DOCS/M4-I3-GATE3-READINESS.md"
 MATRIX="$DOCS/M4-I3-EFUSE-CHANGE-MATRIX.md"
@@ -36,7 +37,8 @@ pass() { printf 'PASS  %s\n' "$1"; }
 bad()  { printf 'FAIL  %s\n' "$1"; fail=1; }
 
 for f in "$PACKAGES" "$QUALIFICATION" "$REPLICA" "$DSIGN" "$PLAN" \
-         "$EVALUATION" "$READINESS" "$MATRIX" "$POLICY" "$FROZEN"; do
+         "$SWPLAN" "$EVALUATION" "$READINESS" "$MATRIX" "$POLICY" \
+         "$FROZEN"; do
     if [ -f "$f" ]; then
         pass "doc exists: $(basename "$f")"
     else
@@ -47,7 +49,8 @@ done
 # The new documents and the amended design must be ASCII with no em dashes.
 if LC_ALL=C grep -nP '[^\x00-\x7F]' \
         "$PACKAGES" "$QUALIFICATION" "$REPLICA" "$DSIGN" "$PLAN" \
-        "$EVALUATION" "$READINESS" "$MATRIX" "$POLICY" "$FROZEN"; then
+        "$SWPLAN" "$EVALUATION" "$READINESS" "$MATRIX" "$POLICY" \
+        "$FROZEN"; then
     bad "ASCII only, no em dashes"
 else
     pass "ASCII only, no em dashes"
@@ -342,6 +345,25 @@ if grep -q 'HQ-3.11' "$QUALIFICATION" && \
     pass "the qualification procedure carries the revision 2 gate"
 else
     bad "the qualification procedure carries the revision 2 gate"
+fi
+
+# The host gate counts recorded in the qualification section must match the
+# committed gates. If a gate count changes, update the record and this check in
+# the same commit, so the number cannot drift away from the gate output.
+for row in "D_UNWRAP | 94 checks" "D_SIGN | 84 checks" \
+           "DS parameter | 51 checks" "H3-A otadata capture | 15 checks" \
+           "H3-B matrix preparation | 17 checks"; do
+    if grep -Fq "$row" "$QUALIFICATION"; then
+        pass "recorded host gate count: $row"
+    else
+        bad "recorded host gate count: $row"
+    fi
+done
+
+if grep -Fq 'H4.3 | AES-256-GCM encrypt/decrypt KAT | A | `PASS`' "$SWPLAN"; then
+    pass "the H4.3 full-record KAT is recorded as PASS"
+else
+    bad "the H4.3 full-record KAT is recorded as PASS"
 fi
 
 if [ "$fail" -ne 0 ]; then
