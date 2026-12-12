@@ -1,0 +1,9 @@
+idf_component_register(
+    SRCS "main.c"
+    INCLUDE_DIRS "."
+    REQUIRES
+        m4_state_port
+        m4_provisioning
+        nvs_flash
+        esp_system
+)
