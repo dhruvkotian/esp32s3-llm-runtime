@@ -47,16 +47,21 @@ metadata before the application starts, so the application observer cannot see
 the exact pre-boot bytes. The empty and lone `PENDING_VERIFY` results recorded
 on `board-a` are bootloader normalisations, not observed pre-boot states.
 
-Proposed instrument: `tools/m4_otadata_capture.py`, with a read-only default.
+Instrument: `tools/m4_otadata_capture.py`, implemented read-only. It has
+`plan` (write the six review images), `read` (read both sectors and leave the
+chip in ROM download mode), `decode` and `selftest`. `host/check_m4_otadata_capture.sh`
+runs the six-case decoder self-test and proves there is no write path. Staging
+a case image is not implemented in the tool; it stays a separate authorised
+esptool operation on a sacrificial board.
 
 - Read both otadata sectors with `esptool.py read_flash` and record the SHA-256
   of each sector before any reset.
 - Decode each 32-byte `esp_ota_select_entry_t` independently: `ota_seq`,
   `crc`, and the state implied by the sequence and `seq_label`, with the
   standard CRC-32 over the first 4 bytes.
-- Stage one of the six case images only when the operator passes an explicit
-  write acknowledgement and a verified full-flash backup path is supplied.
-  The tool then reads the sectors back and records the pre-boot bytes.
+- Stage one of the six case images only by a separate, explicitly authorised
+  operation with a verified full-flash backup path. The tool does not stage.
+  The operator reads the sectors back and records the pre-boot bytes.
 - Reset the board, capture the application observer, and compare the captured
   pre-boot record with the post-boot view.
 - Feed the captured bytes into the existing host OTA model instead of
