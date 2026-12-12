@@ -1,17 +1,97 @@
-H2 physical power-interruption result
+H2 step 10 - physical power interruption
+========================================
 
-Status: NOT RUN
+Status: CONDUCTED - operator-observed, no independent witness.
 
-No power-cut fixture was available. Nothing in this file is a physical
-interruption result.
+This file is a separate result from the esp_restart() durability result. It
+records a real interruption of the board supply, not a software reset and not
+the in-application power-loss hook.
 
-The in-application power-loss hook exercised `M4_STATE_POINT_PENDING_WRITTEN`
-and `M4_STATE_POINT_PENDING_VERIFIED` and reported `staged, not committed`, then
-the next boot adopted the written record. That proves the ordering rule and the
-recovery path inside one boot sequence. It is not a physical cut: the flash
-write was not interrupted at an arbitrary point and the reset was driven by
-software.
+Fixture
+-------
+Bench power supply, output switch. For each trial the operator switched the
+supply output off at an arbitrary moment, held the rail down for 1.8 to 6.6
+seconds, and switched it back on. Board A is powered only from that rail, so the
+cut removes the SoC supply and the native USB link at the same time. The board
+boots again as soon as the rail returns.
 
-A real result needs a switchable supply or an equivalent fixture that removes
-power during the slot write, plus a record of the cut point and the observed
-next-boot decision. Until then step 10 is outstanding.
+Limitation on attribution: on ESP32-S3 a rail cut and an EN-pin reset both
+return rst:0x1 (POWERON), so the serial log alone cannot tell them apart. The
+rail-cut attribution rests on the fixture above and on the operator. It is not
+an independent measurement, and no witness was present.
+
+Instrument
+----------
+test_apps/m4_power_bench is a bench-only image. It is not the H2 qualification
+application and it prints no qualification verdict. It walks 16 dedicated NVS
+namespaces (m4sq-b00 to m4sq-b15) through the four writable states and writes
+through m4_state_advance and the real NVS state port, the same path the
+production record uses. The device NVS at 0x9000, m4keys, m4ds, the partition
+table at 0x8000 and eFuse are untouched; the bench uses its own 64 KiB NVS at
+0x110000.
+
+Before every slot write the image commits a small write-intent marker in its
+own namespace (m4sq-int) naming the namespace and the target state. A cut inside
+the slot write therefore leaves an intent the next boot can read, even though up
+to about a second of buffered serial output is lost at the cut. On the next boot
+the image re-reads every namespace, prints the committed state and counter, and
+retries the first write that did not commit. The intent protocol is
+self-checking: if the cut lands in the intent commit itself, the marker rolls
+back and the next boot reports intent_match=0 instead of claiming a slot write.
+
+Result
+------
+21 cuts in one durable session. 8 landed inside a slot write; 13 landed between
+commits or outside the write window. Across all 21 cuts:
+
+- no torn or partially written record was adopted;
+- in all 8 in-write cases the previous committed state was presented at boot and
+  the retry committed;
+- 0 FAIL, 0 BLOCKED, 0 records rejected.
+
+In-write trials, all four record-write transitions:
+
+  cut  intent                    retained after the cut        retry
+  ---  ------------------------  ----------------------------  ------------------
+   18  b10 blank -> keys_ready   blank,          counter 0     PASS, committed
+   21  b04 blank -> keys_ready   blank,          counter 0     PASS, committed
+   19  b13 keys_ready -> prov.   keys_ready,     counter 1     PASS, committed
+    6  b05 provisioned -> pend.  provisioned,    counter 2     PASS, committed
+    7  b09 provisioned -> pend.  provisioned,    counter 2     PASS, committed
+   13  b15 provisioned -> pend.  provisioned,    counter 2     PASS, committed
+    8  b14 pend. -> active       production_pending, c 3      PASS, committed
+   16  b15 pend. -> active       production_pending, c 3      PASS, committed
+
+"retained after the cut" is the state the boot resolver selected from the real
+NVS slots. In every in-write case the intent named a write that had not
+committed, and the resolver presented the state committed by the previous write.
+
+Other cuts (13): 11 landed between commits, so the intent named a write that had
+already committed and the next boot continued at the next write with nothing
+lost. 2 landed outside the write window (one during a boot walk, one during the
+cycle reset); neither is a slot-write result.
+
+One earlier session was lost when the host rebooted and cleared its tmpfs. That
+session is not evidence. This record is the durable re-run, captured to ext4
+with fsync per chunk, and the raw capture is kept in the restricted tree.
+
+Reproduction data
+-----------------
+- Bench image: test_apps/m4_power_bench, app SHA-256
+  776bcf326cd65b62c64d29f06f45e8ec4c9ba4f7e5b02769ca5f2235b06438a1
+- main source SHA-256 c141053ffa83c2290fd5410cd903b0867f401319a8880fc3485f6b98095d612c
+- Raw capture (restricted, not published): 35b93e0595e1380dd5f76ed3494de08e8d8070483bb67d08ed3e94cc01b07969
+- Raw markers (restricted, not published): 46d5450ddb4295b29d0a762644fdbe493c5787d422bd6474e3fbad056a889e01
+- IDF: ESP-IDF v5.4.4
+- Restore: full-flash backup board-a full-0x0-0x1000000.bin, SHA-256
+  7ab98a645b4899fc10b6eee5fc46ed1ed109401496874025e0d1ef52a8f1a508
+
+What this does not prove
+------------------------
+- No independent witness.
+- The rail-cut attribution is operator-described, because the SoC reset reason
+  cannot distinguish a rail cut from an EN reset.
+- The bench uses the public H1 qualification root for K_state. This is storage
+  and recovery qualification, not authentication against the production root.
+- Gate 3 remains BLOCKED. This result does not grant Decision 3B and does not
+  complete M4.

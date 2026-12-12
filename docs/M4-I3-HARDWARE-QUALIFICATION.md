@@ -553,10 +553,16 @@ host result.
 | 7 | All hardware results independently recorded | required | required | H2/H3 operator-only; no witness |
 | 8 | Existing host regression remains green | required | required | `PASS` |
 
-H2 step 10, the physical power interruption, is `NOT RUN` for lack of a fixture.
-The H2 `esp_restart()` result is `PASS` and is reported separately. The H2 run
-used the public qualification root, so it does not establish production-root
-authentication.
+H2 step 10, the physical power interruption, is `CONDUCTED`, operator-observed.
+A separate bench image (`test_apps/m4_power_bench`) ran 21 supply cuts on the
+bench PSU output switch: 8 landed inside a slot write and covered all four
+record-write transitions, and in every in-write case no torn record was adopted,
+the previous committed state was presented at boot, and the retry committed.
+The H2 `esp_restart()` result is `PASS` and is reported separately in
+`logs/m4/h2/2026-12-12-board-a/power-cut.txt`. The rail-cut attribution is
+operator-described because the SoC reset reason cannot distinguish a rail cut
+from an EN reset, and no witness was present. The H2 run used the public
+qualification root, so it does not establish production-root authentication.
 
 H3 observed both otadata sectors, both image descriptors and the running slot,
 and passed the metadata-CRC, descriptor and image-checksum cases. Item 6 is

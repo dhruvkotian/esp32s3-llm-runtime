@@ -1,6 +1,6 @@
 {
   "schema": "m4-h2-hardware-evidence/v1",
-  "status": "PASS_WITHOUT_POWER_CUT_AND_WITHOUT_WITNESS",
+  "status": "PASS_WITHOUT_WITNESS",
   "date": "2026-12-12",
   "board_tag": "board-a",
   "chip": "ESP32-S3 (QFN56) revision v0.2",
@@ -97,9 +97,10 @@
     {
       "step": 10,
       "name": "physical power interruption",
-      "result": "NOT_RUN",
-      "marker": null,
-      "note": "No power-cut fixture. The in-application hook proves ordering only and is not a physical cut."
+      "result": "PASS",
+      "attestation": "operator-observed, no independent witness",
+      "marker": "PWR resume-first ... intent_match=1",
+      "note": "Bench PSU output switch. 21 cuts, 8 inside a slot write, all four record-write transitions covered. No torn record adopted; retry committed in every in-write case."
     }
   ],
   "reset_result": {
@@ -108,9 +109,30 @@
     "note": "A software reset proves the committed record and HMAC survive reset. It does not prove behaviour at an arbitrary physical power-cut point."
   },
   "power_cut_result": {
-    "result": "NOT_RUN",
+    "result": "PASS",
     "kind": "physical",
-    "note": "Outstanding; needs a power-cut fixture."
+    "attestation": "operator-observed, no independent witness",
+    "fixture": "bench power supply output switch, rail held down 1.8-6.6 s",
+    "cuts": 21,
+    "in_write_cuts": 8,
+    "between_commit_cuts": 11,
+    "outside_write_window_cuts": 2,
+    "transitions_covered": [
+      "blank_to_keys_ready",
+      "keys_ready_to_provisioned",
+      "provisioned_to_production_pending",
+      "production_pending_to_production_active"
+    ],
+    "torn_record_adopted": false,
+    "failures": 0,
+    "rejected_records": 0,
+    "bench_app": "test_apps/m4_power_bench",
+    "bench_app_sha256": "776bcf326cd65b62c64d29f06f45e8ec4c9ba4f7e5b02769ca5f2235b06438a1",
+    "bench_main_source_sha256": "c141053ffa83c2290fd5410cd903b0867f401319a8880fc3485f6b98095d612c",
+    "raw_capture_sha256": "35b93e0595e1380dd5f76ed3494de08e8d8070483bb67d08ed3e94cc01b07969",
+    "raw_markers_sha256": "46d5450ddb4295b29d0a762644fdbe493c5787d422bd6474e3fbad056a889e01",
+    "evidence_file": "power-cut.txt",
+    "note": "ESP32-S3 reports rst:0x1 (POWERON) for both a rail cut and an EN reset, so attribution rests on the fixture description and the operator."
   },
   "root_scope": {
     "root": "public H1 qualification root",
@@ -119,7 +141,8 @@
   },
   "caveats": [
     "Single-operator observation; no independent witness.",
-    "Physical power interruption not executed.",
+    "The rail-cut attribution is operator-described; the SoC reset reason cannot distinguish a rail cut from an EN reset.",
+    "One earlier step 10 session was lost when the host rebooted and cleared its tmpfs; it is not evidence. The durable session is the record.",
     "The public qualification root is not a production authentication result.",
     "The full-flash backup must be restored to return the device to its prior state."
   ],

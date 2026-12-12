@@ -1,10 +1,10 @@
 # H2 real NVS hardware run - 2026-12-12 - board-a
 
-Status: **PASS on steps 1-9; step 10 NOT RUN; no independent witness.**
+Status: **PASS on steps 1-9; step 10 CONDUCTED and operator-observed; no independent witness.**
 
 This is the first H2 hardware result. It is a single-operator observation. It is
-not an independent attestation, and it is not complete: the physical power
-interruption and the independent witness are still outstanding.
+not an independent attestation, and the independent witness is still
+outstanding.
 
 ## Setup
 
@@ -36,7 +36,7 @@ interruption and the independent witness are still outstanding.
 | 7 invalid HMAC rejection | PASS | `nvs: two bad MACs resolve to blank, not a trusted state` |
 | 8 failed commit handling | PASS | `nvs: a refused backend write returns FAIL, not a silent success` |
 | 9 previous valid slot retention | PASS | `nvs: the refused write left the committed state unchanged` |
-| 10 physical power interruption | NOT RUN | no fixture |
+| 10 physical power interruption | CONDUCTED | `PWR INTENT` + `resume-first ... intent_match=1` |
 
 First boot: `STATE-PORT-QUAL: RESULT pass=47 fail=0`. Second boot after
 `esp_restart()`: `STATE-PORT-QUAL: RESULT pass=4 fail=0`, ending
@@ -52,9 +52,15 @@ committed state after the refused write is still `keys_ready` at counter 1.
 
 - `esp_restart()` durability: **PASS**. The committed record and its HMAC
   survive the software reset and read back at counter 1.
-- Physical power interruption: **NOT RUN**. There is no power-cut fixture. The
-  in-application `power:` markers prove the ordering rule and recovery path;
-  they are not a physical cut.
+- Physical power interruption: **CONDUCTED**, operator-observed. A separate
+  bench image (`test_apps/m4_power_bench`) ran 21 supply cuts on the bench PSU
+  output switch. 8 landed inside a slot write, covering all four record-write
+  transitions. In every in-write case the torn record was not adopted, the
+  previous committed state was presented at boot, and the retry committed. No
+  FAIL, no BLOCKED, no rejected record. See `power-cut.txt`.
+  No independent witness was present, and the SoC reset reason cannot
+  distinguish a rail cut from an EN reset, so the fixture description and the
+  operator carry that attribution.
 
 ## Scope
 
@@ -68,9 +74,10 @@ against an attacker.
 - `transcript-redacted.txt` - both boots, 115200, MAC redacted (none present).
   SHA-256 `0c7f5ac8...7b8cb8`.
 - `results.json` - machine-readable step verdicts.
-- `power-cut.txt` - not produced; step 10 not run.
+- `power-cut.txt` - step 10 result: 21 cuts, 8 in-write, all recovered. The raw
+  capture and markers stay in the restricted tree.
 
-The full transcript and the full-flash backup stay in the restricted tree. The
-backup was restored after the run and verified byte-for-byte: the read-back
-SHA-256 equals the backup SHA-256, and the original firmware boots from the
-factory partition at 0x10000.
+The full transcript, the raw step 10 capture and the full-flash backup stay in
+the restricted tree. The backup was restored after the runs and verified
+byte-for-byte: the read-back SHA-256 equals the backup SHA-256, and the original
+firmware boots from the factory partition at 0x10000.
