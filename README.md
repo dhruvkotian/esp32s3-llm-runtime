@@ -40,6 +40,14 @@ It is an inference runtime, not a training framework. Generation is greedy
 only, and one model is resident at a time. See
 [Limitations and compatibility](#limitations-and-compatibility).
 
+This repository covers M1 to M3 runtime work only: the inference engine,
+kernels, KV cache, MoE, model loading, benchmarks and the runtime APIs. M4
+onward, including trust, provisioning, OTA security and hardware qualification,
+lives in
+[`dhruvkotian/esp32s3-security`](https://github.com/dhruvkotian/esp32s3-security).
+The provider interface, the security components and the qualification records
+are not part of this tree.
+
 ## Supported board and hardware requirements
 
 The reference configuration is the board every published throughput figure was

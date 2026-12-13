@@ -22,6 +22,10 @@ examples/stream_exec/sdkconfig.old
 examples/stream_exec/dependencies.lock
 examples/stream_exec/managed_components/
 
+# Secure-loader evidence records (derived; regenerate with
+# `make -C host check-secure-loader-evidence`)
+logs/secure-loader/
+
 # Host build models (derived; regenerate with `make -C host models`)
 host/models/
 

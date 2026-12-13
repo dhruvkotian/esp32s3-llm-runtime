@@ -43,7 +43,8 @@ HOST := host_probe.c dot_s8_host.c rt_platform_posix.c
         check-moe-transaction check-serving check-runtime-baseline \
         check-model-tool check-bench-reports check-compat-table \
         check-model-package check-model-artifact check-secure-loader \
-        check-stream-loader check-encrypted-moe atomicity clean
+        check-secure-loader-evidence check-stream-loader check-encrypted-moe \
+        atomicity clean
 
 all: $(BUILD)/host_probe
 
@@ -115,6 +116,12 @@ check-model-artifact:
 # hardware acceptance tests are covered by examples/secure_loader.
 check-secure-loader:
 	./check_secure.sh
+
+# Secure-loader ordering and evidence record. Runs the package authentication
+# ordering probe and the M1 loader gate, then verifies the record and rejects
+# tampered copies. Host-only. Supplies the runtime half of Gate 2 (HQ-2.4).
+check-secure-loader-evidence:
+	./check_secure_loader_evidence.sh
 
 # M2 bounded tile execution. Checks the DMA/in-place CTR probe, the tile
 # matmul seam against the dense kernel, streamed-vs-dense greedy agreement,
